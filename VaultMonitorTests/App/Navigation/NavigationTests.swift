@@ -1,0 +1,37 @@
+import XCTest
+@testable import VaultMonitor
+
+final class NavigationTests: XCTestCase {
+    func testPaletteAndServiceBoot() throws {
+        var row = try XCTUnwrap(ServiceRow.parse("Id=nginx.service\nActiveState=active\nUnitFileState=enabled\nCanStart=yes\nCanStop=yes\nSubState=running").first)
+        let container = ContainerRow(id:"123456789abc",name:"mysql",image:"mysql:8",state:"running",status:"Up (healthy)",ports:"")
+        let share = SambaShare(name:"Media",options:["available":"yes","path":"/srv/media"],editable:true,days:0)
+        let commands = PaletteEntry.resources([row],[container],[share])
+        for term in ["перезапустить nginx","nginx Restart","открыть Media","логи mysql","обновить контейнер"] {
+            XCTAssertEqual(commands.filter { $0.matches(term) }.count, 1, term)
+        }
+        let installed = ServiceRow.parse("Id=nginx.service\nActiveState=active\nUnitFileState=enabled\nSubState=running\n--vault-unit-files--\nnginx.service enabled enabled\nrsync.service disabled enabled\ncron@.service disabled enabled\n")
+        XCTAssertEqual(installed.map(\.id), ["nginx.service","rsync.service"])
+        XCTAssertTrue(installed[1].configurable)
+        let disable = try row.toggleBoot()
+        XCTAssertTrue(disable.command.contains("disable -- nginx.service"))
+        XCTAssertFalse(disable.command.contains("--now"))
+        row.boot = "disabled"
+        XCTAssertTrue(try row.toggleBoot().command.contains("enable -- nginx.service"))
+        row.boot = "static"
+        XCTAssertThrowsError(try row.toggleBoot())
+        XCTAssertEqual(container.health,"healthy")
+    }
+
+    @MainActor func testTabsAndMenuPrivacy() throws {
+        let browser = FileBrowser()
+        let root = browser.remote.current
+        browser.remote.add("/tmp")
+        XCTAssertEqual(browser.remote.tabs.count, 2)
+        XCTAssertEqual(browser.local.tabs.count, 1)
+        browser.remote.close(browser.remote.current)
+        XCTAssertTrue(root === browser.remote.current)
+        XCTAssertEqual(MenuMetrics.title(nil, locked: true), "VaultMonitor")
+        XCTAssertTrue(MenuMetrics.title(nil, locked: false).contains("RAM"))
+    }
+}

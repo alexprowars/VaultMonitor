@@ -1,0 +1,233 @@
+import SwiftUI
+import QuickLook
+
+struct FilePaneView: View {
+    @Environment(Workspace.self) private var model
+    let pane: FilePane
+    let remote: Bool
+    let connection: SSHSession
+    @AppStorage(EditorApplication.key) private var editorPath = ""
+    @State private var properties: FileEntry?
+    @State private var action: FileOperation = .file
+    @State private var editing = false
+    @FocusState private var typingPath: Bool
+    @State private var input = ""
+    @State private var targets: [FileEntry] = []
+    private var browser: FileBrowser { model.files }
+    private var tab: FolderTab { pane.current }
+    private var session: SSHSession? { remote ? connection : nil }
+    private var destination: FolderTab { (remote ? browser.local : browser.remote).current }
+
+    var body: some View {
+        @Bindable var tab = pane.current
+        let rows = tab.rows
+        let selected = rows.filter { tab.selection.contains($0.id) }
+        VStack(spacing: 7) {
+            HStack {
+                Label(remote ? connection.server.name : tr("This Mac"), systemImage: remote ? "server.rack" : "desktopcomputer")
+                    .fontWeight(.semibold).lineLimit(1)
+                Spacer(minLength: 0)
+                if tab.loading { ProgressView().controlSize(.mini) }
+                Button {
+                    browser.copy(selected, upload: !remote, session: connection)
+                } label: {
+                    Label(remote ? tr("Download files") : tr("Upload files"), systemImage: remote ? "arrow.left" : "arrow.right")
+                }.buttonStyle(ActionStyle(primary: true))
+                    .disabled(selected.isEmpty || !destination.ready || !tab.ready || selected.contains(where: \.link) || browser.busy)
+            }
+            tabs
+            HStack(spacing: 2) {
+                IconButton("chevron.left", tr("Back")) {
+                    if let path = tab.history.last { tab.navigate(path, back: true) }
+                }.disabled(tab.history.isEmpty)
+                IconButton("arrow.up", tr("Parent folder")) { tab.navigate(FilePath.parent(tab.path)) }
+                    .disabled(!tab.path.hasPrefix("/") || tab.path == "/")
+                IconButton("house", tr("Home")) { tab.navigate(remote ? "." : NSHomeDirectory()) }
+                TextField(tr("Path"), text: $tab.field)
+                    .focused($typingPath).foregroundStyle(typingPath ? Palette.text : .clear)
+                    .overlay(alignment: .leading) {
+                        if !typingPath {
+                            Text(verbatim: tab.path).lineLimit(1).truncationMode(.middle)
+                                .foregroundStyle(Palette.text).allowsHitTesting(false)
+                        }
+                    }
+                    .formField().help(tab.path).onSubmit {
+                    typingPath = false
+                    var path = tab.field
+                    if remote && path == "~" { path = "." }
+                    else if remote && path.hasPrefix("~/") { path = String(path.dropFirst(2)) }
+                    else if !path.hasPrefix("/") && !path.hasPrefix("~") { path = FilePath.join(tab.path, path) }
+                    tab.navigate(path)
+                }
+                IconButton("arrow.clockwise", tr("Refresh")) { tab.request = UUID() }
+            }
+            HStack(spacing: 3) {
+                SearchBox(query: $tab.query, hint: tr("Search"))
+                IconButton("folder.badge.plus", tr("New folder")) { prompt(.folder) }.disabled(!tab.ready || browser.busy)
+                IconButton("doc.badge.plus", tr("New file")) { prompt(.file) }.disabled(!tab.ready || browser.busy)
+                Menu {
+                    Toggle(tr("Hidden files"), isOn: $tab.hidden)
+                    Picker(tr("Sort by"), selection: $tab.order) {
+                        Text(tr("Name")).tag(0)
+                        Text(tr("Size")).tag(1)
+                        Text(tr("Modified")).tag(2)
+                    }
+                    Divider()
+                    commands(selected)
+                } label: { Image(systemName: "ellipsis.circle") }
+                .menuStyle(.borderlessButton).fixedSize()
+            }
+            if let error = tab.error {
+                PanelMessage(message: error, failed: true).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                FileTable(rows: rows, selection: $tab.selection, remote: remote, folder: tab.ready ? tab.path : nil,
+                          connection: connection, queue: browser.transfers, preview: preview, open: open) { items in
+                    NSHostingMenu(rootView: commands(items))
+                }
+                .overlay {
+                    if rows.isEmpty && !tab.loading { Text(tr("No entries")).foregroundStyle(Palette.muted).allowsHitTesting(false) }
+                }
+            }
+            HStack(spacing: 3) {
+                Text("\(selected.count) / \(rows.count)").monospacedDigit()
+                if selected.count == 1, let date = selected.first?.modified {
+                    Text(date, format: .dateTime.day().month().hour().minute()).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                IconButton("square.and.pencil", tr("Open")) { if let item = selected.first { open(item) } }
+                    .disabled(selected.count != 1 || browser.busy)
+                IconButton("pencil", tr("Rename")) { prompt(.rename, selected) }.disabled(selected.count != 1 || browser.busy)
+                IconButton("trash", tr("Delete")) { prompt(.remove, selected) }.disabled(selected.isEmpty || browser.busy)
+            }.font(.caption).foregroundStyle(Palette.muted)
+        }
+        .padding(Spacing.control).frame(maxWidth: .infinity, maxHeight: .infinity).panel()
+        .task(id: tab.request) { await tab.load(session) }
+        .sheet(item: $properties) { item in FileAccessEditor(item: item, connection: session) }
+        .alert(action.title, isPresented: $editing) {
+            if action != .remove { TextField(action.title, text: $input) }
+            Button(tr("Cancel"), role: .cancel) {}
+            Button(action == .remove ? tr("Delete") : tr("Save"), role: action == .remove ? .destructive : nil) {
+                browser.perform(action, items: targets, name: input, folder: tab.path, session: session)
+            }
+        } message: {
+            Text((action == .remove ? (remote ? tr("Delete permanently? Only empty folders can be deleted.") : tr("Move to Trash?")) + "\n" : "") +
+                (targets.isEmpty ? tab.path : targets.prefix(5).map(\.path).joined(separator: "\n")) +
+                (targets.count > 5 ? "\n…" : ""))
+        }
+    }
+
+    private var tabs: some View {
+        HStack(spacing: Spacing.tight) {
+            ScrollViewReader { reader in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 3) {
+                        ForEach(pane.tabs) { item in
+                            HStack(spacing: 5) {
+                                Button((item.path as NSString).lastPathComponent) { pane.current = item }
+                                    .lineLimit(1).frame(maxWidth: 140).help(item.path)
+                                if pane.tabs.count > 1 {
+                                    Button { pane.close(item) } label: { Image(systemName: "xmark").font(.caption2) }
+                                }
+                            }.buttonStyle(.plain).padding(.horizontal, 9).frame(height: 26)
+                            .background(item === tab ? Palette.blue.opacity(0.16) : Palette.field, in: RoundedRectangle(cornerRadius: 6))
+                            .id(item.id)
+                        }
+                    }
+                }.onChange(of: tab.id) { reader.scrollTo(tab.id) }
+            }
+            IconButton("plus", tr("New tab")) { pane.add(tab.path) }
+        }.frame(height: 28)
+    }
+
+    @ViewBuilder private func commands(_ items: [FileEntry]) -> some View {
+        if items.count == 1, let item = items.first {
+            Button(tr("Open")) { open(item) }.disabled(browser.busy)
+            if item.file {
+                Button(tr("Quick Look") + "   ␣") { preview(item) }.disabled(browser.busy)
+                let app = EditorApplication.url(editorPath)
+                Button(tr("Edit in") + " " + app.deletingPathExtension().lastPathComponent) {
+                    external(item, application: app)
+                }.disabled(browser.busy)
+                Button(tr("Choose editor…")) {
+                    Task {
+                        if let url = await EditorApplication.choose(), model.session === connection, !model.access.locked {
+                            editorPath = url.path
+                            external(item, application: url)
+                        }
+                    }
+                }.disabled(browser.busy)
+            }
+            if item.directory {
+                Button(tr("Open in new tab")) { pane.add(item.path) }
+                if remote {
+                    Button(tr("Share via Samba…")) {
+                        model.files.sambaPath = item.path
+                        model.page = .samba
+                    }
+                }
+            }
+            Button(tr("Rename")) { prompt(.rename, items) }.disabled(browser.busy)
+            Button(tr("Owner and permissions")) { properties = item }.disabled(item.link || browser.busy)
+            Button(tr("Create symbolic link")) { prompt(.symlink, items) }.disabled(browser.busy)
+            Button(tr("Details")) {
+                model.inspect(.details(item.name, item.icon, {
+                    [(tr("Path"), item.path), (tr("Size"), Format.bytes(Double(item.size))),
+                     (tr("Permissions"), item.permissions), ("UID", item.uid.map(String.init) ?? "—"),
+                     ("GID", item.gid.map(String.init) ?? "—"),
+                     (tr("Modified"), item.modified?.formatted(.dateTime.day().month().year().hour().minute().locale(Localization.shared.selection.locale)) ?? "—")]
+                }))
+            }
+        }
+        if !items.isEmpty {
+            Button(remote ? tr("Download files") : tr("Upload files")) { browser.copy(items, upload: !remote, session: connection) }
+                .disabled(browser.busy || !destination.ready)
+            Menu(tr("Archives")) {
+                Button(tr("Create ZIP")) { prompt(.zip, items) }
+                Button(tr("Create TAR.GZ")) { prompt(.gzip, items) }
+                if items.count == 1, let item = items.first, FileArchive.supports(item.name) {
+                    Button(tr("Extract into folder")) { prompt(.extract, items) }
+                }
+            }.disabled(browser.busy || items.contains(where: \.link))
+            let other = pane.tabs.filter { $0 !== tab && $0.ready && $0.path != tab.path }
+            if !other.isEmpty {
+                ForEach([false, true], id: \.self) { move in
+                    Menu(move ? tr("Move to tab") : tr("Copy to tab")) {
+                        ForEach(other) { destination in
+                            Button(destination.path) {
+                                browser.send(items, into: destination.path, move: move, remote: remote, connection: connection)
+                            }
+                        }
+                    }.disabled(browser.busy)
+                }
+            }
+            Button(tr("Delete"), role: .destructive) { prompt(.remove, items) }.disabled(browser.busy)
+        }
+    }
+
+    private func preview(_ item: FileEntry) {
+        let files = browser
+        files.togglePreview(item, session: session) {
+            !model.access.locked && model.page == .files && model.files === files
+        }
+    }
+
+    private func external(_ item: FileEntry, application: URL) {
+        let files = browser
+        files.openExternal(item, application: application, session: session, access: model.access) {
+            model.files === files
+        }
+    }
+
+    private func open(_ item: FileEntry) {
+        browser.open(item, in: tab, session: session)
+    }
+
+    private func prompt(_ operation: FileOperation, _ items: [FileEntry] = []) {
+        action = operation
+        targets = items
+        input = (items.first?.name ?? "") + (operation == .symlink ? ".link" : "")
+        if let archive = operation.archive { input = archive.suggested(items) }
+        editing = true
+    }
+
+}

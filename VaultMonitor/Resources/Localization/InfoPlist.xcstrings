@@ -1,0 +1,23 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to local servers over SSH and discover Time Machine shares via Bonjour."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для подключения к локальным серверам по SSH и поиска папок Time Machine через Bonjour."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -1,0 +1,45 @@
+import Foundation
+import Observation
+
+@MainActor @Observable
+final class EnvironmentViewModel {
+    var rows = [EnvironmentField]()
+    var loaded = false
+    var original = [String]()
+    var pending: RemoteChange?
+    var source: DocumentDraft?
+    var busy = false
+    var error: String?
+
+    func open(_ path: String, in project: ComposeProject, on connection: SSHSession, workspace model: Workspace) {
+        busy = true
+        model.runRead(on: connection) { [self] in
+            defer { busy = false }
+            do {
+                let doc = try await FileStore.perform(connection) { store in
+                    do { return try store.document(path) }
+                    catch CocoaError.fileNoSuchFile where path.hasSuffix("/.env") {
+                        return OpenDocument(path: path, original: Data(), remote: true, isNew: true)
+                    }
+                }
+                guard !Task.isCancelled, model.session === connection, !model.access.locked else { return }
+                source = try DocumentDraft(doc, check: .compose(project.validate))
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    func load(_ deployment: ContainerDeployment, on connection: SSHSession) async {
+        busy = true
+        defer { busy = false }
+        do {
+            let output = try await connection.execute(ContainerDeployment.environment(deployment.item.id))
+            try Task.checkCancellation()
+            rows = try EnvironmentField.parse(output)
+            original = rows.map { $0.key + "=" + $0.value }
+            loaded = true
+        } catch { self.error = error.localizedDescription }
+
+    }
+
+    var changed: Bool { original != rows.map { $0.key + "=" + $0.value } }
+}

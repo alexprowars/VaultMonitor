@@ -1,0 +1,47 @@
+import Foundation
+import Observation
+
+@MainActor @Observable
+final class PaletteViewModel {
+    var query = ""
+    var extra: [PaletteEntry] = []
+    var index = 0
+    var loading = false
+    var unavailable: [String] = []
+
+    func entries(servers: [SavedServer], keys: [SSHKey], connected: Bool) -> [PaletteEntry] {
+        var list = SidebarPreferences.pages.map { PaletteEntry($0.title, "VaultMonitor", $0.symbol, $0.rawValue, .page($0)) }
+        list.insert(PaletteEntry(Page.servers.title, "VaultMonitor", Page.servers.symbol, "Servers", .page(.servers)), at: 0)
+        list.append(PaletteEntry(tr("Settings"), "VaultMonitor", "gearshape", "Settings", .settings))
+        if connected {
+            list.append(PaletteEntry(tr("New SSH Tab"), "SSH", "terminal", "terminal", .newTab))
+            list += ServerUtility.allCases.map { PaletteEntry($0.title, "SSH", $0.icon, $0.rawValue, .utility($0)) }
+        }
+        for record in servers {
+            let server = record.value
+            let encrypted = keys.first { $0.id == server.keyID }?.encrypted == true
+            list.append(PaletteEntry(tr("Connect") + " · " + server.name, "SSH", "server.rack", server.host, .connect(server, encrypted)))
+        }
+        return (list + extra).filter { $0.matches(query) }
+    }
+
+    func load(on session: SSHSession?) async {
+        extra.removeAll()
+        unavailable.removeAll()
+        guard let session else { return }
+        loading = true
+        defer { loading = false }
+        await withTaskGroup(of: (String,[PaletteEntry]?).self) { group in
+            group.addTask { ("systemd",try? await PaletteEntry.resources(ServiceRow.parse(session.read(Debian.services)), [], [])) }
+            group.addTask { ("Docker",try? await PaletteEntry.resources([], ContainerRow.parse(session.read(Debian.containers)), [])) }
+            group.addTask {
+                let info = try? await SambaRequest(action: "inventory").read(SambaInventory.self, on: session)
+                return ("Samba",info.map { PaletteEntry.resources([], [], $0.shares) })
+            }
+            for await (name,rows) in group {
+                guard !Task.isCancelled else { return }
+                if let rows { extra += rows } else { unavailable.append(name) }
+            }
+        }
+    }
+}

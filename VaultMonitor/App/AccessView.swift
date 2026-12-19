@@ -1,0 +1,32 @@
+import SwiftUI
+
+struct AccessView: View {
+    @Environment(Workspace.self) private var model
+    private let events = NSWorkspace.shared.notificationCenter
+
+    var body: some View {
+        ZStack {
+            if model.access.locked {
+                VStack(spacing: Spacing.section) {
+                    Image(systemName: "touchid").font(.system(size: 46)).foregroundStyle(Palette.blue)
+                    Text(tr("VaultMonitor is locked")).font(.dialogTitle)
+                    if let error = model.access.error { Notice(text: error).frame(maxWidth: 380) }
+                    Button(tr("Unlock")) { Task { await model.access.authenticate() } }
+                        .buttonStyle(ActionStyle(primary: true)).disabled(model.access.busy).keyboardShortcut(.defaultAction)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(Palette.text)
+                .background(Palette.canvas).background(WindowToolbar()).ignoresSafeArea()
+            } else {
+                RootView()
+            }
+        }
+        .onReceive(events.publisher(for: NSWorkspace.willSleepNotification)) { _ in model.lock() }
+        .onReceive(events.publisher(for: NSWorkspace.screensDidSleepNotification)) { _ in model.lock() }
+        .onReceive(events.publisher(for: NSWorkspace.sessionDidResignActiveNotification)) { _ in model.lock() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in model.lock() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didMiniaturizeNotification)) { event in
+            if (event.object as? NSWindow)?.title == "VaultMonitor" { model.lock() }
+        }
+        .onDisappear { model.lock() }
+    }
+}

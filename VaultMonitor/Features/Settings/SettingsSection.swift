@@ -1,0 +1,45 @@
+import SwiftUI
+
+enum SettingsSection: String, CaseIterable, Identifiable {
+    case general, appearance, sidebar, monitoring, terminal, security
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: tr("General")
+        case .appearance: tr("Appearance")
+        case .sidebar: tr("Sidebar")
+        case .monitoring: tr("Monitoring")
+        case .terminal: tr("Terminal")
+        case .security: tr("Security")
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .general: "gearshape"
+        case .appearance: "circle.lefthalf.filled"
+        case .sidebar: "sidebar.left"
+        case .monitoring: "waveform.path.ecg"
+        case .terminal: "terminal"
+        case .security: "lock.shield"
+        }
+    }
+
+    private var keywords: [String] {
+        switch self {
+        case .general: [tr("External editor"), tr("App Language"), tr("System Language"), tr("Language, English, Russian"), "English", "Русский", "language", "язык"]
+        case .appearance: [tr("Theme"), tr("Light, dark, system")]
+        case .sidebar: [tr("Visible sections"), tr("SSH Keys")] + Page.allCases.map(\.title)
+        case .monitoring: [tr("Overview refresh interval"), tr("CPU, charts, metrics"), tr("Menu Bar"), "RAM"]
+        case .terminal: [tr("Default font size"), tr("Text, size, font, SSH")]
+        case .security: [tr("App Lock"), "Touch ID", tr("Password, fingerprint, lock")]
+        }
+    }
+
+    func matches(_ query: String) -> Bool {
+        let terms = query.split(whereSeparator: \.isWhitespace)
+        let text = ([title] + keywords).joined(separator: " ")
+        return terms.allSatisfy { text.localizedStandardContains(String($0)) }
+    }
+}

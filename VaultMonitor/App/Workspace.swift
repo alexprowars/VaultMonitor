@@ -1,0 +1,257 @@
+import Foundation
+import Observation
+
+@MainActor @Observable
+final class Workspace {
+    var palette = false
+    var paletteSelection: PaletteEntry?
+    var utility: ServerUtility?
+    let connector: SSHConnector
+    private var expectedPower: (action: ServerUtility, boot: String, expires: Date)?
+    let sectionRequests = SectionRequests()
+    var page: Page = .dashboard {
+        didSet {
+            if oldValue != page { sectionRequests.cancel() }
+            if oldValue != .terminal && page == .terminal { pageBeforeTerminal = oldValue }
+            if oldValue != page, page != .terminal {
+                let previous = oldValue == .terminal ? pageBeforeTerminal : oldValue
+                inspection = sections.switchInspector(from: previous, to: page, selection: inspection)
+            }
+        }
+    }
+    private var pageBeforeTerminal: Page = .dashboard
+    private(set) var terminalDocked = false
+    var terminal: TerminalTabs { sections.terminal }
+    var inspectorVisible = false
+    var inspection: Inspection?
+    private(set) var sections = SessionModels()
+    var dockerHistory: DockerHistory { sections.docker.history }
+    var history: DashboardHistory { sections.dashboard.history }
+    var files: FileBrowser { sections.files }
+    var operationFinderURL: URL?
+    var operationResult: String? {
+        didSet { if operationResult == nil { operationFinderURL = nil } }
+    }
+
+    func inspect(_ item: Inspection) {
+        inspection = item
+        inspectorVisible = true
+    }
+
+    func openLogs(_ source: LogSource) {
+        sections.logs.source = source
+        page = .logs
+        inspectorVisible = false
+    }
+
+    func newTab(title: String? = nil, command: String? = nil) {
+        guard session != nil, !access.locked else { return }
+        terminal.open(title: title, command: command)
+        if page != .terminal { terminalDocked = true }
+    }
+
+    func closeTab(_ id: UUID) {
+        if terminal.close(id) { setTerminalDocked(false) }
+    }
+
+    let access: AppLock
+    var packageJob: PackageJob?
+    var pendingChange: RemoteChange?
+    private(set) var changing = false
+
+    func lock() {
+        guard access.enabled else { return }
+        access.lock()
+        sectionRequests.cancel()
+        session?.invalidateReads()
+        paletteSelection = nil
+        palette = false
+        utility = nil
+        editor = nil
+        showKeys = false
+        showSettings = false
+        showImport = false
+        pendingChange = nil
+        confirmDisconnect = false
+        afterDisconnect = nil
+        connector.cancel()
+    }
+
+    func propose(_ make: () throws -> RemoteChange) {
+        guard session != nil, !access.locked else { return }
+        guard !changing else { error = tr("Wait for the previous operation to finish."); return }
+        do { pendingChange = try make() } catch { self.error = error.localizedDescription }
+    }
+
+    func apply(_ change: RemoteChange, on connection: SSHSession, completion: @escaping @MainActor () -> Void = {}) {
+        guard session === connection, !changing, !access.locked else { return }
+        changing = true
+        pendingChange = nil
+        Task {
+            defer {
+                if session === connection { changing = false }
+                completion()
+            }
+            do {
+                if let (check, process) = change.processCheck {
+                    _ = try await process.verified(in: connection.execute(check))
+                }
+                if let original = change.previousCron {
+                    let current = try await Crontab.read(on: connection)
+                    guard current.text == original else {
+                        throw Failure(tr("The schedule changed on the server. Refresh the list and try editing again."))
+                    }
+                }
+                guard session === connection, !access.locked else { return }
+                let output = try await connection.execute(change.command, timeout: change.timeout, input: change.input)
+                guard session === connection else { return }
+                if let title = change.success {
+                    operationFinderURL = change.finderURL
+                    operationResult = title + (change.showOutput && !output.isEmpty ? "\n\n" + String(output.suffix(2048)) : "")
+                }
+                if case .details = inspection { inspection = nil }
+                refreshID = UUID()
+            } catch {
+                if session === connection { self.error = error.localizedDescription }
+            }
+        }
+    }
+
+    let settings = SettingsViewModel()
+    let servers = ServersViewModel()
+    var editor: Server?
+    var showKeys = false
+    var showSettings = false
+    var showImport = false
+    var error: String?
+    var confirmDisconnect = false
+    var refreshID = UUID() {
+        didSet {
+            session?.invalidateReads()
+            sections.docker.resetChecks()
+        }
+    }
+
+    private(set) var session: SSHSession? {
+        didSet {
+            guard oldValue !== session else { return }
+            oldValue?.close()
+            sectionRequests.cancel()
+            utility = nil
+            paletteSelection = nil
+            palette = false
+            terminal.reset()
+            packageJob?.shell.stop()
+            packageJob = nil
+            pendingChange = nil
+            changing = false
+            inspection = nil
+            inspectorVisible = false
+            operationResult = nil
+            files.shutdown()
+            sections = SessionModels()
+            terminalDocked = false
+            if session == nil && page == .terminal { page = pageBeforeTerminal }
+        }
+    }
+    private let preferences: UserDefaults
+    private var afterDisconnect: Server?
+    private var nextKeyEncrypted = false
+
+    init(session: SSHSession? = nil, configFile: URL? = nil, trustFile: URL = SSHSession.trustFile,
+         access: AppLock = AppLock(), preferences: UserDefaults = .standard) {
+        self.preferences = preferences
+        self.access = access
+        self.session = session
+        connector = SSHConnector(configFile: configFile, trustFile: trustFile)
+    }
+
+    func setTerminalDocked(_ visible: Bool) {
+        guard session != nil, !access.locked else { return }
+        if page == .terminal { page = pageBeforeTerminal }
+        terminalDocked = visible
+    }
+
+    func request(_ server: Server, encrypted: Bool) {
+        guard connector.connecting == nil, !access.locked else { return }
+        if session?.server.id == server.id { page = .dashboard; return }
+        if session != nil {
+            afterDisconnect = server
+            nextKeyEncrypted = encrypted
+            confirmDisconnect = true
+        } else {
+            connect(server, encrypted: encrypted, mode: .manual)
+        }
+    }
+
+    func requestDisconnect() {
+        afterDisconnect = nil
+        confirmDisconnect = true
+    }
+
+    func disconnectAndSwitch() {
+        shutdown()
+        if let next = afterDisconnect {
+            afterDisconnect = nil
+            request(next, encrypted: nextKeyEncrypted)
+        }
+    }
+
+    private func connect(_ server: Server, encrypted: Bool, mode: SSHConnector.Mode) {
+        guard session == nil, !access.locked else { return }
+        connector.start(server, encrypted: encrypted, mode: mode) { [weak self] result in
+            switch result {
+            case .success(let connection):
+                guard let self, !self.access.locked, self.session == nil else { connection.close(); return }
+                self.session = connection
+                switch mode {
+                case .manual:
+                    if self.page == .servers { self.page = .dashboard }
+                case .reconnect(let boot):
+                    if boot != nil { self.operationResult = tr("The server rebooted. SSH is connected again.") }
+                }
+            case .failure(let error):
+                self?.error = error.localizedDescription
+            }
+        }
+    }
+
+    func shutdown() {
+        expectedPower = nil
+        connector.cancel()
+        session = nil
+    }
+
+    func power(_ action: ServerUtility, on connection: SSHSession) async throws {
+        guard let command = action.powerCommand, session === connection, !changing, !access.locked else { throw CancellationError() }
+        changing = true
+        defer { if session === connection { changing = false } }
+        let boot = try await connection.execute(RecoveryStatus.bootCommand).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard session === connection, !access.locked, UUID(uuidString: boot) != nil else { throw Failure(tr("Could not verify the Linux boot ID.")) }
+        try Task.checkCancellation()
+        expectedPower = (action, boot, Date().addingTimeInterval(120))
+        do { _ = try await connection.execute(command) }
+        catch {
+            if connection.connected { expectedPower = nil; throw error }
+        }
+    }
+
+    func watch(_ connection: SSHSession) async {
+        while !Task.isCancelled && session === connection {
+            if !connection.connected {
+                let plan = expectedPower.flatMap { $0.expires > .now ? $0 : nil }
+                expectedPower = nil
+                session = nil
+                if plan?.action == .poweroff {
+                    operationResult = tr("SSH disconnected after the shutdown request.")
+                } else if plan?.action == .reboot || preferences.object(forKey: "autoReconnect") as? Bool != false {
+                    connect(connection.profile, encrypted: connection.needsPhrase, mode: .reconnect(previousBoot: plan?.boot))
+                } else {
+                    error = tr("The connection to \(connection.server.name) was lost. Check your network and reconnect.")
+                }
+                return
+            }
+            try? await Task.sleep(for: .seconds(1))
+        }
+    }
+}

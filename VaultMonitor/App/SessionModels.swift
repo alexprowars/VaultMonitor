@@ -1,0 +1,37 @@
+/// Session-owned models outlive individual SwiftUI views. No static or disk
+/// cache is shared between users, profiles, or successive SSH connections.
+@MainActor
+final class SessionModels {
+    // Only restorable selections with live data sources. Detail closures
+    // can capture a view and may contain a snapshot that is no longer valid.
+    private var selections: [Page: Inspection] = [:]
+
+    func switchInspector(from old: Page, to new: Page, selection: Inspection?) -> Inspection? {
+        switch selection {
+        case .container, .service, .process: selections[old] = selection
+        case .details, nil: selections[old] = nil
+        }
+        return selections[new]
+    }
+
+    let dashboard = DashboardViewModel()
+    let terminal = TerminalTabs()
+    let files = FileBrowser()
+    let docker = DockerViewModel()
+    let databases = DatabasesViewModel()
+    let web = WebServersViewModel()
+    let processes = ProcessesViewModel()
+    let services = ServicesViewModel()
+    let serviceSummary = ServicesViewModel(summary: true)
+    let packages = PackagesViewModel()
+    let users = UsersViewModel()
+    let samba = SambaViewModel()
+    let sambaGroups = UsersViewModel(groups: true)
+    let cron = CronViewModel()
+    let storage = StorageViewModel()
+    let logs = LogsViewModel()
+    let network = NetworkViewModel()
+    let firewall = FirewallViewModel()
+    let certificates = CertificatesViewModel()
+    let security = SecurityViewModel()
+}
