@@ -30,6 +30,11 @@ struct VaultMonitorApp: App {
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1280, height: 790)
         .commands {
+            #if VAULTMONITOR_UPDATES
+            CommandGroup(after: .appInfo) {
+                CheckForUpdatesButton().disabled(model.access.locked)
+            }
+            #endif
             CommandGroup(replacing: .newItem) {
                 if !model.access.locked {
                     Button(tr("Add Server…")) { model.editor = Server() }.keyboardShortcut("n")

@@ -1,0 +1,5 @@
+// Only used by make dmg. The staged bundle is signed after embedding Sparkle.
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) VAULTMONITOR_UPDATES
+FRAMEWORK_SEARCH_PATHS = $(inherited) "$(SPARKLE_ROOT)/Sparkle.xcframework/macos-arm64_x86_64"
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks
+CODE_SIGNING_ALLOWED = NO

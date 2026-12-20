@@ -57,7 +57,12 @@ struct SettingsView: View {
 
     @ViewBuilder private func pane(_ section: SettingsSection) -> some View {
         switch section {
-        case .general: LanguageSettings(); EditorSettings()
+        case .general:
+            LanguageSettings()
+            #if VAULTMONITOR_UPDATES
+            UpdateSettings()
+            #endif
+            EditorSettings()
         case .appearance: AppearanceSettings()
         case .sidebar: SidebarSettings()
         case .monitoring: MonitoringSettings()

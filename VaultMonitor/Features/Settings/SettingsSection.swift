@@ -39,7 +39,11 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     func matches(_ query: String) -> Bool {
         let terms = query.split(whereSeparator: \.isWhitespace)
-        let text = ([title] + keywords).joined(separator: " ")
+        var termsToSearch = [title] + keywords
+        #if VAULTMONITOR_UPDATES
+        if self == .general { termsToSearch += [tr("Software Updates"), tr("Check for Updates…")] }
+        #endif
+        let text = termsToSearch.joined(separator: " ")
         return terms.allSatisfy { text.localizedStandardContains(String($0)) }
     }
 }
