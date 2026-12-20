@@ -35,7 +35,7 @@ struct ProcessesView: View {
                 }
                 TableColumn(tr("User"), value: \.user).width(min: 85, ideal: 122)
                 TableColumn("CPU", value: \.cpu) {
-                    Text(Format.percent($0.cpu)).monospacedDigit().foregroundStyle($0.cpu >= 75 ? Palette.amber : Palette.blue)
+                    Text(Format.percent($0.cpu)).monospacedDigit().foregroundStyle($0.cpu >= 75 ? Palette.amber : Palette.accent)
                 }.width(78)
                 TableColumn(tr("Memory"), value: \.memory) { Text(Format.bytes($0.memory)).monospacedDigit() }.width(92)
                 TableColumn(tr("Status"), value: \.state).width(62)

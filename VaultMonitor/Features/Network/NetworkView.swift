@@ -12,7 +12,15 @@ struct NetworkView: View {
                 Spacer()
                 if vm.section != 3 { SearchBox(query: $vm.query, hint: tr("Search")).frame(maxWidth: 255) }
             }
-            if vm.section == 3 { SpeedTestView(connection: connection, test: vm.speed) }
+            if model.sections.checkingSoftware {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if vm.section == 3 {
+                if !vm.speed.existingOnly, let plan = model.sections.inventory?.plan(for: .iperf) {
+                    SoftwareOffer(plan: plan, useExisting: { vm.speed.existingOnly = true })
+                } else {
+                    SpeedTestView(connection: connection, test: vm.speed)
+                }
+            } else if let plan = model.sections.inventory?.plan(for: .network) { SoftwareOffer(plan: plan) }
             else if vm.section == 0 {
                 let interfacesList = vm.visibleInterfaces
                 RecordList(rows: interfacesList, error: vm.interfaces.error, loading: vm.interfaces.loading) { item in
@@ -54,7 +62,7 @@ struct NetworkView: View {
                 VStack(alignment: .trailing, spacing: Spacing.tight) {
                     Label(rx, systemImage: "arrow.down")
                     Label(tx, systemImage: "arrow.up")
-                }.monospacedDigit().foregroundStyle(Palette.blue).frame(width: 105, alignment: .trailing)
+                }.monospacedDigit().foregroundStyle(Palette.accent).frame(width: 105, alignment: .trailing)
             }.padding(Spacing.row).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
@@ -69,7 +77,7 @@ struct NetworkView: View {
             }))
         } label: {
             HStack(spacing: Spacing.control) {
-                Text(item.transport).fontWeight(.semibold).foregroundStyle(Palette.blue).frame(width: 42)
+                Text(item.transport).fontWeight(.semibold).foregroundStyle(Palette.accent).frame(width: 42)
                 Text(item.local).monospaced().frame(maxWidth: .infinity, alignment: .leading)
                 if !item.listener {
                     Image(systemName: "arrow.right").foregroundStyle(Palette.muted)

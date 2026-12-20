@@ -36,7 +36,7 @@ struct StorageView: View {
         .task(id: model.refreshID) {
             await vm.loadUnits(on: connection, revision: model.refreshID)
         }
-        .onChange(of: vm.mounts) { if vm.mounts != 2 || !vm.query.hasPrefix("/") { vm.query = "" }; model.inspection = nil }
+        .onChange(of: vm.mounts) { vm.query = ""; model.inspection = nil }
         .sheet(item: $partition) { PartitionView(disk: $0, connection: connection) }
         .sheet(item: $selected) { SMARTView(disk: $0, connection: connection) }
     }
@@ -45,7 +45,6 @@ struct StorageView: View {
         let path = "/dev/" + item.device
         let size = item.size.map(Format.bytes) ?? "—"
         let mounted = item.mounts.joined(separator: ", ")
-        let managed = vm.units.value?.first { $0.configured && ($0.device == path || item.mounts.contains($0.location)) }
         return HStack(spacing: Spacing.control) {
             Button {
                 model.inspect(.details(item.name, "internaldrive", { [(tr("Path"), path), (tr("Model"), item.model), (tr("Type"), Format.diskType(item.type)),
@@ -68,15 +67,54 @@ struct StorageView: View {
             }.buttonStyle(.plain)
             Group {
                 if item.type == "disk" {
-                    Button("SMART") { selected = item }.buttonStyle(ActionStyle()).help(tr("Check disk health"))
-                } else if let managed, item.type == "part" {
-                    Button("systemd") { vm.query = managed.location; vm.mounts = 2 }.buttonStyle(ActionStyle()).help(managed.name)
+                    if let plan = model.sections.inventory?.plan(for: .smart) {
+                        InstallSoftwareButton(plan: plan, label: "SMART")
+                    } else {
+                        Button("SMART") { selected = item }.buttonStyle(ActionStyle()).help(tr("Check disk health"))
+                    }
                 } else if item.type == "part" && !item.filesystem.isEmpty && item.filesystem != "swap" {
-                    Button(item.mounts.isEmpty ? tr("Mount") : tr("Unmount")) { partition = item }.buttonStyle(ActionStyle())
-                        .disabled(item.uuid.isEmpty || (!item.mounts.isEmpty && !item.mounts.contains(where: PartitionRequest.allowed)))
+                    partitionControl(item).disabled(model.changing || (vm.units.value == nil && vm.units.error == nil))
                 } else { Color.clear.frame(height: 1) }
-            }.frame(width: 116)
+            }.frame(width: 126)
         }.padding(.horizontal, Spacing.row).padding(.vertical, 9).lineLimit(1)
+    }
+
+    @ViewBuilder private func partitionControl(_ item: DiskRecord) -> some View {
+        let actions = vm.partitionActions(for: item)
+        if actions.count > 1 {
+            let paths = ForEach(actions) { action in
+                Button(action.id) { model.propose { try action.change() } }.disabled(!action.available)
+            }
+            Group {
+                if item.mounts.isEmpty {
+                    Menu(tr("Mount")) { paths }
+                } else {
+                    Menu { paths } label: {
+                        HStack(spacing: Spacing.tight) {
+                            Image(systemName: "eject").font(.itemLabel)
+                            Image(systemName: "chevron.down").font(.caption2)
+                        }
+                        .padding(.horizontal, Spacing.compact)
+                        .frame(height: LayoutMetrics.iconButtonSize).barControl()
+                    }
+                    .barMenu().fixedSize()
+                    .accessibilityLabel(tr("Unmount"))
+                    .help(tr("Unmount") + " · " + item.name)
+                }
+            }.disabled(!actions.contains(where: \.available))
+        } else if let action = actions.first {
+            switch action {
+            case .unmount:
+                IconButton("eject", tr("Unmount") + " · " + action.id) {
+                    model.propose { try action.change() }
+                }.barControl().disabled(!action.available)
+            case .start:
+                Button(tr("Mount")) { model.propose { try action.change() } }
+                    .buttonStyle(ActionStyle()).disabled(!action.available).help(action.id)
+            }
+        } else {
+            Button(tr("Mount")) { partition = item }.buttonStyle(ActionStyle()).disabled(item.uuid.isEmpty)
+        }
     }
 
     private func mount(_ item: MountRecord) -> some View {
@@ -100,7 +138,7 @@ struct StorageView: View {
                         HStack { Text(used + " / " + capacity); Spacer(); Text(Format.percent(ratio * 100)) }
                         GeometryReader { area in
                             Capsule().fill(Palette.track).overlay(alignment: .leading) {
-                                Capsule().fill(ratio > 0.9 ? Palette.amber : Palette.blue).frame(width: area.size.width * ratio)
+                                Capsule().fill(ratio > 0.9 ? Palette.amber : Palette.accent).frame(width: area.size.width * ratio)
                             }
                         }.frame(height: 6)
                     }.frame(width: 205)

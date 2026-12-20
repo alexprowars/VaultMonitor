@@ -95,7 +95,7 @@ struct LogsView: View {
                 else { Text("—") }
             }.foregroundStyle(Palette.muted).frame(width: 83, alignment: .leading)
             if vm.journal { Text(row.source).lineLimit(1).truncationMode(.middle).help(row.source)
-                .foregroundStyle(Palette.blue).frame(width: 139, alignment: .leading) }
+                .foregroundStyle(Palette.accent).frame(width: 139, alignment: .leading) }
             Text(row.message).foregroundStyle(severity <= 3 ? Palette.red : severity == 4 ? Palette.amber : Palette.text)
                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         }

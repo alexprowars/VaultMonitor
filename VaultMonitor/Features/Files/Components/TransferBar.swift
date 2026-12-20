@@ -40,7 +40,7 @@ struct TransferBar: View {
     private func transfer(_ job: TransferJob) -> some View {
         HStack(spacing: 7) {
             Image(systemName: job.request.fromServer == job.request.toServer ? "doc.on.doc" :
-                    job.request.toServer ? "arrow.up.circle" : "arrow.down.circle").foregroundStyle(Palette.blue)
+                    job.request.toServer ? "arrow.up.circle" : "arrow.down.circle").foregroundStyle(Palette.accent)
             Text(job.request.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
             if let total = job.total, total > 0 {
                 ProgressView(value: Double(job.completed), total: Double(total)).frame(width: 80)

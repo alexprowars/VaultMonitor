@@ -11,11 +11,19 @@ SPECIAL = {"global", "globals", "homes", "printers", "print$", "ipc$", "admin$"}
 IDENT = re.compile(r"[a-zA-Z_][a-zA-Z0-9._-]{0,62}\$?")
 HEADING = re.compile(r"^[ \t]*\[([^\]\r\n]+)\][ \t]*(?:[#;].*)?$")
 ALIASES = {"directory":"path", "browsable":"browseable", "public":"guest ok",
+           "min protocol":"server min protocol", "max protocol":"server max protocol",
+           "smb encrypt":"server smb encrypt", "group":"force group",
            "only guest":"guest only", "vfs object":"vfs objects", "vfs":"vfs objects",
            "writeable":"read only", "writable":"read only", "write ok":"read only"}
 FLAGS = {"available", "browseable", "guest ok", "read only", "guest only", "printable",
          "fruit:time machine", "recycle:keeptree", "recycle:versions", "recycle:touch_mtime"}
 LISTS = {"valid users", "invalid users", "read list", "write list"}
+FORCED = {"force user", "force group"}
+INHERITABLE = FORCED | {"valid users"}
+GLOBAL_FLAGS = {"ea support", "fruit:aapl", "fruit:veto_appledouble", "delete veto files"}
+SETTINGS = GLOBAL_FLAGS | {"server smb encrypt", "veto files", "valid users"}
+LIMITS = {"server min protocol", "server max protocol"}
+CONFIG_OPS = {"create", "machine", "update", "remove", "protocols", "settings"}
 FIELDS = FLAGS | LISTS | {"path", "vfs objects", "force user", "force group", "admin users",
          "hosts allow", "hosts deny", "fruit:metadata", "fruit:time machine max size",
          "recycle:repository", "acl_xattr:ignore system acls", "username map"}
@@ -63,12 +71,17 @@ def effective(path):
             section = groups.setdefault(heading[1].strip(), {})
         elif section is not None and "=" in line:
             name, value = line.split("=", 1)
-            section[key(name)] = value.strip()
+            label = key(name)
+            section[ALIASES.get(label, label)] = value.strip()
     require("global" in groups, "CONFIG")
     defaults = groups.pop("global")
+    for k in GLOBAL_FLAGS:
+        defaults[k] = "yes" if yes(defaults.get(k, "no" if k == "delete veto files" else "yes")) else "no"
+    encryption = defaults.get("server smb encrypt","default").lower()
+    defaults["server smb encrypt"] = {"no":"off", "disabled":"off", "mandatory":"required"}.get(encryption,encryption)
     shares = {}
     for name, options in groups.items():
-        merged = {k: options.get(k, defaults.get(k, "")) for k in FIELDS}
+        merged = {k: options.get(k, defaults.get(k, "")) for k in FIELDS | (SETTINGS - {"fruit:aapl"}) | {"fruit:resource"}}
         for k in FLAGS:
             merged[k] = "yes" if yes(merged[k] or ("yes" if k in ("available","browseable","read only") else "no")) else "no"
         shares[name] = merged
@@ -100,7 +113,7 @@ def render(text, name, changes, remove=False):
     lines, entries = blocks(text)
     if name.casefold() not in entries:
         require(not remove)
-        return text.rstrip("\r\n") + "\n\n[" + name + "]\n" + "".join("\t%s = %s\n" % item for item in changes.items())
+        return text.rstrip("\r\n") + "\n\n[" + name + "]\n" + "".join("\t%s = %s\n" % item for item in changes.items() if item[1] is not None)
     start, end = entries[name.casefold()][0]
     if remove:
         # Keep comments and spacing outside the removed parameters.
@@ -114,8 +127,10 @@ def render(text, name, changes, remove=False):
         if field not in changes:
             body.append(line)
         elif field in pending:
-            body.append("\t%s = %s\n" % (field, pending.pop(field)))
-    insert = ["\t%s = %s\n" % item for item in pending.items()]
+            value = pending.pop(field)
+            if value is not None:
+                body.append("\t%s = %s\n" % (field, value))
+    insert = ["\t%s = %s\n" % item for item in pending.items() if item[1] is not None]
     header = lines[start].rstrip("\r\n") + "\n"
     return "".join(lines[:start] + [header] + insert + body + lines[end:])
 
@@ -207,29 +222,56 @@ def samba_inventory(text, rev, defaults, shares):
             and yes(defaults.get("multicast dns register","yes"))
             and active("avahi-daemon"))
     root = os.geteuid() == 0
+    lines, sections = blocks(text)
+    def overrides(name):
+        explicit = []
+        for start, end in sections.get(name.casefold(), []):
+            for line in lines[start+1:end]:
+                field = key(line.partition("=")[0])
+                field = ALIASES.get(field,field)
+                if field in INHERITABLE:
+                    explicit.append(field)
+        return explicit
+    server = {k:defaults.get(k,"") for k in SETTINGS | FORCED | {"vfs objects","fruit:resource"}}
     return dict(revision=rev, minimum=dialect(defaults.get("server min protocol","SMB2_02")), maximum=dialect(defaults.get("server max protocol","SMB3")), admin=root, mdns=mdns, guest=defaults.get("guest account") or "nobody",
                 users=users, guestGroups=memberships(defaults.get("guest account") or "nobody"), system=system_users(), groups=sorted(g.gr_name for g in grp.getgrall() if IDENT.fullmatch(g.gr_name)),
                 running=active("smbd"),
-                shares=[dict(name=name, options=opt, editable=plain(text, name, opt) and valid_name(name),
+                serverOptions=server, settingsEditable=plain_global(text),
+                shares=[dict(name=name, options=opt, overrides=overrides(name), editable=plain(text, name, opt) and valid_name(name),
                              days=retention(name) if valid_name(name) else 0)
                         for name,opt in shares.items()])
 
 def module_names(opt):
     return tokens(opt.get("vfs objects", ""))
 
+def principals(value):
+    require(len(value.encode()) <= 4096 and not re.search(r"[\x00-\x1f]", value))
+    names = tokens(value)
+    require(not value or names)
+    for token in names:
+        if token.startswith(("@","+")):
+            group(token[1:])
+        else:
+            account(token)
+    return " ".join(names)
+
 def parameters(req, old):
     changes = {}
+    for k in req.get("inherit", []):
+        require(req["action"] == "update" and k in INHERITABLE and k not in req.get("fields",{}))
+        changes[k] = None
     for k,v in req.get("fields", {}).items():
+        require(isinstance(v,str))
         if k == "path":
             require(valid_path(v), "PATH")
+        elif k in FORCED:
+            require(req["action"] in ("update","create"))
+            if v and k == "force user":
+                require(account(v).pw_uid != 0, "USER")
+            elif v:
+                require(group(v.removeprefix("+")).gr_gid != 0, "USER")
         elif k in LISTS:
-            require(not re.search(r"[\x00-\x1f]", v))
-            for token in tokens(v):
-                if token.startswith("@"):
-                    group(token[1:])
-                else:
-                    account(token)
-            v = " ".join(tokens(v))
+            v = principals(v)
         elif k in ("available", "browseable", "read only", "guest ok"):
             require(v in ("yes","no"))
         elif k == "fruit:metadata":
@@ -244,18 +286,21 @@ def parameters(req, old):
         require(all(re.fullmatch(r"[\w-]+", m) for m in modules), "COMPLEX")
         if "fruit" in req:
             require(req["fruit"] or not yes(old.get("fruit:time machine","no")))
-            modules = [m for m in modules if m != "fruit"]
-            if req["fruit"]:
+            if not req["fruit"]:
+                modules = [m for m in modules if m != "fruit"]
+            else:
                 if "streams_xattr" not in modules:
                     modules.append("streams_xattr")
-                modules.insert(modules.index("streams_xattr"), "fruit")
+                if "fruit" not in modules:
+                    modules.insert(modules.index("streams_xattr"), "fruit")
         if "recycle" in req:
             modules = [m for m in modules if m != "recycle"]
             if req["recycle"]:
                 modules.append("recycle")
                 changes.update({"recycle:repository":".recycle/%U", "recycle:keeptree":"yes",
                                 "recycle:versions":"yes", "recycle:touch_mtime":"yes"})
-        changes["vfs objects"] = " ".join(modules)
+        if modules != module_names(old):
+            changes["vfs objects"] = " ".join(modules)
     if req["action"] == "machine":
         require(req.get("fruit") and "fruit:time machine max size" in changes and valid_path(changes.get("path","")))
         who = account(req["user"])
@@ -429,31 +474,66 @@ PROTOCOLS = ["SMB2_02","SMB2_10","SMB3_00","SMB3_02","SMB3_11"]
 def dialect(value):
     return {"SMB3":"SMB3_11","SMB2":"SMB2_10"}.get(value,value)
 
+def plain_global(text):
+    lines, entries = blocks(text)
+    if len(entries.get("global",[])) != 1 or entries.get("globals"):
+        return False
+    a,b = entries["global"][0]
+    return not any(l.rstrip().endswith("\\") or key(l.partition("=")[0]) in ("include","config backend","copy")
+                   for l in lines[a+1:b] if not l.strip().startswith(("#",";")))
+
+def global_changes(req, defaults):
+    fields = req["fields"]
+    require(isinstance(fields,dict) and fields and fields.keys() <= SETTINGS | LIMITS)
+    if req["action"] == "protocols":
+        require(fields.keys() == LIMITS)
+    for k,v in fields.items():
+        require(isinstance(v,str))
+        if k in GLOBAL_FLAGS:
+            require(v in ("yes","no"))
+        elif k == "valid users":
+            fields[k] = principals(v)
+        elif k == "server smb encrypt":
+            require(v in ("default","off","if_required","desired","required"))
+        elif k == "veto files":
+            require(len(v.encode()) <= 4096 and not re.search(r'[\x00-\x1f\x7f%\\"#;]',v))
+            if v:
+                require(v.startswith("/") and v.endswith("/") and len(v) > 2)
+                for pattern in v[1:-1].split("/"):
+                    require(pattern.strip() == pattern and pattern not in ("",".","..") and len(pattern.encode()) <= 255)
+        else:
+            require(v in PROTOCOLS)
+    if fields.keys() & (LIMITS | {"server smb encrypt"}):
+        opts = {**defaults, **fields}
+        low = dialect(opts.get("server min protocol","SMB2_02"))
+        high = dialect(opts.get("server max protocol","SMB3"))
+        require(low in PROTOCOLS and high in PROTOCOLS and PROTOCOLS.index(low) <= PROTOCOLS.index(high))
+        require(opts.get("server smb encrypt") != "required" or high.startswith("SMB3"), "CONFIG")
+    return fields
+
 def save_config(req, original, defaults, shares):
     action = req["action"]
-    protocols = action == "protocols"
-    name = "global" if protocols else req["name"]
-    require(protocols or valid_name(name))
+    server = action in ("protocols","settings")
+    name = "global" if server else req["name"]
+    require(server or valid_name(name))
     new = action in ("create","machine")
     remove = action == "remove"
-    if protocols:
-        fields = req["fields"]
-        low, high = fields["server min protocol"], fields["server max protocol"]
-        require(set(fields)=={"server min protocol","server max protocol"} and low in PROTOCOLS and high in PROTOCOLS)
-        require(PROTOCOLS.index(low) <= PROTOCOLS.index(high))
-        lines, entries = blocks(original)
-        require(len(entries.get("global",[])) == 1 and not entries.get("globals"),"COMPLEX")
-        a,b = entries["global"][0]
-        require(not any(l.rstrip().endswith("\\") or key(l.partition("=")[0]) in ("include","config backend") for l in lines[a+1:b]), "COMPLEX")
+    if server:
+        require(plain_global(original),"COMPLEX")
+        changes = global_changes(req, defaults)
     elif new:
         require(name.casefold() not in {n.casefold() for n in shares} | set(blocks(original)[1]), "EXISTS")
         require("path" in req["fields"], "PATH")
     else:
         require(name in shares and plain(original,name,shares[name]), "COMPLEX")
     old = shares.get(name, defaults)
-    changes = fields if protocols else {} if remove else parameters(req, old)
+    if not server:
+        changes = {} if remove else parameters(req, old)
     require(remove or changes or "days" in req)
-    ensure_modules(changes)
+    if req.get("fruit") and "vfs objects" not in changes:
+        ensure_modules({"vfs objects":old.get("vfs objects","")})
+    else:
+        ensure_modules(changes)
     if "path" in changes and action != "machine":
         with directory(changes["path"]):
             pass
@@ -464,18 +544,25 @@ def save_config(req, original, defaults, shares):
         staged.write(edited.encode())
         staged.flush()
         global_after, after = effective(staged.name)
-    if protocols:
-        require(shares == after and all(dialect(global_after.get(k,""))==v for k,v in changes.items()), "CONFIG")
+    if server:
+        require(shares.keys() == after.keys(), "CONFIG")
+        for k,v in changes.items():
+            actual = global_after.get(k,"")
+            require((dialect(actual) if k in LIMITS else actual) == v, "CONFIG")
+        for share,options in shares.items():
+            require(all(after[share].get(k) == v for k,v in options.items() if k not in changes), "CONFIG")
     else:
         require(set(after) - {name} == set(shares) - {name} and (name in after) != remove, "CONFIG")
-    if not remove and not protocols:
+    if not remove and not server:
         for k,v in changes.items():
             value = after[name].get(k,"")
+            if v is None:
+                v = global_after.get(k,"")
             if k in LISTS or k == "vfs objects":
                 require(tokens(value) == tokens(v), "CONFIG")
             else:
                 require(v == value, "CONFIG")
-    days = 0 if remove or protocols else req.get("days",retention(name))
+    days = 0 if remove or server else req.get("days",retention(name))
     # Keep one unique private backup per commit. Restore the original and the
     # previous cleanup policy if publication or the daemon reload fails.
     require(stamp(CONF.lstat()) == req["revision"] and CONF.read_bytes() == original.encode(), "CHANGED")
@@ -486,7 +573,7 @@ def save_config(req, original, defaults, shares):
     metadata = (stat.S_IMODE(st.st_mode),(st.st_uid, st.st_gid), CONF)
     installed = False
     jobs = []
-    with contextlib.ExitStack() as stack:
+    with configuration_backup(CONF, "samba", original.encode(), st), contextlib.ExitStack() as stack:
         leaf = None
         try:
             if action == "machine":
@@ -498,9 +585,9 @@ def save_config(req, original, defaults, shares):
                 p = account(req["user"])
                 os.fchown(fd,p.pw_uid,p.pw_gid)
                 os.fchmod(fd,0o700)
-            if not protocols and not remove and managed_bin(after[name]) and (req.get("recycle") or "path" in changes):
+            if not server and not remove and managed_bin(after[name]) and (req.get("recycle") or "path" in changes):
                 stack.enter_context(prepare_bucket(after[name]["path"]))
-            schedule = job_plan(name,days,after.get(name,{})) if remove or "days" in req or days else []
+            schedule = job_plan(name,days,after.get(name,{})) if not server and (remove or "days" in req or days) else []
             require(stamp(CONF.lstat()) == req["revision"], "CHANGED")
             atomic(CONF,edited.encode(),*metadata)
             installed = True
@@ -553,7 +640,11 @@ def check_access(req, opt, defaults):
             os._exit(64)
     status = os.waitpid(pid,0)[1]
     require(os.WIFEXITED(status) and os.WEXITSTATUS(status) <= 7, "PERMISSION")
-    return dict(identity=p.pw_name, modes=os.WEXITSTATUS(status), directory=os.path.isdir(path),
+    try:
+        primary = grp.getgrgid(gid).gr_name
+    except KeyError:
+        primary = str(gid)
+    return dict(identity=p.pw_name, primaryGroup=primary, modes=os.WEXITSTATUS(status), directory=os.path.isdir(path),
                 user=next((u for u in known or [] if u["name"] == name),None),
                 groups=memberships(name))
 
@@ -665,7 +756,7 @@ def main(req):
         return samba_user(req)
     require(CONF.is_file(), "MISSING")
     with contextlib.ExitStack() as stack:
-        if op in ("create","machine","update","remove","protocols"):
+        if op in CONFIG_OPS:
             lock = os.open(CONF.parent, DIR)
             stack.callback(os.close,lock)
             fcntl.flock(lock, fcntl.LOCK_EX)
@@ -675,7 +766,7 @@ def main(req):
         if op == "inventory":
             return samba_inventory(source,revision,defaults,shares)
         require(req.get("revision") == revision, "CHANGED")
-        if op in ("create","machine","update","remove","protocols"):
+        if op in CONFIG_OPS:
             return save_config(req,source,defaults,shares)
         require(req["name"] in shares, "CHANGED")
         opt = shares[req["name"]]

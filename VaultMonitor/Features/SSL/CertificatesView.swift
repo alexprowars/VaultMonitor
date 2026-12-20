@@ -12,11 +12,17 @@ struct CertificatesView: View {
                 Text("Certbot").font(.headline)
                 if model.changing { ProgressView().controlSize(.small) }
                 Spacer()
+                if let plan = model.sections.inventory?.plan(for: .python) {
+                    InstallSoftwareButton(plan: plan, label: plan.title).help(tr("Delete certificate…"))
+                }
                 SearchBox(query: $vm.query, hint: tr("Search")).frame(maxWidth: 240)
                 Button(vm.creating ? tr("Cancel") : tr("New certificate")) { vm.creating.toggle(); agreed = false }
                     .buttonStyle(ActionStyle(primary: !vm.creating)).disabled(model.changing)
             }
-            if vm.creating {
+            if vm.creating, let inventory = model.sections.inventory,
+               let plan = inventory.plan(for: .nginx) ?? inventory.plan(for: .nginxPlugin) {
+                SoftwareOffer(plan: plan)
+            } else if vm.creating {
                 VStack(alignment: .leading, spacing: Spacing.control) {
                     Text(tr("Request a certificate using the Nginx plugin. Install it separately in the site configuration."))
                     HStack {
@@ -66,8 +72,14 @@ struct CertificatesView: View {
                     }.fixedSize()
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
-            Button(tr("Dry run")) { model.propose { try item.renew(test: true) } }.buttonStyle(ActionStyle())
-            Button(tr("Renew")) { model.propose { try item.renew(test: false) } }.buttonStyle(ActionStyle())
+            MoreMenu(subject: item.id) {
+                Button(tr("Dry run"), systemImage: "checkmark.shield") { model.propose { try item.renew(test: true) } }
+                Button(tr("Renew"), systemImage: "arrow.clockwise") { model.propose { try item.renew(test: false) } }
+                Divider()
+                Button(tr("Delete certificate…"), systemImage: "trash", role: .destructive) {
+                    model.propose { try item.delete() }
+                }.disabled(model.sections.inventory?.missing(.python) == true)
+            }
         }.disabled(model.changing).padding(Spacing.row)
     }
 }

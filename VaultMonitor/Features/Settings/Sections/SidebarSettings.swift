@@ -2,7 +2,7 @@ import SwiftUI
 
 enum SidebarPreferences {
     static let pages: [Page] = [.dashboard, .processes, .services, .docker, .packages, .files, .storage, .samba,
-                               .network, .firewall, .databases, .web, .ssl, .users, .cron, .security, .logs, .terminal]
+                               .network, .firewall, .databases, .web, .ssl, .users, .cron, .security, .logs, .history, .terminal]
     static let keys = "SSH Keys"
     static func visible(_ id: String, in hidden: String) -> Bool {
         !hidden.split(separator: ",").contains(Substring(id))

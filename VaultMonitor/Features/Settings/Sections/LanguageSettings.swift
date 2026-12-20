@@ -23,7 +23,7 @@ struct LanguageSettings: View {
                         }
                         Spacer()
                         if current.language == choice {
-                            Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.blue)
+                            Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.accent)
                         }
                     }.frame(height: 30).contentShape(Rectangle())
                 }

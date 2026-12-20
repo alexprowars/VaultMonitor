@@ -17,7 +17,7 @@ struct SambaFolderPicker: View {
             RecordList(rows: folder.rows.filter(\.directory), error: folder.error, loading: folder.loading) { entry in
                 Button { folder.navigate(entry.path) } label: {
                     HStack {
-                        Image(systemName: "folder.fill").foregroundStyle(Palette.blue)
+                        Image(systemName: "folder.fill").foregroundStyle(Palette.accent)
                         Text(entry.name)
                         Spacer()
                         Image(systemName: "chevron.right").foregroundStyle(Palette.muted)

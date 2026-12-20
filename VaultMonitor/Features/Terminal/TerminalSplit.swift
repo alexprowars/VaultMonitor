@@ -50,7 +50,7 @@ struct TerminalSplit<Content: View>: View {
 
     private func divider(base: CGFloat, limits: ClosedRange<CGFloat>) -> some View {
         Capsule()
-            .fill(drag == 0 ? Palette.muted.opacity(0.35) : Palette.blue)
+            .fill(drag == 0 ? Palette.muted.opacity(0.35) : Palette.accent)
             .frame(width: 38, height: 3)
             .frame(maxWidth: .infinity).frame(height: 12).contentShape(Rectangle())
             .pointerStyle(.rowResize)

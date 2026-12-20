@@ -161,16 +161,6 @@ class DockerToolTests(unittest.TestCase):
         self.engine = UsageEngine()
         self.rows = self.worker['candidates'](self.engine)
 
-    def test_topology(self):
-        engine = Mock()
-        engine.request.return_value = [dict(Names=["/nginx"],State="running",NetworkSettings={"Networks":{"web":{}, "api":{}}},
-                                             Mounts=[dict(Type="volume",Name="docs"),dict(Type="bind",Source="/secret")]),
-                                        dict(Id="abc",State="exited")]
-        rows = self.worker['topology'](engine)
-        self.assertEqual(rows,[dict(name="abc",networks=[],volumes=[],running=False),
-                               dict(name="nginx",networks=["api","web"],volumes=["docs"],running=True)])
-        engine.request.assert_called_once_with("GET","/containers/json?all=true")
-
     def test_health_and_limits(self):
         engine = Mock()
         host = dict(NanoCpus=1000000000,Memory=2**28,MemorySwap=2**29)
@@ -285,6 +275,53 @@ class DumpTests(unittest.TestCase):
         with self.assertRaises(self.worker['Problem']):
             self.worker['restore_redis'](client,stream)
         self.assertEqual(client.last,'DBSIZE')
+
+
+class SambaStatusTests(unittest.TestCase):
+    def setUp(self):
+        worker = {"__name__":"offline"}
+        exec(compile((ROOT / "Samba/Scripts/SambaStatus.py").read_text(), "SambaStatus.py", "exec"), worker)
+        self.worker = worker
+        server = {"pid":"755", "unique_id":"3031"}
+        session = {"session_id":"3", "username":"anna", "server_id":server, "creation_time":"now",
+                   "hostname":"ipv6:[2001:db8::4]:4403", "signing":{"degree":"full","cipher":"AES-128-GMAC"}}
+        tree = {"service":"Docs", "server_id":server, "session_id":"3", "tcon_id":"8", "connected_at":"now"}
+        opened = {"filename":"a", "service_path":"/docs", "opens":{"1":{"server_id":server}}}
+        locked = {"file_name":"a", "share_path":"/docs",
+                  "locks":[{"server_id":server, "type":"W", "start":12, "size":8}]}
+        self.snapshot = {"sessions":{"3":session}, "tcons":{"8":tree},
+                         "open_files":{"a":opened}, "byte_range_locks":{"a":locked}}
+
+    def rows(self):
+        return self.worker["smb_connections"](self.snapshot, {"Docs":"/docs","Alias":"/docs"})
+
+    def test_connections_match_files_and_locks(self):
+        row, = self.rows()
+        self.assertEqual(row["address"], "2001:db8::4")
+        self.assertEqual(row["files"], ["a"])
+        self.assertEqual(row["locks"], ["a · W · 12 + 8"])
+        self.assertEqual(row["signing"]["degree"], "full")
+        self.assertTrue(row["canDisconnect"])
+        self.snapshot["tcons"]["9"] = dict(self.snapshot["tcons"]["8"], service="Alias", tcon_id="9")
+        self.assertTrue(all(r["incomplete"] and not r["files"] and not r["locks"] for r in self.rows()))
+
+    def test_guard_ambiguous_or_special_targets(self):
+        tree = self.snapshot["tcons"]["8"]
+        row, = self.rows()
+        self.snapshot["tcons"]["9"] = dict(tree, service="docs", tcon_id="9")
+        self.assertFalse(any(r["canDisconnect"] for r in self.rows()))
+        command = Mock(return_value=json.dumps(self.snapshot))
+        self.worker["command"] = command
+        with self.assertRaisesRegex(SystemExit, "VM_SMB_CHANGED"):
+            self.worker["main"]({"action":"disconnect", "id":row["id"]})
+        command.assert_called_once_with("smbstatus","-j","-B")
+        del self.snapshot["tcons"]["9"]
+        for name in ("*", "IPC$", "-anything", ""):
+            tree["service"] = name
+            self.assertFalse(self.rows()[0]["canDisconnect"])
+        self.snapshot["tcons"].clear()
+        self.assertEqual(self.rows()[0]["user"], "anna")
+        self.assertFalse(self.rows()[0]["canDisconnect"])
 
 
 if __name__ == '__main__':

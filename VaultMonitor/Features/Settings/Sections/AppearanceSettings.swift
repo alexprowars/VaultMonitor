@@ -16,9 +16,9 @@ struct AppearanceSettings: View {
                                 }
                             }.frame(height: 78).clipShape(RoundedRectangle(cornerRadius: 8))
                             .overlay(RoundedRectangle(cornerRadius: 8)
-                                .strokeBorder(mode == theme ? Palette.blue : Palette.border, lineWidth: mode == theme ? 2 : 1))
+                                .strokeBorder(mode == theme ? Palette.accent : Palette.border, lineWidth: mode == theme ? 2 : 1))
                             Label(mode.title, systemImage: mode.icon)
-                                .foregroundStyle(mode == theme ? Palette.blue : Palette.text)
+                                .foregroundStyle(mode == theme ? Palette.accent : Palette.text)
                         }
                     }.buttonStyle(.plain).accessibilityAddTraits(mode == theme ? .isSelected : [])
                 }

@@ -24,7 +24,7 @@ struct WindowLayout<Content: View>: View {
             Palette.border.frame(height: 1)
             GeometryReader { frame in
                 HStack(spacing: 0) {
-                    Sidebar().frame(width: min(236, max(180, frame.size.width * 0.155)))
+                    Sidebar().frame(width: min(236, max(LayoutMetrics.minimumSidebarWidth, frame.size.width * 0.155)))
                     Palette.border.frame(width: 1)
                     content().padding(.horizontal, 19).padding(.vertical, Spacing.section)
                 }

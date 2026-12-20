@@ -8,7 +8,6 @@ struct DockerView: View {
     @State private var creationImage = ""
     @State private var creating = false
     @State private var cleanup = false
-    @State private var graph = false
     @State private var health: ContainerRow?
     @State private var browsing: ContainerRow?
 
@@ -24,13 +23,14 @@ struct DockerView: View {
                 SearchBox(query: $docker.query, hint: tr("Search")).frame(maxWidth: 250)
             }
             if docker.section == .compose {
-                ComposeView(connection: connection, query: docker.query, vm: docker.compose)
+                RequiresSoftware(.compose) {
+                    ComposeView(connection: connection, query: docker.query, vm: docker.compose)
+                }
             } else if docker.section == .containers {
                 if let error = model.dockerHistory.error { Notice(text: tr("Docker stats · ") + error) }
                 HStack {
                     Button(tr("Create container")) { creationImage = ""; creating = true }.buttonStyle(ActionStyle(primary: true)).disabled(model.changing)
                     Button(tr("Clean up")) { cleanup = true }.buttonStyle(ActionStyle()).disabled(model.changing)
-                    IconButton("point.3.connected.trianglepath.dotted", tr("Resource map")) { graph = true }.barControl()
                     if docker.inspecting || model.changing { ProgressView().controlSize(.small) }
                     Toggle(tr("Running only"), isOn: $docker.runningOnly).toggleStyle(.checkbox)
                     Spacer()
@@ -67,7 +67,6 @@ struct DockerView: View {
                 }
             }
         }
-        .sheet(isPresented: $graph) { DockerGraphView(connection:connection) }
         .sheet(item: $health) { ContainerHealthView(item:$0,connection:connection) }
         .sheet(isPresented: $creating) { ContainerCreator(connection: connection, draft: ContainerDraft(image: creationImage)) }
         .sheet(isPresented: $cleanup) { DockerCleanup(connection: connection) }
@@ -160,16 +159,15 @@ struct DockerView: View {
                 IconButton("terminal", tr("Open /bin/sh")) { model.openShell(in: item) }.disabled(!running)
                     .contextMenu { Button(tr("Open /bin/bash")) { model.openShell(in: item, bash: true) } }
                 ContainerControls(item: item)
-                Menu {
+                MoreMenu(subject: item.name) {
                     Button(tr("Health and resource limits")) { health = item }
                     Button(tr("Container files")) { browsing = item }
                     Button(tr("Update container")) { inspect(item, edit: false) }
                     Button(tr("Environment variables")) { inspect(item, edit: true) }
-                } label: { Image(systemName: "ellipsis.circle") }
-                .menuStyle(.borderlessButton).fixedSize().disabled(docker.inspecting || model.changing)
+                }.disabled(docker.inspecting || model.changing)
             }
         }
         .padding(.horizontal, Spacing.row).padding(.vertical, Spacing.row)
-        .background(model.inspectorVisible && model.inspection?.id == item.id ? Palette.blue.opacity(0.13) : Color.clear)
+        .background(model.inspectorVisible && model.inspection?.id == item.id ? Palette.accent.opacity(0.13) : Color.clear)
     }
 }

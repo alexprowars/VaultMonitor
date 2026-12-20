@@ -7,7 +7,7 @@ struct ThemeSample: View {
             Color.gray.opacity(0.14).frame(height: 14)
             HStack(spacing: Spacing.small) {
                 VStack {
-                    RoundedRectangle(cornerRadius: 3).fill(Color(hex: 0x2176FD)).frame(width: 28, height: 8).padding(.top, Spacing.small)
+                    RoundedRectangle(cornerRadius: 3).fill(Palette.accent).frame(width: 28, height: 8).padding(.top, Spacing.small)
                     Spacer()
                 }.frame(width: 36).background(Color.gray.opacity(0.17))
                 VStack(spacing: 5) {

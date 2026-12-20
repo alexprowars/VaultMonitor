@@ -9,7 +9,19 @@ struct SambaInventory: Decodable, Sendable {
     let users: [SambaUser]?
     var guestGroups: [String]? = nil
     let shares: [SambaShare]
+    var serverOptions: [String:String]? = nil
+    var settingsEditable: Bool? = nil
+    func setting(_ key: String) -> String { serverOptions?[key] ?? "" }
     var active: [String] { (users ?? []).filter { !$0.locked && $0.uid > 0 }.map(\.name) }
+
+    func validUsersIssue(_ list: String) -> String? {
+        let names = SambaShare.tokens(list)
+        guard list.utf8.count <= 4096, names.allSatisfy({ name in
+            if name.hasPrefix("@") || name.hasPrefix("+") { return groups.contains(String(name.dropFirst())) }
+            return system.contains(name) || users?.contains { $0.name == name } == true || name == guest
+        }) else { return tr("Check the system users and groups in valid users. Use @ before a group name.") }
+        return nil
+    }
 }
 
 struct SambaUser: Decodable, Identifiable, Sendable {
@@ -25,6 +37,7 @@ struct SambaShare: Decodable, Identifiable, Sendable {
     let options: [String:String]
     let editable: Bool
     let days: Int
+    var overrides: [String]? = nil
     var id: String { name }
     subscript(_ key: String) -> String { options[key] ?? "" }
     var path: String { self["path"] }
@@ -39,6 +52,16 @@ struct SambaShare: Decodable, Identifiable, Sendable {
     var managedBin: Bool { recycle && self["recycle:repository"] == ".recycle/%U" && self["recycle:keeptree"] == "yes" }
     var directory: Bool { path.hasPrefix("/") && !path.contains("%") && self["printable"] != "yes" }
     var limit: String { self["fruit:time machine max size"] }
+    var forcedIdentity: String {
+        [self["force user"], self["force group"]].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+    var identityDetails: String {
+        ["force user","force group"].compactMap { self[$0].isEmpty ? nil : $0 + " = " + self[$0] }.joined(separator: " · ")
+    }
+
+    func localValue(_ key: String) -> String? {
+        (overrides?.contains(key) ?? !self[key].isEmpty) ? self[key] : nil
+    }
     static func tokens(_ text: String) -> [String] {
         text.split { $0 == "," || $0.isWhitespace }.map(String.init)
     }
@@ -46,7 +69,7 @@ struct SambaShare: Decodable, Identifiable, Sendable {
     func access(_ user: SambaUser?, guestName: String, guestGroups: [String] = []) -> SMBAccess {
         if !enabled { return .blocked(tr("This share is disabled.")) }
         if user?.locked == true { return .blocked(tr("The Samba account is locked.")) }
-        if user?.uid == -1 { return .blocked(tr("The Debian account is missing.")) }
+        if user?.uid == -1 { return .blocked(tr("The system account is missing.")) }
         let asGuest = user == nil || self["guest only"] == "yes"
         if asGuest && !guest { return .blocked(tr("Guest access is off.")) }
         let login = asGuest ? guestName : user?.name ?? ""
@@ -91,6 +114,7 @@ struct SMBCheck: Decodable, Sendable {
     let directory: Bool
     let user: SambaUser?
     let groups: [String]
+    var primaryGroup: String? = nil
 
     func result(for access: SMBAccess) -> String {
         if case .blocked(let reason) = access { return reason }

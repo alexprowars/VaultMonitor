@@ -113,7 +113,7 @@ struct ServerBadge: View {
                         .overlay(Circle().strokeBorder(Palette.canvas, lineWidth: 1.5)).padding(size * 0.07)
                 } else {
                     Image(systemName: "plus.circle.fill").symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, Palette.blue).font(.system(size: size * 0.32))
+                        .foregroundStyle(Palette.onAccent, Palette.accent).font(.system(size: size * 0.32))
                         .background(Circle().fill(.white)).padding(1)
                 }
             }.accessibilityHidden(true)

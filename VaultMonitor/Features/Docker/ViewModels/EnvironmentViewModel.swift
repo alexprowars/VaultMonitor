@@ -23,7 +23,8 @@ final class EnvironmentViewModel {
                     }
                 }
                 guard !Task.isCancelled, model.session === connection, !model.access.locked else { return }
-                source = try DocumentDraft(doc, check: .compose(project.validate))
+                _ = try project.prefix
+                source = DocumentDraft(doc, check: .compose(project))
             } catch { self.error = error.localizedDescription }
         }
     }

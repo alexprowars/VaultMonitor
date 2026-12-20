@@ -5,7 +5,7 @@ enum Page: String, CaseIterable, Identifiable {
     case terminal = "Terminal", packages = "Packages", docker = "Docker", services = "Services"
     case storage = "Storage", users = "Users", cron = "Cron", logs = "Logs"
     case files = "Files", network = "Network", firewall = "Firewall", databases = "Databases"
-    case web = "Web Servers", ssl = "SSL", security = "Security", samba = "Samba"
+    case web = "Web Servers", ssl = "SSL", security = "Security", samba = "Samba", history = "Change History"
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -28,6 +28,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .web: tr("Web Servers")
         case .ssl: "SSL"
         case .security: tr("Security")
+        case .history: tr("Change History")
         }
     }
 
@@ -52,6 +53,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .web: "globe"
         case .ssl: "lock.rectangle"
         case .security: "lock.shield"
+        case .history: "clock.arrow.circlepath"
         }
     }
 }

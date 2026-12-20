@@ -7,6 +7,7 @@ struct DocumentEditor: View {
     let onSaved: @MainActor () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var discard = false
+    @State private var restore = false
     private var document: OpenDocument { edit.document }
 
     var body: some View {
@@ -23,25 +24,38 @@ struct DocumentEditor: View {
             }
             Group {
                 if let review = edit.review { difference(review) }
-                else { CodeText(text: $edit.text, nginx: document.path.contains("/nginx/")) }
+                else { CodeText(text: $edit.text, nginx: document.path.contains("/nginx/")).disabled(edit.saving) }
             }.panel(Palette.field, radius: 8).clipShape(RoundedRectangle(cornerRadius: 8))
             if let error = edit.error { Notice(text: error).lineLimit(4).textSelection(.enabled) }
             if let check = edit.check { Text(check.note).foregroundStyle(Palette.muted) }
             HStack {
-                Button(tr("Cancel")) { if edit.dirty { discard = true } else { dismiss() } }.buttonStyle(ActionStyle())
+                Button(tr("Cancel")) { if edit.dirty && edit.version == nil { discard = true } else { dismiss() } }.buttonStyle(ActionStyle())
                     .keyboardShortcut(.cancelAction)
                 Spacer()
                 if edit.saving { ProgressView().controlSize(.small) }
-                if edit.review != nil { Button(tr("Edit")) { edit.review = nil }.buttonStyle(ActionStyle()) }
-                Button(edit.review == nil ? tr("Review changes") : tr("Save")) {
-                    if edit.review == nil {
-                        edit.reviewChanges()
-                    } else { edit.save(on: connection, onSaved: onSaved) }
-                }.buttonStyle(ActionStyle(primary: true)).disabled(!edit.dirty).keyboardShortcut("s")
+                if edit.version != nil {
+                    Button(tr("Restore version")) { restore = true }.buttonStyle(ActionStyle(primary: true))
+                } else {
+                    if case .compose = edit.check {
+                        if edit.validated { Label(tr("Valid"), systemImage: "checkmark.circle").foregroundStyle(Palette.green) }
+                        Button(tr("Test configuration")) { edit.validate(on: connection) }.buttonStyle(ActionStyle())
+                    }
+                    if edit.review != nil { Button(tr("Edit")) { edit.review = nil }.buttonStyle(ActionStyle()) }
+                    Button(edit.review == nil ? tr("Review changes") : tr("Save")) {
+                        if edit.review == nil { edit.reviewChanges() }
+                        else { edit.save(on: connection, onSaved: onSaved) }
+                    }.buttonStyle(ActionStyle(primary: true)).disabled(!edit.dirty).keyboardShortcut("s")
+                }
             }.disabled(edit.saving)
         }
         .frame(height: 510).sheetBody(width: 825)
-        .interactiveDismissDisabled(edit.dirty || edit.saving)
+        .interactiveDismissDisabled((edit.dirty && edit.version == nil) || edit.saving)
+        .alert(tr("Restore this configuration?"), isPresented: $restore) {
+            Button(tr("Cancel"), role: .cancel) {}
+            Button(tr("Restore version"), role: .destructive) { edit.save(on: connection, onSaved: onSaved) }
+        } message: {
+            Text(connection.server.name + " · " + document.path + "\n" + tr("VaultMonitor will save the current file, test the restored version and roll back on failure."))
+        }
         .alert(tr("Discard changes?"), isPresented: $discard) {
             Button(tr("Cancel"), role: .cancel) {}
             Button(tr("Discard"), role: .destructive) { dismiss() }

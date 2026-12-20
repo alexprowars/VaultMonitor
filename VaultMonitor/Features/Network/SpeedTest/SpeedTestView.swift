@@ -33,7 +33,7 @@ struct SpeedTestView: View {
                 }.disabled(test.running)
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.compact) {
                     Image(systemName: test.plan == .blocked ? "info.circle" : "network")
-                        .foregroundStyle(test.plan == .blocked ? Palette.amber : Palette.blue)
+                        .foregroundStyle(test.plan == .blocked ? Palette.amber : Palette.accent)
                     Text(test.portHint).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
@@ -66,7 +66,7 @@ struct SpeedTestView: View {
     private func metric(_ title: String, _ symbol: String, _ value: Double?, _ busy: Bool) -> some View {
         VStack(alignment: .leading, spacing: Spacing.control) {
             HStack { Label(title, systemImage: symbol); Spacer(); if busy { ProgressView().controlSize(.small) } }
-            Text(value.map { String(format: "%.1f Mbps", $0) } ?? "—").font(.title.bold().monospacedDigit()).foregroundStyle(Palette.blue)
+            Text(value.map { String(format: "%.1f Mbps", $0) } ?? "—").font(.title.bold().monospacedDigit()).foregroundStyle(Palette.accent)
         }.padding(Spacing.panel).panel(Palette.field)
     }
 }

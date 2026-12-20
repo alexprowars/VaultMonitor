@@ -2,6 +2,61 @@ import XCTest
 @testable import VaultMonitor
 
 final class StorageTests: XCTestCase {
+    private func partition(_ mounts: [String]) -> DiskRecord {
+        DiskRecord(id: "/sdb/sdb1", name: "sdb1", device: "sdb1", type: "part", filesystem: "ext4",
+                   model: "", size: 2_000_000_000_000, depth: 1, mounts: mounts, uuid: "2f74-9a65")
+    }
+
+    private func unit(_ suffix: String, status: String = "active", device: String = "/dev/sdb1") -> MountUnit {
+        let name = "mnt-media." + suffix
+        let source = suffix == "automount" ? "" : device
+        return MountUnit(name: name, what: source, device: source, file: "/etc/systemd/system/" + name,
+                         boot: "enabled", status: status, location: "/mnt/media", loaded: true)
+    }
+
+    @MainActor func testDirectUnmountUsesOnlyTheSelectedPathAndActiveTrigger() throws {
+        let vm = StorageViewModel()
+        vm.units.value = [unit("automount"), unit("mount")]
+        let actions = vm.partitionActions(for: partition(["/mnt/media", "/srv/archive", "/mnt/media"]))
+        XCTAssertEqual(actions.map(\.id), ["/mnt/media", "/srv/archive"])
+        for action in actions {
+            let change = try action.change()
+            XCTAssertTrue(change.destructive)
+            XCTAssertTrue(change.detail.contains(action.id))
+            XCTAssertTrue(change.detail.contains("/dev/sdb1"))
+            let input = try XCTUnwrap(change.input)
+            let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: input) as? [String:Any])
+            XCTAssertEqual(body["unmount"] as? Bool, true)
+            XCTAssertEqual(body["path"] as? String, action.id)
+            let units = try XCTUnwrap(body["units"] as? [[String:Any]])
+            let names = units.compactMap { $0["name"] as? String }
+            XCTAssertEqual(names, action.id == "/mnt/media" ? ["mnt-media.automount", "mnt-media.mount"] : [])
+            for name in names { XCTAssertTrue(change.detail.contains(name)) }
+        }
+        XCTAssertEqual(vm.mounts, 0)
+    }
+
+    @MainActor func testUnitRemountAndStaleOrProtectedUnmount() throws {
+        let vm = StorageViewModel()
+        let mounted = partition(["/mnt/media"])
+        vm.units.value = [unit("mount", status: "inactive"), unit("automount")]
+        let start = try XCTUnwrap(vm.partitionActions(for: partition([])).first)
+        let input = try XCTUnwrap(start.change().input)
+        let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: input) as? [String:Any])
+        XCTAssertEqual(body["operation"] as? String, "start")
+        XCTAssertEqual((body["unit"] as? [String:Any])?["name"] as? String, "mnt-media.mount")
+        XCTAssertThrowsError(try vm.partitionActions(for: mounted)[0].change())
+        vm.units.value = [unit("mount", device: "/dev/sda1")]
+        XCTAssertThrowsError(try vm.partitionActions(for: mounted)[0].change())
+        vm.units.value = [unit("mount"), unit("automount", status: "inactive")]
+        let stop = try vm.partitionActions(for: mounted)[0].change()
+        XCTAssertTrue(stop.detail.contains("mnt-media.mount"))
+        XCTAssertFalse(stop.detail.contains("mnt-media.automount"))
+        let root = try XCTUnwrap(vm.partitionActions(for: partition(["/"])).first)
+        XCTAssertFalse(root.available)
+        XCTAssertThrowsError(try root.change())
+    }
+
     func testDisksMountsAndSMART() throws {
         let disks = try DiskRecord.parse(#"{"blockdevices":[{"name":"sda","type":"disk","kname":"sda","size":"32768","children":[{"name":"sda1","type":"part","kname":"sda1","mountpoints":["/","/home",null]}]}]}"#)
         XCTAssertEqual(disks.map(\.depth), [0, 1])

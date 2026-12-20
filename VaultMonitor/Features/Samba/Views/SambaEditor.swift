@@ -6,7 +6,7 @@ struct SambaEditor: View {
     @State var draft: SambaDraft
     @Environment(\.dismiss) private var dismiss
     @Environment(Workspace.self) private var model
-    @State private var advanced = false
+    @State var tab = 0
     @State private var browsing = false
     @State private var issue: String?
     @State private var pending: RemoteChange?
@@ -22,14 +22,12 @@ struct SambaEditor: View {
                 Text(connection.server.name).foregroundStyle(Palette.muted)
             }
             if !draft.machine {
-                Picker(tr("Category"), selection: $advanced) {
-                    Text(tr("Folder and access")).tag(false)
-                    Text(tr("macOS and recycle bin")).tag(true)
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                PanelTabs(section: $tab, titles: [tr("Folder and access"), tr("File ownership"), tr("macOS and recycle bin")])
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.panel) {
-                    if advanced { options }
+                    if tab == 1 { ownership }
+                    else if tab == 2 { options }
                     else {
                         location
                         if draft.machine { timeMachine }
@@ -89,14 +87,27 @@ struct SambaEditor: View {
             HStack {
                 Text(tr("Users and groups")).font(.headline)
                 Spacer()
-                Toggle(tr("Allow all users"), isOn: $draft.everyone)
+                Picker("valid users", selection: $draft.accessMode) {
+                    Text(tr("Inherit from server")).tag(SambaDraft.AccessMode.inherit)
+                    Text(tr("Custom list")).tag(SambaDraft.AccessMode.list)
+                    Text(tr("Allow all users")).tag(SambaDraft.AccessMode.everyone)
+                }.labelsHidden().frame(width: 240)
             }
-            principalList(tr("Allowed"), "valid users").disabled(draft.everyone)
+            if draft.accessMode == .list {
+                principalList("valid users", "valid users")
+            } else {
+                let inherited = draft.accessMode == .inherit ? info.setting("valid users") : ""
+                HStack {
+                    Text("valid users").frame(width: 125, alignment: .leading)
+                    Text(inherited.isEmpty ? tr("Allow all users") : inherited)
+                        .foregroundStyle(Palette.muted).textSelection(.enabled)
+                }.frame(minHeight: 29)
+            }
             principalList(tr("Denied"), "invalid users")
             principalList(tr("Read only"), "read list")
             principalList(tr("Read and write"), "write list")
             Text(draft.guest ? tr("Guest access also requires server guest mapping, an allowed guest account and filesystem permissions.") :
-                    tr("Separate names with spaces. Use @group for a Debian group. Write overrides read, and a denial takes precedence."))
+                    tr("Separate names with spaces. Use @group for a system group. Write overrides read, and a denial takes precedence."))
                 .font(.caption).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
         }.toggleStyle(.checkbox)
     }
@@ -111,6 +122,56 @@ struct SambaEditor: View {
                 if !list.contains(name) { list.append(name) }
                 draft.lists[key] = list.joined(separator: " ")
             }
+        }
+    }
+
+    private var ownership: some View {
+        VStack(alignment: .leading, spacing: Spacing.panel) {
+            Label(tr("File operations on the server"), systemImage: "person.badge.key").font(.headline)
+            Text(tr("Samba checks the login and share rules first. The selected system account then reads and writes files for all allowed clients."))
+                .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 13) {
+                identityPicker("force user", title: tr("Run as user"), selection: $draft.forceUser, options: info.system)
+                identityPicker("force group", title: tr("Primary group"), selection: $draft.forceGroup, options: info.groups)
+            }
+            if let group = draft.forceGroup, !group.isEmpty {
+                Toggle(tr("Use this group only for its members (+)"), isOn: Binding(
+                    get: { group.hasPrefix("+") },
+                    set: { enabled in
+                        let name = group.hasPrefix("+") ? String(group.dropFirst()) : group
+                        draft.forceGroup = (enabled ? "+" : "") + name
+                    })).toggleStyle(.checkbox)
+            }
+            if guestUsesIdentity {
+                Notice(text: tr("Guests can use the selected system account. Review the share permissions before saving."))
+            }
+            Text(tr("Existing files keep their owners. Reconnect SMB clients to use the new settings."))
+                .font(.caption).foregroundStyle(Palette.muted)
+        }
+    }
+
+    private var guestUsesIdentity: Bool {
+        draft.guest && (!(draft.forceUser ?? info.setting("force user")).isEmpty ||
+                        !(draft.forceGroup ?? info.setting("force group")).isEmpty)
+    }
+
+    private func identityPicker(_ key: String, title: String, selection: Binding<String?>, options: [String]) -> some View {
+        let inherited = info.setting(key)
+        let names = options.filter { $0 != "root" }
+        return GridRow {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(key).font(.caption.monospaced()).foregroundStyle(Palette.muted)
+            }
+            Picker(title, selection: selection) {
+                Text(tr("Inherit from server") + (inherited.isEmpty ? "" : " · " + inherited)).tag(String?.none)
+                Text(tr("No override")).tag(Optional(""))
+                Divider()
+                if let current = selection.wrappedValue, !current.isEmpty, !names.contains(current) {
+                    Text(current).tag(Optional(current))
+                }
+                ForEach(names, id: \.self) { name in Text(name).tag(Optional(name)) }
+            }.labelsHidden().frame(maxWidth: 350)
         }
     }
 
@@ -175,8 +236,19 @@ struct SambaEditor: View {
             let request = try draft.request(info)
             var details = [draft.name + " · " + draft.path]
             if let user = request.user { details.append(tr("Samba user") + " · " + user) }
+            var inheritedKeys = request.inherit ?? []
+            if draft.source == nil && !draft.machine && draft.accessMode == .inherit { inheritedKeys.append("valid users") }
+            for key in inheritedKeys {
+                let inherited = info.setting(key)
+                let value = inherited.isEmpty && key == "valid users" ? tr("Allow all users") : inherited
+                details.append(key + " → " + tr("Inherit from server") + (value.isEmpty ? "" : " · " + value))
+            }
+            if guestUsesIdentity {
+                details.append(tr("Guests can use the selected system account. Review the share permissions before saving."))
+            }
             for (key,value) in (request.fields ?? [:]).sorted(by: { $0.key < $1.key }) where key != "path" {
-                details.append(key + " = " + (value.isEmpty ? "—" : value))
+                let empty = key == "valid users" ? tr("Allow all users") : "—"
+                details.append(key + " = " + (value.isEmpty ? empty : value))
             }
             if let fruit = request.fruit { details.append("vfs_fruit " + (fruit ? "✓" : "−")) }
             if let bin = request.recycle { details.append(tr("Recycle bin") + (bin ? " ✓" : " −")) }

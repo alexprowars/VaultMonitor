@@ -26,6 +26,34 @@ final class CronTests: XCTestCase {
         XCTAssertThrowsError(try CronJob(id: -1, schedule: "0 1 * * *\n", command: "date", enabled: true).line())
     }
 
+    func testTimerQuerySkipsTemplatesAndKeepsConcreteInstances() async throws {
+        let systemctl = #"""
+        systemctl() {
+            case "$1" in
+                list-unit-files)
+                    printf '%s\n' 'mdadm-last-resort@.timer disabled' 'mdadm-last-resort@md0.timer enabled' 'backup.timer disabled'
+                    ;;
+                show)
+                    for unit do
+                        case "$unit" in
+                            *@.timer) echo "Invalid unit name" >&2; return 1 ;;
+                            '*.timer') printf 'Id=runtime.timer\n\n' ;;
+                            *.timer) printf 'Id=%s\n\n' "$unit" ;;
+                        esac
+                    done
+                    ;;
+                *) return 1 ;;
+            esac
+        }
+        """#
+        let command = try Command("/bin/sh", ["-c", systemctl + "\n" + TimerRecord.command])
+        let output = try await command.result().checked()
+        let timers = TimerRecord.parse(output + "\n\nId=mdadm-last-resort@.timer")
+        XCTAssertEqual(timers.map(\.id), ["backup.timer", "mdadm-last-resort@md0.timer", "runtime.timer"])
+        let instance = try XCTUnwrap(timers.first { $0.id.contains("@") })
+        XCTAssertTrue(try instance.change(.start).command.hasSuffix("start -- mdadm-last-resort@md0.timer"))
+    }
+
     func testTimerAndJournalValidation() throws {
         let timers = TimerRecord.parse("Id=cleanup.timer\nUnit=clean.service\nActiveState=active\nUnitFileState=enabled\nTimersCalendar={ OnCalendar=Mon *-*-* 10:00:00 ; next_elapse=... }\nDropInPaths=/etc/systemd/system/cleanup.timer.d/90-vaultmonitor.conf\nNextElapseUSecMonotonic=15min\n\nId=bad;timer.timer\n")
         let good = try XCTUnwrap(timers.first { $0.id == "cleanup.timer" })

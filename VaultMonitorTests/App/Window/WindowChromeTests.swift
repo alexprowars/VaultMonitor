@@ -4,12 +4,35 @@ import XCTest
 
 final class WindowChromeTests: XCTestCase {
     @MainActor
+    func testConnectionBarStaysInContentAreaInFullScreen() async throws {
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "VaultMonitor" })
+        window.makeKeyAndOrderFront(nil)
+        let root = try XCTUnwrap(window.contentView?.superview)
+        let anchor = try XCTUnwrap(findToolbar(in: root))
+
+        for event in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+            let transition = XCTNSNotificationExpectation(name: event, object: window)
+            window.toggleFullScreen(nil)
+            let result = await XCTWaiter.fulfillment(of: [transition], timeout: 5)
+            XCTAssertEqual(result, .completed)
+            root.layoutSubtreeIfNeeded()
+            let header = anchor.convert(anchor.bounds, to: nil)
+            if event == NSWindow.didEnterFullScreenNotification {
+                // AppKit can cover the header with a separate toolbar window even when hit testing succeeds.
+                XCTAssertTrue(window.contentLayoutRect.contains(header))
+            }
+            let point = NSPoint(x: header.minX + 330, y: header.midY)
+            XCTAssertTrue(root.hitTest(point) === window.contentView)
+        }
+    }
+
+    @MainActor
     func testNativeControlsAlignWithConnectionBarAfterResize() throws {
         let window = try XCTUnwrap(NSApp.windows.first { $0.title == "VaultMonitor" })
         let original = window.frame
         defer { window.setFrame(original, display: false) }
         let root = try XCTUnwrap(window.contentView?.superview)
-        for size in [NSSize(width: 970, height: 650), NSSize(width: 1280, height: 790)] {
+        for size in [LayoutMetrics.minimumWindowSize, NSSize(width: 1280, height: 790)] {
             window.setContentSize(size)
             root.layoutSubtreeIfNeeded()
             let anchor = try XCTUnwrap(findToolbar(in: root))

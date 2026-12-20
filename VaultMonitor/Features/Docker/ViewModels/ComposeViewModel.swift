@@ -11,7 +11,18 @@ final class ComposeViewModel {
     var busy = false
 
     func loadProjects(on connection: SSHSession, revision: UUID) async {
-        await records.poll(every: 20, revision: revision, freshFor: 20) { try await ComposeProject.parse(connection.read(ComposeProject.list)) }
+        await records.poll(every: 20, revision: revision, freshFor: 20) {
+            var projects = try await ComposeProject.parse(connection.read(ComposeProject.list))
+            // Compose ls omits projects that have never been started.
+            if let saved = try? await ConfigRequest(action: "projects").read([ComposeSource].self, on: connection) {
+                for source in saved where !projects.contains(where: { $0.name == source.name }) {
+                    var project = source.project
+                    project.status = tr("Saved")
+                    projects.append(project)
+                }
+            }
+            return projects
+        }
     }
 
     func loadServices(_ project: ComposeProject, on connection: SSHSession, revision: UUID) async {
@@ -33,7 +44,8 @@ final class ComposeViewModel {
                     }
                 }
                 guard !Task.isCancelled, model.session === connection, !model.access.locked else { return }
-                model.files.editor = try DocumentDraft(doc, check: .compose(project.validate))
+                _ = try project.prefix
+                model.files.editor = DocumentDraft(doc, check: .compose(project))
             } catch { if !Task.isCancelled, model.session === connection { model.error = error.localizedDescription } }
         }
     }

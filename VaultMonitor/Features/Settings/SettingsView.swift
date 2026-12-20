@@ -54,7 +54,7 @@ struct SettingsView: View {
                                 Spacer(minLength: 0)
                             }
                             .padding(.horizontal, 11).frame(height: 34)
-                            .foregroundStyle(vm.current == item ? Color.white : Palette.text)
+                            .foregroundStyle(vm.current == item ? Palette.onAccent : Palette.text)
                             .background { if vm.current == item { RoundedRectangle(cornerRadius: 8).fill(Palette.selection) } }
                             .contentShape(Rectangle())
                         }

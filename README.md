@@ -1,6 +1,6 @@
 # VaultMonitor
 
-VaultMonitor is a native macOS app for monitoring and managing Debian servers over SSH. Check a service’s memory usage, read its latest logs, and open a terminal without leaving the dashboard. The app uses OpenSSH on your Mac, so there’s no monitoring agent to install on Debian.
+VaultMonitor is a native macOS app for monitoring and managing Debian and Ubuntu servers over SSH. Check a service’s memory usage, read its latest logs, and open a terminal without leaving the dashboard. The app uses OpenSSH on your Mac, so there’s no monitoring agent to install on the server.
 
 **macOS Tahoe 26+ · Apple silicon · English and Russian**
 
@@ -15,13 +15,16 @@ VaultMonitor is a native macOS app for monitoring and managing Debian servers ov
 
 - **Track server performance** with per-core CPU usage, memory, disk I/O, network traffic, and load averages. Monitor temperatures and GPU memory on supported hardware. Pin CPU and RAM usage to the Mac menu bar.
 - **Diagnose service issues** with a process tree, systemd controls, and live logs. Filter the journal by service or severity, inspect systemd timers, and edit cron jobs.
-- **Manage Docker and Compose** projects, containers, images, networks, and volumes. Check container health, set resource limits, open a shell, or preview how much space a cleanup could free.
+- **Manage Docker and Compose** projects, containers, images, networks, and volumes. Start a Compose project from a Mac file or an Nginx or Redis template. Validate a draft against the project’s other files, review the diff, then save and deploy separately.
 - **Transfer files over SFTP** between two tabbed panes. Preview files with Quick Look, edit them with syntax highlighting, and review the diff before saving.
-- **Manage storage and Samba shares** from the same window. Inspect disks and systemd mounts, check user access, open shares in Finder, and configure Time Machine destinations.
-- **Maintain web apps and databases** with tools for Nginx, PHP-FPM, and Certbot. Create and restore dumps for MySQL, MariaDB, PostgreSQL, and Redis.
-- **Administer Debian** users, groups, APT packages, and repositories. Match listening ports to processes, review SSH sign-ins and Fail2Ban activity, and manage UFW rules.
+- **Manage storage and Samba shares** from the same window. Mount and unmount partitions directly from the disk list, open shares in Finder, and configure Time Machine destinations. New shares enable macOS compatibility by default.
+- **Control Samba access** with server-wide and per-share `valid users` lists, `force user`, and `force group`. Review encryption, Apple extensions, file filters, active SMB connections, open files, and locks.
+- **Manage web projects** with Nginx, PHP-FPM, and Certbot. Create a site with an optional PHP pool, HTTPS certificate and database. Switch individual sites between running pools. Check traffic and HTTP errors, edit CLI and FPM settings separately, and inspect or reset the live FPM OPcache.
+- **Restore configuration versions** from Change History. Compare revisions against the live file and validate the selected version during restoration.
+- **Manage databases** and create or restore dumps for MySQL, MariaDB, PostgreSQL, and Redis.
+- **Manage system users and groups**, APT packages, and repositories. Match listening ports to processes, review SSH sign-ins and Fail2Ban activity, and manage UFW rules.
 
-Commands run with your SSH account’s permissions and use the tools installed on the server. File transfers require SFTP. Some operations, including archive handling and Samba management, use Python 3 on the server.
+Commands run with your SSH account’s permissions and use the tools installed on the server. File transfers require SFTP. Archive handling, Samba management, web projects, Compose editing and configuration history use Python 3 on the server.
 
 ## Screenshots
 
@@ -63,6 +66,14 @@ The **Overview** dashboard opens after login. CPU usage, disk I/O, and network r
 
 By default, **macOS SSH** uses `~/.ssh/config`, local identity files, and `ssh-agent`. You can also import a private key through **SSH Keys** (⇧⌘K) and select it in a server profile. VaultMonitor stores imported keys in macOS Keychain. For encrypted keys, it asks for the passphrase on each new connection.
 
+## Install optional services
+
+VaultMonitor checks the distribution, installed packages and available commands when you connect. Open **Security → Fail2Ban**, for example. If the component is missing, the tab shows the target server, distribution and package list. SSH login history remains available. A stopped service or insufficient privileges alone will never trigger an installation offer.
+
+Choose **Install**, check the packages and confirm. The SSH terminal runs `apt-get update` followed by `apt-get install --no-remove`. APT may ask for confirmation, and non-root accounts may need a sudo password. Packages can start services. Close the terminal with **Done** to recheck the installation. Press **⌘R** after external changes.
+
+The same workflow covers UFW, Docker and Compose, Samba, Nginx, PHP-FPM, Certbot, MySQL or MariaDB, PostgreSQL, Redis, cron and supporting utilities. Package choices follow the detected distribution and configured APT repositories. VaultMonitor never adds an external repository as part of this flow.
+
 ## Working in a session
 
 Press **⌘K** to open the command palette. On a server running Nginx, try `logs nginx` or `restart nginx`. VaultMonitor asks for confirmation before restarting the service.
@@ -77,8 +88,22 @@ Press **⌘K** to open the command palette. On a server running Nginx, try `logs
 
 You can save multiple profiles and connect to one server at a time. Searches, selections, open directories, and editor drafts stay in memory while you switch sections. Save your changes before disconnecting. Automatic reconnection starts a fresh session and does not replay commands or restore terminal tabs.
 
-## Development
+## Web projects and configuration history
+
+In **Web Servers → Nginx**, use **New site** to publish a site or **New draft** for a disabled configuration. Pick an existing PHP-FPM pool or choose a static site. The wizard can request HTTPS through Certbot’s webroot challenge and create an empty MySQL, MariaDB or PostgreSQL database using the local client. Verify the document root before publishing. The wizard reloads the full Nginx configuration. If provisioning fails, it attempts to roll back the site and keeps any issued certificate.
+
+On **SSL and database**, choose a database engine and optionally enable **Create a database user**. MySQL and MariaDB create a local account with all privileges on the new database, without the grant option. PostgreSQL creates a login role with `CONNECT`, `CREATE` and `TEMPORARY` on that database and `USAGE` and `CREATE` on its `public` schema. The local database administrator needs permission to create accounts and grant access. Existing accounts are never reused. If granting privileges fails, VaultMonitor attempts to remove the new login and keeps the new database.
+
+Search for any part of a configuration path or link name. Use **⋮ → Project** to inspect up to 10,000 lines or 8 MB of the current access log. Traffic counts response body bytes. The reader supports dedicated combined logs and host-filtered vhost_combined logs in `/var/log/nginx`. Locations with `access_log off` contribute no requests to these totals. Automatic PHP switching requires a single domain and one explicit local `fastcgi_pass`. Complex sites remain editable by hand.
+
+**⋮ → Delete site…** shows the paths for confirmation. VaultMonitor checks for concurrent edits, backs up the whole configuration in **Change History**, removes the file and its enabled link, and runs `nginx -t`. For enabled sites it reloads Nginx, applying all pending changes. A failed check or reload triggers a rollback. Site files, databases, certificates and PHP-FPM pools are preserved. After restoring a deleted configuration, enable the site separately.
+
+In **SSL**, open a certificate’s **⋮** menu to test renewal, renew it or delete it. Before deleting, replace all references and reload affected services. VaultMonitor checks the certificate identity and looks for references in the Nginx configuration and common Apache, Postfix, Dovecot and HAProxy locations. Check custom configurations separately. Confirmation runs `certbot delete`, which removes the local certificate, private key and renewal configuration without revoking the certificate.
+
+**PHP-FPM → OPcache** uses `cgi-fcgi` from `libfcgi-bin` and a temporary script in `/run` outside the document root. The SSH account needs write access to that directory and access to the selected local FPM endpoint. A reset affects all pools sharing that FPM instance.
+
+**Change History** keeps previous Nginx site, PHP, Samba and Compose configurations under `~/.local/share/vaultmonitor/versions` on the server. This directory is private to the SSH account. Snapshots can contain embedded secrets. Separate `.env` files are excluded. History covers changes made through the corresponding VaultMonitor editors and forms. A restore validates the file, checks for concurrent edits and attempts a rollback on failure. Reload the service or apply the Compose project separately. Restoring a configuration does not restore databases, certificates, share contents, symlinks or schedules.
+
+## Architecture
 
 VaultMonitor uses Swift 6, SwiftUI, and MVVM. Each [feature directory](VaultMonitor/Features) groups its views, view models, and server commands. [SessionModels](VaultMonitor/App/SessionModels.swift) owns each connection’s state. [SSHRequests](VaultMonitor/Core/SSH/SSHRequests.swift) limits concurrency, shares identical reads, and cancels work when the last subscriber leaves.
-
-Press **⌘U** in Xcode to run the test suite. SSH integration tests use temporary keys and a local `sshd` bound to `127.0.0.1`. Run `python3 -I Integration/WorkerTests.py` to test the server scripts separately.

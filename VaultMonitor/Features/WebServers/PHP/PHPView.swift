@@ -5,6 +5,7 @@ struct PHPView: View {
     @Environment(Workspace.self) private var model
     @Bindable var vm: PHPViewModel
     @State private var install = false
+    @State private var editor: FPMEditorViewModel?
 
     var body: some View {
         let list = vm.versions.value ?? []
@@ -12,13 +13,17 @@ struct PHPView: View {
         VStack(spacing: Spacing.control) {
             HStack {
                 if let version {
-                    Picker(tr("Version"), selection: Binding(get: { version.id }, set: { vm.selected = $0; vm.query = "" })) {
+                    Picker(tr("Version"), selection: Binding(get: { version.id }, set: { vm.selected = $0; vm.query = ""; vm.poolQuery = "" })) {
                         ForEach(list) { item in
                             Text("PHP \(item.id)" + (item.preferred ? " · CLI" : "")).tag(item.id)
                         }
-                    }.frame(width: 212)
+                    }.frame(maxWidth: 190, alignment: .leading)
+                    if version.hasCLI {
+                        Button("CLI · php.ini") { vm.open("cli/php.ini", version, on: connection, workspace: model) }
+                            .buttonStyle(ActionStyle()).disabled(vm.opening || model.changing)
+                    }
                     if version.hasCLI && !version.preferred {
-                        Button(tr("Set as default CLI")) { model.propose { try version.change(.useCLI) } }.buttonStyle(ActionStyle())
+                        IconButton("checkmark.circle", tr("Set as default CLI")) { model.propose { try version.change(.useCLI) } }
                     }
                 }
                 Spacer()
@@ -28,12 +33,44 @@ struct PHPView: View {
                 }.buttonStyle(ActionStyle(primary: true))
             }
             if let error = vm.versions.error { Notice(text: error); Spacer() }
-            else if let version, version.fpm { service(version); extensions(version) }
+            else if let version, version.fpm {
+                service(version)
+                HStack {
+                    PanelTabs(section: $vm.section, titles: [tr("Pools"), tr("FPM extensions"), "OPcache"])
+                    Spacer()
+                    if vm.section == 0 {
+                        SearchBox(query: $vm.poolQuery, hint: tr("Pool or socket")).frame(maxWidth: 235)
+                        Button(tr("New pool")) {
+                            if let data = vm.pools.value { editor = FPMEditorViewModel(inventory: data) }
+                        }.buttonStyle(ActionStyle(primary: true))
+                            .disabled(vm.pools.value?.version != version.id || vm.pools.error != nil || vm.pools.loading || model.changing)
+                    } else if vm.section == 1 {
+                        SearchBox(query: $vm.query, hint: tr("Search")).frame(maxWidth: 250)
+                    }
+                }
+                if vm.section == 0 {
+                    RequiresSoftware(.python) {
+                        FPMPoolsView(connection: connection, version: version, vm: vm, editor: $editor).id(version.id)
+                    }
+                } else if vm.section == 1 { extensions(version) }
+                else {
+                    RequiresSoftware(.fastCGI, .python) {
+                        OPcacheView(connection: connection, version: version, vm: vm.opcache)
+                    }
+                }
+            }
             else if vm.versions.loading { ProgressView(); Spacer() }
-            else { EmptyMessage(icon: "shippingbox", title: tr("PHP-FPM is not installed"), detail: tr("Install a versioned package such as php8.4-fpm.")) }
+            else {
+                RequiresSoftware(.php) {
+                    EmptyMessage(icon: "shippingbox", title: tr("PHP-FPM is not installed"), detail: tr("Install a versioned package such as php8.4-fpm."))
+                }
+            }
         }
         .task(id: model.refreshID) {
             await vm.load(on: connection, revision: model.refreshID)
+        }
+        .sheet(item: $editor) { draft in
+            FPMEditor(connection: connection, vm: draft)
         }
         .alert(tr("Install PHP or extension"), isPresented: $install) {
             TextField(tr("Package"), text: $vm.package)
@@ -61,7 +98,7 @@ struct PHPView: View {
             }
             HStack {
                 Menu {
-                    Button("php.ini") { vm.open("php.ini", version, on: connection, workspace: model) }
+                    Button("FPM · php.ini") { vm.open("php.ini", version, on: connection, workspace: model) }
                     Button("php-fpm.conf") { vm.open("php-fpm.conf", version, on: connection, workspace: model) }
                     if !version.pools.isEmpty { Divider() }
                     ForEach(version.pools, id: \.self) { pool in
@@ -84,23 +121,15 @@ struct PHPView: View {
     }
 
     private func extensions(_ version: PHPInstallation) -> some View {
-        VStack(spacing: 9) {
+        RecordList(rows: vm.modules(in: version), error: nil, loading: false) { mod in
             HStack {
-                Text(tr("FPM extensions")).font(.headline)
+                Label(mod.id, systemImage: "puzzlepiece.extension")
                 Spacer()
-                SearchBox(query: $vm.query, hint: tr("Search")).frame(maxWidth: 250)
-            }
-            let rows = vm.modules(in: version)
-            RecordList(rows: rows, error: nil, loading: false) { mod in
-                HStack {
-                    Label(mod.id, systemImage: "puzzlepiece.extension")
-                    Spacer()
-                    StateLabel(text: mod.enabled ? tr("Enabled") : tr("Disabled"), color: mod.enabled ? Palette.green : Palette.muted)
-                    Button(mod.enabled ? tr("Disable") : tr("Enable")) {
-                        model.propose { try version.toggle(mod) }
-                    }.buttonStyle(ActionStyle()).disabled(model.changing)
-                }.padding(9)
-            }
+                StateLabel(text: mod.enabled ? tr("Enabled") : tr("Disabled"), color: mod.enabled ? Palette.green : Palette.muted)
+                Button(mod.enabled ? tr("Disable") : tr("Enable")) {
+                    model.propose { try version.toggle(mod) }
+                }.buttonStyle(ActionStyle()).disabled(model.changing)
+            }.padding(9)
         }
     }
 }

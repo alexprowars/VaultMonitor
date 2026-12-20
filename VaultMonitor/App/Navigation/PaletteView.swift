@@ -37,8 +37,8 @@ struct PaletteView: View {
                                     Text(item.scope).font(.caption).opacity(0.8)
                                     if selected { Image(systemName: "return") }
                                 }.padding(.horizontal, Spacing.row).frame(height: 34)
-                                    .foregroundStyle(selected ? .white : Palette.text)
-                                    .background(selected ? Palette.blue : .clear, in: RoundedRectangle(cornerRadius: 8))
+                                    .foregroundStyle(selected ? Palette.onAccent : Palette.text)
+                                    .background(selected ? Palette.accent : .clear, in: RoundedRectangle(cornerRadius: 8))
                                     .contentShape(Rectangle())
                             }.buttonStyle(.plain).id(item.id)
                         }

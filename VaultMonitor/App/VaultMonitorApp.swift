@@ -14,7 +14,9 @@ struct VaultMonitorApp: App {
             AccessView()
                 .environment(model)
                 .modifier(AppTheme())
-                .frame(minWidth: 970, minHeight: 650)
+                // In full screen, the toolbar that aligns the window buttons would cover ConnectionBar.
+                .windowToolbarFullScreenVisibility(.onHover)
+                .frame(minWidth: LayoutMetrics.minimumWindowSize.width, minHeight: LayoutMetrics.minimumWindowSize.height)
                 .onDisappear { model.shutdown() }
                 .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
                     if Localization.shared.selection.language == .system { Localization.shared.select(.system) }
@@ -25,6 +27,7 @@ struct VaultMonitorApp: App {
         }
         .modelContainer(for: [SavedServer.self, SSHKey.self])
         .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentMinSize)
         .defaultSize(width: 1280, height: 790)
         .commands {
             CommandGroup(replacing: .newItem) {

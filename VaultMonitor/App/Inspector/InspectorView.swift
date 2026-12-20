@@ -146,7 +146,7 @@ private struct RecentLogs: View {
             HStack {
                 Text(tr("Recent Logs")).font(.headline)
                 Spacer()
-                Button(tr("View All →")) { model.openLogs(source) }.buttonStyle(.plain).foregroundStyle(Palette.blue)
+                Button(tr("View All →")) { model.openLogs(source) }.buttonStyle(.plain).foregroundStyle(Palette.accent)
             }
             if let error = vm.logs.error { Notice(text: error) }
             else if let rows = vm.logs.value {

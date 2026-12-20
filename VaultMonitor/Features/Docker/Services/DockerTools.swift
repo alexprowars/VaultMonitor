@@ -25,7 +25,7 @@ struct DockerCandidate: Codable, Identifiable, Hashable, Sendable {
 enum DockerTools {
     static func run<T: Decodable & Sendable>(_ session: SSHSession, action: String, container: String = "",
                                              path: String = "/", as: T.Type) async throws -> T {
-        if action != "scan" && action != "topology" {
+        if action != "scan" {
             try Debian.validateContainer(container)
             guard path.hasPrefix("/"), !path.contains("\0"), !path.split(separator: "/").contains("..") else {
                 throw Failure(tr("Invalid path."))

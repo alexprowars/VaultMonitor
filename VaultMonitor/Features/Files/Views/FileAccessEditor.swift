@@ -68,7 +68,7 @@ struct FileAccessEditor: View {
         HStack {
             TextField("ID", text: value).formField().frame(minWidth: 60)
             if !options.isEmpty {
-                Menu(options.first { String($0.1) == value.wrappedValue }?.0 ?? "…") {
+                Menu(options.first { String($0.1) == value.wrappedValue }?.0 ?? tr("Choose")) {
                     ForEach(options, id: \.0) { name, id in
                         Button(name + " · " + String(id)) { value.wrappedValue = String(id) }
                     }

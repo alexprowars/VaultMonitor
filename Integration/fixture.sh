@@ -1,6 +1,28 @@
 #!/bin/sh
 # ForceCommand for the offline UI integration test. Never evaluate client input.
 case "$SSH_ORIGINAL_COMMAND" in
+  *'VM_SOFTWARE_V1'*)
+    printf '%s\n' 'ID=ubuntu' 'VERSION_ID="24.04"' 'pkg=nginx' 'pkg=certbot' 'pkg=python3-certbot-nginx' 'pkg=docker.io' 'pkg=docker-compose-v2' 'pkg=samba' 'pkg=samba-common-bin' 'pkg=samba-vfs-modules' 'pkg=acl' 'pkg=fail2ban' 'pkg=ufw' 'pkg=smartmontools' 'pkg=mariadb-server' 'pkg=redis-server' 'pkg=postgresql' 'pkg=cron' 'pkg=iperf3' 'pkg=python3' 'pkg=php8.4-fpm' 'pkg=libfcgi-bin' 'pkg=iproute2' 'pkg=dmidecode' 'VM_SOFTWARE_END' ;;
+  'python3 -I -c '*'def web_project('*)
+    targets='[{"version":"8.4","name":"shop","endpoint":"unix:/run/php/shop.sock","live":true},{"version":"8.3","name":"www","endpoint":"unix:/run/php/php8.3-fpm.sock","live":true}]'
+    case "$(cat)" in
+        *'"action":"targets"'*) printf '%s\n' "$targets" ;;
+        *'"action":"prepareDelete"'*) printf '%s\n' '{"revision":"file/link","domains":["shop.example.org"]}' ;;
+        *'"action":"report"'*) printf '{"revision":"v1","domains":["shop.example.org"],"root":"/srv/shop/public","endpoint":"unix:/run/php/shop.sock","canLog":false,"statistics":{"path":"/var/log/nginx/shop.access.log","counts":[0,8321,170,60,8],"bytes":141563002,"skipped":0,"limited":false,"hasExclusions":true},"targets":%s}\n' "$targets" ;;
+        *) exit 1 ;;
+    esac ;;
+  'python3 -I -c '*'def cache_request('*)
+    case "$(cat)" in
+        *'"action":"targets"'*) printf '%s\n' '[{"version":"8.4","name":"www","endpoint":"unix:/run/php/php8.4-fpm.sock","live":true}]' ;;
+        *'"action":"status"'*) printf '%s\n' '{"enabled":true,"used":30000000,"free":77000000,"wasted":41000,"scripts":823,"keys":901,"capacity":16229,"hits":72111,"misses":882,"ratio":98.79,"full":false,"pending":false}' ;;
+        *) exit 1 ;;
+    esac ;;
+  'python3 -I -c '*'def configuration_request('*)
+    case "$(cat)" in
+        *'"action":"list"'*) printf '%s\n' '[{"id":"abc","path":"/etc/nginx/sites-available/dev/shop.example.org.conf","kind":"nginx","size":941,"time":1797713661},{"id":"def","path":"/srv/demo/compose.yaml","kind":"compose","size":390,"time":1797713234}]' ;;
+        *'"action":"projects"'*) printf '%s\n' '[{"name":"demo","directory":"/srv/demo","files":["/srv/demo/compose.yaml"]}]' ;;
+        *) exit 1 ;;
+    esac ;;
   'vault-test-read-counter')
     printf . >> "$1/.read-count"
     cat "$1/.read-count" ;;
@@ -23,14 +45,22 @@ case "$SSH_ORIGINAL_COMMAND" in
     cat >/dev/null
     printf '%s\n' '[{"path":"/etc/apt/sources.list.d/debian.sources","revision":"r1","text":"Types: deb\nURIs: https://deb.debian.org/debian\nSuites: trixie trixie-updates\nComponents: main non-free-firmware","line":0,"enabled":true},{"path":"/etc/apt/sources.list.d/debian.sources","revision":"r1","text":"Types: deb\nURIs: https://deb.debian.org/debian-security\nSuites: trixie-security\nComponents: main","line":6,"enabled":true},{"path":"/etc/apt/sources.list.d/docker.list","revision":"r2","text":"# deb https://download.docker.com/linux/debian trixie stable","line":0,"enabled":false}]' ;;
   'redis-cli -e --raw INFO memory') printf 'used_memory:31899100\r\nused_memory_rss:40000241\r\nused_memory_peak:51000100\r\nmem_fragmentation_ratio:1.26\r\n' ;;
+  'python3 -I -c '*'def fpm_pools('*)
+    case "$(cat)" in
+      *'"version":"8.3"'*) printf '%s\n' '{"version":"8.3","pools":[],"users":["www-data"],"groups":["www-data"]}'; exit 0 ;;
+    esac
+    printf '%s\n' '{"version":"8.4","pools":[{"file":"www.conf","line":4,"name":"www","revision":"r1","editable":true,"shared":false,"fields":{"user":"www-data","group":"www-data","listen":"/run/php/php8.4-fpm.sock","listen.owner":"www-data","listen.group":"www-data","pm":"dynamic","pm.max_children":"5","pm.min_spare_servers":"1","pm.start_servers":"2","pm.max_spare_servers":"3"}},{"file":"api.conf","name":"api","line":1,"revision":"r2","editable":true,"shared":false,"fields":{"user":"api","group":"web","listen":"127.0.0.1:9065","pm":"ondemand","pm.max_children":"12","pm.process_idle_timeout":"10s","php_admin_value[memory_limit]":"256M"}}],"users":["api","www-data"],"groups":["web","www-data"]}' ;;
   *'for dir in /etc/php/'*)
-    printf 'version 8.3 1 0 1 0 0\nmodule pdo 1\nversion 8.4 1 1 1 1 1\npool www.conf\nmodule curl 1\nmodule intl 0\nmodule mbstring 1\nmodule opcache 1\n'
+    printf 'version 8.3 1 0 1 0 0\nmodule pdo 1\nversion 8.4 1 1 1 1 1\npool www.conf\npool api.conf\nmodule curl 1\nmodule intl 0\nmodule mbstring 1\nmodule opcache 1\n'
     ;;
+  'python3 -I -c '*'def smb_connections('*)
+    cat >/dev/null
+    printf '%s\n' '[{"id":"a","session":"317","tree":"415","pid":"3028","client":"MacBook-Pro","address":"192.0.2.17","user":"alex","group":"staff","share":"Media","since":"2026-12-19T13:07:00.123456+00:00","dialect":"SMB3_11","encryption":{"degree":"full","cipher":"AES-128-GCM"},"signing":{"degree":"full","cipher":"AES-128-GMAC"},"files":["Photos/IMG_0421.heic · R"],"locks":[],"incomplete":false,"canDisconnect":true},{"id":"b","session":"533","tree":"942","pid":"3075","client":"Mac-mini","address":"192.0.2.21","user":"anna","group":"design","share":"Design","since":"2026-12-19T13:07:00.123456+00:00","dialect":"SMB3_11","encryption":{"degree":"none","cipher":"-"},"signing":{"degree":"full","cipher":"AES-128-GMAC"},"files":["Vault.sketch · RW"],"locks":["Vault.sketch · W · 0 + 1"],"incomplete":false,"canDisconnect":true}]' ;;
   'python3 -I -c '*'def samba_inventory('*)
     input=$(cat)
     case "$input" in
-      *'"action":"inventory"'*) printf '%s\n' '{"revision":"v1","admin":true,"guest":"nobody","mdns":true,"running":true,"system":["anna","alex","build"],"groups":["staff","media","design"],"users":[{"name":"alex","uid":1000,"locked":false,"groups":["media","design"]},{"name":"anna","uid":1001,"locked":false,"groups":["media"]},{"name":"build","uid":1002,"locked":true,"groups":[]}],"shares":[{"name":"Media","editable":true,"days":30,"options":{"path":"/srv/media","available":"yes","browseable":"yes","guest ok":"no","read only":"no","vfs objects":"fruit streams_xattr recycle","valid users":"@media","fruit:time machine":"no","fruit:time machine max size":"","fruit:metadata":"stream","recycle:repository":".recycle/%U","recycle:keeptree":"yes","recycle:touch_mtime":"yes"}},{"name":"Design","editable":true,"days":0,"options":{"path":"/srv/design","available":"yes","browseable":"yes","guest ok":"no","read only":"no","vfs objects":"fruit streams_xattr","valid users":"@design","fruit:time machine":"no","fruit:time machine max size":"","fruit:metadata":"stream","recycle:repository":"","recycle:keeptree":"no","recycle:touch_mtime":"no"}},{"name":"Time Machine","editable":true,"days":0,"options":{"path":"/srv/time-machine","available":"yes","browseable":"yes","guest ok":"no","read only":"no","vfs objects":"fruit streams_xattr","valid users":"alex","fruit:time machine":"yes","fruit:time machine max size":"500G","fruit:metadata":"stream","recycle:repository":"","recycle:keeptree":"no","recycle:touch_mtime":"no"}},{"name":"Public","editable":true,"days":0,"options":{"path":"/srv/public","available":"yes","browseable":"yes","guest ok":"yes","read only":"yes","vfs objects":"","valid users":"","fruit:time machine":"no","fruit:time machine max size":"","fruit:metadata":"stream","recycle:repository":"","recycle:keeptree":"no","recycle:touch_mtime":"no"}},{"name":"Archive","editable":true,"days":0,"options":{"path":"/mnt/archive","available":"no","browseable":"no","guest ok":"no","read only":"yes","vfs objects":"","valid users":"alex","fruit:time machine":"no","fruit:time machine max size":"","fruit:metadata":"stream","recycle:repository":"","recycle:keeptree":"no","recycle:touch_mtime":"no"}}]}' ;;
-      *'"action":"check"'*) printf '%s\n' '{"user":{"name":"alex","uid":1000,"locked":false,"groups":["media","design"]},"identity":"alex","modes":5,"directory":true,"groups":["media","design"]}' ;;
+      *'"action":"inventory"'*) printf '%s\n' '{"revision":"v1","serverOptions":{"ea support":"yes","server smb encrypt":"if_required","fruit:aapl":"yes","fruit:resource":"file","fruit:veto_appledouble":"no","vfs objects":"catia fruit streams_xattr","delete veto files":"yes","veto files":"/.AppleDB/.AppleDouble/.AppleDesktop/._*/.DS_Store/Thumbs.db/.@__thumb/","valid users":"@smbgroup"},"settingsEditable":true,"admin":true,"guest":"nobody","mdns":true,"running":true,"system":["anna","alex","build"],"groups":["staff","media","design","smbgroup"],"users":[{"name":"alex","uid":1000,"locked":false,"groups":["media","design"]},{"name":"anna","uid":1001,"locked":false,"groups":["media"]},{"name":"build","uid":1002,"locked":true,"groups":[]}],"shares":[{"name":"Media","editable":true,"days":30,"overrides":["valid users","force user","force group"],"options":{"force user":"alex","force group":"+media","path":"/srv/media","available":"yes","browseable":"yes","guest ok":"no","read only":"no","vfs objects":"fruit streams_xattr recycle","valid users":"@media","fruit:time machine":"no","fruit:time machine max size":"","fruit:metadata":"stream","recycle:repository":".recycle/%U","recycle:keeptree":"yes","recycle:touch_mtime":"yes"}},{"name":"Design","editable":true,"days":0,"options":{"path":"/srv/design","available":"yes","browseable":"yes","guest ok":"no","read only":"no","vfs objects":"fruit streams_xattr","valid users":"@design","fruit:time machine":"no","fruit:time machine max size":"","fruit:metadata":"stream","recycle:repository":"","recycle:keeptree":"no","recycle:touch_mtime":"no"}},{"name":"Time Machine","editable":true,"days":0,"options":{"path":"/srv/time-machine","available":"yes","browseable":"yes","guest ok":"no","read only":"no","vfs objects":"fruit streams_xattr","valid users":"alex","fruit:time machine":"yes","fruit:time machine max size":"500G","fruit:metadata":"stream","recycle:repository":"","recycle:keeptree":"no","recycle:touch_mtime":"no"}},{"name":"Public","editable":true,"days":0,"options":{"path":"/srv/public","available":"yes","browseable":"yes","guest ok":"yes","read only":"yes","vfs objects":"","valid users":"","fruit:time machine":"no","fruit:time machine max size":"","fruit:metadata":"stream","recycle:repository":"","recycle:keeptree":"no","recycle:touch_mtime":"no"}},{"name":"Archive","editable":true,"days":0,"overrides":[],"options":{"path":"/mnt/archive","available":"no","browseable":"no","guest ok":"no","read only":"yes","vfs objects":"","valid users":"@smbgroup","fruit:time machine":"no","fruit:time machine max size":"","fruit:metadata":"stream","recycle:repository":"","recycle:keeptree":"no","recycle:touch_mtime":"no"}}]}' ;;
+      *'"action":"check"'*) printf '%s\n' '{"user":{"name":"alex","uid":1000,"locked":false,"groups":["media","design"]},"identity":"alex","primaryGroup":"media","modes":5,"directory":true,"groups":["media","design"]}' ;;
       *'"action":"backups"'*) printf '%s\n' '[{"name":"MacBook Pro.sparsebundle","bytes":146022788000,"modified":1797539400},{"name":"Mac mini.backupbundle","bytes":61782301412,"modified":1797439422}]' ;;
       *'"action":"bin"'*) printf '%s\n' '[{"file":"alex/Photos/Copy #1 of IMG_2458.jpg","original":"Photos/IMG_2458.jpg","stamp":"2","size":7823940,"modified":1797539400}]' ;;
       *'"action":"acl"'*) printf '%s\n' '{"revision":"1","text":"user::rwx\nuser:alex:r-x\ngroup::r-x\nmask::r-x\nother::---"}' ;;
@@ -40,7 +70,6 @@ case "$SSH_ORIGINAL_COMMAND" in
   'python3 -I -c '*'def list_items(report, singular)'*)
     input=$(cat)
     case "$input" in
-      *'"action":"topology"'*) printf '%s\n' '[{"name":"mysql","networks":["backend"],"volumes":["database"],"running":true},{"name":"nginx","networks":["frontend"],"volumes":["www","certificates"],"running":true},{"name":"redis","networks":["backend"],"volumes":["cache"],"running":true},{"name":"vault-app","networks":["backend","frontend"],"volumes":["www"],"running":true},{"name":"backup","networks":["bridge"],"volumes":["database","archive"],"running":false}]' ;;
       *'"action":"resources"'*) printf '%s\n' '{"cpu":1500000000,"memory":1073741824,"swap":2147483648,"quota":0,"period":0,"health":"healthy","failures":0,"checks":[{"time":"2026-12-19T13:03:00.00123Z","exit":0},{"time":"2026-12-19T13:03:30.00123Z","exit":0}]}' ;;
       *'"action":"scan"'*) printf '%s\n' '[{"kind":"image","key":"sha256:0123","stamp":"7","name":"nginx:1.26","bytes":123410000},{"kind":"container","key":"a914","stamp":"6","name":"build-job","bytes":5222100},{"kind":"volume","key":"archive","stamp":"3","name":"archive","bytes":1687234567},{"kind":"network","key":"123","stamp":"1","name":"frontend-old","bytes":0}]' ;;
       *'"action":"list"'*) printf '%s\n' '[{"name":"etc","kind":"directory","mode":"755","size":4096},{"name":"bin","kind":"link","mode":"777","size":7},{"name":"usr","kind":"directory","mode":"755","size":4096},{"name":"docker-entrypoint.sh","kind":"file","mode":"755","size":12345}]' ;;
@@ -103,9 +132,12 @@ case "$SSH_ORIGINAL_COMMAND" in
       *) exit 1 ;;
     esac
     ;;
-  'cd /etc/nginx/sites-available '*) printf 'default\ton\nexample.org\toff\n' ;;
-  'LC_ALL=C certbot certificates '*)
-    printf '  Certificate Name: example.org\n    Key Type: ECDSA\n    Domains: example.org www.example.org\n    Expiry Date: 2027-01-03 14:32:45+00:00 (VALID: 14 days)\n    Certificate Path: /etc/letsencrypt/live/example.org/fullchain.pem\n    Private Key Path: /etc/letsencrypt/live/example.org/privkey.pem\n'
+  'cd /etc/nginx/sites-available '*)
+    printf 'fdefault\0fexample.org\0ddev\0ddev/shop\0dprod\0dempty\0fdev/shop/api.conf\0fdev/site.conf\0fprod/site.conf\0'
+    printf 'ldefault\0/etc/nginx/sites-available/default\0ldev-site.conf\0/etc/nginx/sites-available/dev/site.conf\0'
+    printf 'lproduction/web.conf\0/etc/nginx/sites-available/prod/site.conf\0' ;;
+  *'LC_ALL=C certbot certificates '*)
+    printf '  Certificate Name: example.org\n    Serial Number: 7234ac1\n    Key Type: ECDSA\n    Domains: example.org www.example.org\n    Expiry Date: 2027-01-03 14:32:45+00:00 (VALID: 14 days)\n    Certificate Path: /etc/letsencrypt/live/example.org/fullchain.pem\n    Private Key Path: /etc/letsencrypt/live/example.org/privkey.pem\n'
     ;;
   'docker image inspect '*)
     printf '["mysql@sha256:%064d"]\nName: docker.io/library/mysql:8.4\nDigest: sha256:%064d\n' 1 2
@@ -176,7 +208,7 @@ EOF
     test "$line" = 'ping' && printf 'container pong\n'
     ;;
   *'lsblk --json'*)
-    printf '%s\n' '{"blockdevices":[{"name":"sda","kname":"sda","type":"disk","size":250000000000,"model":"Fixture SSD","mountpoints":[null],"children":[{"name":"sda1","kname":"sda1","type":"part","size":249000000000,"fstype":"ext4","mountpoints":["/"]}]},{"name":"sdb","kname":"sdb","type":"disk","size":2000000000000,"model":"Media SSD","mountpoints":[null],"children":[{"name":"sdb1","kname":"sdb1","type":"part","size":1999500000000,"fstype":"ext4","uuid":"2f74-9a65","mountpoints":["/mnt/media"]}]},{"name":"sdc","kname":"sdc","type":"disk","size":4000000000000,"model":"Archive HDD","mountpoints":[null],"children":[{"name":"sdc1","kname":"sdc1","type":"part","size":3999500000000,"fstype":"ext4","uuid":"be22-59c4","mountpoints":[null]}]}]}'
+    printf '%s\n' '{"blockdevices":[{"name":"sda","kname":"sda","type":"disk","size":250000000000,"model":"Fixture SSD","mountpoints":[null],"children":[{"name":"sda1","kname":"sda1","type":"part","size":249000000000,"fstype":"ext4","mountpoints":["/"]}]},{"name":"sdb","kname":"sdb","type":"disk","size":2000000000000,"model":"Media SSD","mountpoints":[null],"children":[{"name":"sdb1","kname":"sdb1","type":"part","size":1999500000000,"fstype":"ext4","uuid":"2f74-9a65","mountpoints":["/mnt/media"]}]},{"name":"sdc","kname":"sdc","type":"disk","size":4000000000000,"model":"Archive HDD","mountpoints":[null],"children":[{"name":"sdc1","kname":"sdc1","type":"part","size":3999500000000,"fstype":"ext4","uuid":"be22-59c4","mountpoints":[null]},{"name":"sdc2","kname":"sdc2","type":"part","size":400000000,"fstype":"ext4","uuid":"5996-da8b","mountpoints":["/srv/cache","/mnt/cache"]}]}]}'
     ;;
   *'findmnt --json'*)
     printf '%s\n' '{"filesystems":[{"target":"/","source":"/dev/sda1","fstype":"ext4","size":"249000000000","used":54321000000,"avail":"180000000000"}]}'

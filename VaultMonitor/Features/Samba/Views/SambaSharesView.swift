@@ -12,7 +12,6 @@ struct SambaSharesView: View {
     @State private var eject: SMBVolume?
     @State private var copied = ""
     @State private var bonjour = false
-    @State private var protocols = false
     private var host: String { vm.host(connection.server) }
     private var rows: [SambaShare] { vm.filtered(info, machine: machine) }
 
@@ -24,12 +23,8 @@ struct SambaSharesView: View {
                 Text("smb://").foregroundStyle(Palette.muted)
                 TextField(connection.server.host, text: $vm.server).formField().frame(maxWidth: 195)
                     .help(tr("Finder hostname or IP address for this profile"))
-                if !machine {
-                    IconButton("slider.horizontal.3", tr("SMB versions")) { protocols = true }.barControl()
-                        .sheet(isPresented: $protocols) { SMBProtocolsView(connection: connection, info: info) }
-                }
                 Button(machine ? tr("Set up Time Machine") : tr("New share")) {
-                    draft = SambaDraft(machine: machine)
+                    draft = SambaDraft(machine: machine, serverUsers: info.setting("valid users"))
                 }.buttonStyle(ActionStyle(primary: true)).disabled(model.changing)
             }
             if SMBAddress.url(host: host, share: "test") == nil {
@@ -78,7 +73,7 @@ struct SambaSharesView: View {
         return VStack(alignment: .leading, spacing: Spacing.compact) {
             HStack(spacing: Spacing.row) {
                 Glyph(name: share.machine ? "clock.arrow.circlepath" : share.hidden ? "lock.fill" : "folder.fill",
-                      color: share.enabled ? (share.machine ? Palette.purple : Palette.blue) : Palette.muted, size: 36)
+                      color: share.enabled ? (share.machine ? Palette.purple : Palette.accent) : Palette.muted, size: 36)
                 VStack(alignment: .leading, spacing: Spacing.tight) {
                     HStack(spacing: 7) {
                         Text(share.name).font(.rowTitle).lineLimit(1)
@@ -91,6 +86,10 @@ struct SambaSharesView: View {
                     }
                     Text(share.path.isEmpty ? "—" : share.path)
                         .foregroundStyle(Palette.muted).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                    if !share.forcedIdentity.isEmpty {
+                        Label(share.identityDetails, systemImage: "person.fill")
+                            .font(.caption).foregroundStyle(Palette.muted).lineLimit(1).help(share.identityDetails)
+                    }
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: Spacing.tight) {
@@ -124,7 +123,7 @@ struct SambaSharesView: View {
     }
 
     private func menu(_ item: SambaShare, url: URL?, disk: SMBVolume?) -> some View {
-        Menu {
+        MoreMenu(subject: item.name, hint: item.editable ? nil : tr("Special, included or complex share. Configuration is read-only.")) {
             Button(tr("Check access")) { check(item) }.disabled(!item.directory)
             Button(tr("Directory ACL")) { acl = item }.disabled(!item.directory)
             Button(tr("Edit share")) { draft = SambaDraft(share: item) }.disabled(!item.editable)
@@ -149,9 +148,7 @@ struct SambaSharesView: View {
                                 tr("The directory, its contents and recycled files will be kept. Scheduled cleanup for this share will stop."), destructive: true)
                 }
             }.disabled(!item.editable)
-        } label: { Image(systemName: "ellipsis.circle").font(.panelSymbol) }
-        .menuIndicator(.hidden).menuStyle(.borderlessButton).fixedSize()
-        .help(item.editable ? tr("Actions") : tr("Special, included or complex share. Configuration is read-only."))
+        }
     }
 
     private func open(_ url: URL?, _ disk: SMBVolume?) {

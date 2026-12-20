@@ -50,13 +50,13 @@ struct RedisView: View {
                 HStack(spacing: Spacing.row) {
                     Button { selected = key } label: {
                         HStack {
-                            Image(systemName: "key").foregroundStyle(Palette.blue)
+                            Image(systemName: "key").foregroundStyle(Palette.accent)
                             Text(verbatim: key.name).monospaced().lineLimit(1).truncationMode(.middle)
                             Spacer()
                         }.contentShape(Rectangle())
                     }.buttonStyle(.plain)
                     if let entry = vm.meta.value?[key.name] {
-                        Text(entry.kind).foregroundStyle(Palette.blue).frame(width: 62)
+                        Text(entry.kind).foregroundStyle(Palette.accent).frame(width: 62)
                         Text("TTL · " + entry.expiry).frame(width: 160, alignment: .trailing)
                         Text(entry.bytes.map { Format.bytes(Double($0)) } ?? "—").frame(width: 82, alignment: .trailing).monospacedDigit()
                     }

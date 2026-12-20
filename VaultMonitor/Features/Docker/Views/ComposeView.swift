@@ -6,6 +6,7 @@ struct ComposeView: View {
     @Environment(Workspace.self) private var model
     @Bindable var vm: ComposeViewModel
     @State private var adding = false
+    @State private var creating = false
 
     var body: some View {
         VStack(spacing: Spacing.control) {
@@ -14,7 +15,9 @@ struct ComposeView: View {
                 HStack {
                     Text(tr("Compose projects")).font(.headline)
                     Spacer()
-                    Button(tr("Open project")) { adding = true }.buttonStyle(ActionStyle(primary: true))
+                    Button(tr("Open project")) { adding = true }.buttonStyle(ActionStyle())
+                    Button(tr("New project")) { creating = true }.buttonStyle(ActionStyle(primary: true))
+                        .disabled(model.changing)
                 }
                 let rows = (vm.records.value ?? []).filter {
                     query.isEmpty || ($0.name + " " + $0.folder).localizedCaseInsensitiveContains(query)
@@ -37,6 +40,7 @@ struct ComposeView: View {
                 }
             }
         }
+        .sheet(isPresented: $creating) { ComposeCreator(connection: connection, projects: vm) }
         .alert(tr("Open project"), isPresented: $adding) {
             TextField(tr("Project name"), text: $vm.name)
             TextField("/srv/app/compose.yaml", text: $vm.path)

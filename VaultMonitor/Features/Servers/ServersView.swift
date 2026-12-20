@@ -49,7 +49,7 @@ struct ServersView: View {
         let pending = model.connector.connecting?.id == server.id
         let key = keys.first { $0.id == server.keyID }
         return HStack(spacing: 15) {
-            Glyph(name: "server.rack", color: live ? Palette.green : Palette.blue, size: 38)
+            Glyph(name: "server.rack", color: live ? Palette.green : Palette.accent, size: 38)
             VStack(alignment: .leading, spacing: Spacing.small) {
                 HStack {
                     Text(server.name).font(.rowTitle).lineLimit(1)
@@ -62,8 +62,7 @@ struct ServersView: View {
             Label(key?.name ?? (server.keyID == nil ? tr("macOS SSH") : tr("Key unavailable")), systemImage: "key")
                 .lineLimit(1).font(.callout).foregroundStyle(Palette.muted).frame(maxWidth: 145, alignment: .leading)
             if live {
-                Menu { ServerUtilitiesMenu() } label: { Image(systemName: "ellipsis.circle") }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                MoreMenu(subject: server.name) { ServerUtilitiesMenu() }
                 Button(tr("Disconnect")) { model.requestDisconnect() }.buttonStyle(ActionStyle(destructive: true))
             } else if pending {
                 ProgressView().controlSize(.small)

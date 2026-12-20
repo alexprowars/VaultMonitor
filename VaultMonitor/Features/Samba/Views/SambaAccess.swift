@@ -28,7 +28,12 @@ struct SambaMatrix: View {
                         HStack(spacing: Spacing.compact) {
                             Text(tr("Samba user")).frame(width: 152, alignment: .leading)
                             ForEach(folders) { share in
-                                Text(share.name).frame(width: 137).lineLimit(1).help(share.path)
+                                VStack(spacing: 3) {
+                                    Text(share.name)
+                                    if !share.forcedIdentity.isEmpty {
+                                        Label(share.forcedIdentity, systemImage: "person.fill").font(.caption).foregroundStyle(Palette.muted)
+                                    }
+                                }.frame(width: 137).lineLimit(1).help(share.path + "\n" + share.forcedIdentity)
                             }
                         }.fontWeight(.semibold).padding(Spacing.control).background(Palette.field)
                         ForEach(info.users ?? []) { user in row(user) }
@@ -82,7 +87,10 @@ struct SambaAccessCheck: View {
                 HStack { Text(tr("Samba rules")); Spacer(); StateLabel(text: rule.title, color: rule.tint) }
                 if let value = result.value {
                     Divider()
-                    Text("Debian · " + value.identity).fontWeight(.medium)
+                    Text(tr("System") + " · " + value.identity + (value.primaryGroup.map { " · " + $0 } ?? "")).fontWeight(.medium)
+                    if !share.forcedIdentity.isEmpty {
+                        Text(share.identityDetails).font(.caption.monospaced()).foregroundStyle(Palette.muted)
+                    }
                     HStack(spacing: 20) {
                         permission(tr("Traverse"), value.modes & 1 != 0)
                         permission(tr("Read"), value.modes & 4 != 0)
@@ -97,7 +105,7 @@ struct SambaAccessCheck: View {
             if !share["hosts allow"].isEmpty || !share["hosts deny"].isEmpty {
                 Notice(text: tr("Client address restrictions apply. Check hosts allow and hosts deny."))
             }
-            Text(tr("Local check without SMB login or file creation. Client policies, forced users, Windows ACLs and individual files can change the result."))
+            Text(tr("Local check without SMB login or file creation. Client policies, Windows ACLs and individual files can change the result."))
                 .font(.caption).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             HStack { Spacer(); Button(tr("Close")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction) }
         }.sheetBody(width: 520)

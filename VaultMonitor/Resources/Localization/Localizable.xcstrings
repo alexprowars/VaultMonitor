@@ -2109,23 +2109,6 @@
         }
       }
     },
-    "Check /etc/samba/smb.conf and install the required Samba tools or acl on Debian.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check /etc/samba/smb.conf and install the required Samba tools or acl on Debian."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверьте /etc/samba/smb.conf и наличие нужных утилит Samba или пакета acl в Debian."
-          }
-        }
-      }
-    },
     "Check access": {
       "extractionState": "manual",
       "localizations": {
@@ -4387,40 +4370,6 @@
         }
       }
     },
-    "Debian account": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Debian account"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Учётная запись Debian"
-          }
-        }
-      }
-    },
-    "Debian users and groups": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Debian users and groups"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Пользователи и группы Debian"
-          }
-        }
-      }
-    },
     "Decrease font size": {
       "extractionState": "manual",
       "localizations": {
@@ -5934,23 +5883,6 @@
         }
       }
     },
-    "Enable cron on Debian to schedule automatic cleanup.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enable cron on Debian to schedule automatic cleanup."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Для автоматической очистки включите cron на сервере Debian."
-          }
-        }
-      }
-    },
     "Enable repository": {
       "extractionState": "manual",
       "localizations": {
@@ -6325,23 +6257,6 @@
         }
       }
     },
-    "Enter an exact Debian package name, such as htop.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter an exact Debian package name, such as htop."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Укажите конкретное имя пакета Debian, например htop."
-          }
-        }
-      }
-    },
     "Enter an image name, such as nginx:stable.": {
       "extractionState": "manual",
       "localizations": {
@@ -6406,23 +6321,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Введите парольную фразу SSH-ключа для подключения к %@."
-          }
-        }
-      }
-    },
-    "Enter the exact package name from the Debian repository.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter the exact package name from the Debian repository."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Введите точное имя пакета из репозитория Debian."
           }
         }
       }
@@ -8059,23 +7957,6 @@
         }
       }
     },
-    "Install samba-vfs-modules on Debian before enabling macOS compatibility or the recycle bin.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Install samba-vfs-modules on Debian before enabling macOS compatibility or the recycle bin."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Для совместимости с macOS и работы корзины установите samba-vfs-modules в Debian."
-          }
-        }
-      }
-    },
     "Installed · %@": {
       "extractionState": "manual",
       "localizations": {
@@ -8089,23 +7970,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Установлены · %@"
-          }
-        }
-      }
-    },
-    "Insufficient SSH privileges. Samba administration usually requires root on Debian.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Insufficient SSH privileges. Samba administration usually requires root on Debian."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Недостаточно прав у пользователя SSH. Для управления Samba в Debian обычно нужны права root."
           }
         }
       }
@@ -9720,7 +9584,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подключить"
+            "value": "Смонтировать"
           }
         }
       }
@@ -9771,7 +9635,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подключить раздел?"
+            "value": "Смонтировать раздел?"
           }
         }
       }
@@ -12887,23 +12751,6 @@
         }
       }
     },
-    "Resource map": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resource map"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Схема связей"
-          }
-        }
-      }
-    },
     "Restart": {
       "extractionState": "manual",
       "localizations": {
@@ -13669,23 +13516,6 @@
         }
       }
     },
-    "Samba uses a Debian account and its groups. Reconnect SMB clients after membership changes.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Samba uses a Debian account and its groups. Reconnect SMB clients after membership changes."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Samba использует учётную запись и группы Debian. После изменения групп переподключите SMB-клиенты."
-          }
-        }
-      }
-    },
     "Save": {
       "extractionState": "manual",
       "localizations": {
@@ -13992,23 +13822,6 @@
         }
       }
     },
-    "Select a node to highlight its connections.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select a node to highlight its connections."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выберите элемент, чтобы подсветить его связи."
-          }
-        }
-      }
-    },
     "Select a physical disk.": {
       "extractionState": "manual",
       "localizations": {
@@ -14311,23 +14124,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Отправлено"
-          }
-        }
-      }
-    },
-    "Separate names with spaces. Use @group for a Debian group. Write overrides read, and a denial takes precedence.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Separate names with spaces. Use @group for a Debian group. Write overrides read, and a denial takes precedence."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разделяйте имена пробелами. Группу Debian указывайте как @группа. Запись имеет приоритет над чтением, запрет важнее обоих."
           }
         }
       }
@@ -15909,40 +15705,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Текст, размер, шрифт, SSH"
-          }
-        }
-      }
-    },
-    "The Debian account is missing.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Debian account is missing."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Учётная запись Debian отсутствует."
-          }
-        }
-      }
-    },
-    "The Debian account or group is unavailable. Check its name and Samba status.": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Debian account or group is unavailable. Check its name and Samba status."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Пользователь или группа Debian недоступны. Проверьте имя и статус в Samba."
           }
         }
       }
@@ -17676,7 +17438,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отключить"
+            "value": "Размонтировать"
           }
         }
       }
@@ -17693,7 +17455,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Отключить раздел?"
+            "value": "Размонтировать раздел?"
           }
         }
       }
@@ -19546,6 +19308,5055 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Access": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступ"
+          }
+        }
+      }
+    },
+    "Active connections": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active connections"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Активные подключения"
+          }
+        }
+      }
+    },
+    "Add the pending pattern or clear the field before saving.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add the pending pattern or clear the field before saving."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перед сохранением добавьте введённый шаблон или очистите поле."
+          }
+        }
+      }
+    },
+    "Apple SMB extensions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple SMB extensions"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширения Apple для SMB"
+          }
+        }
+      }
+    },
+    "Apply Samba server settings?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply Samba server settings?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применить настройки сервера Samba?"
+          }
+        }
+      }
+    },
+    "Block AppleDouble files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block AppleDouble files"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокировать файлы AppleDouble"
+          }
+        }
+      }
+    },
+    "Byte-range locks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Byte-range locks"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокировки диапазонов"
+          }
+        }
+      }
+    },
+    "Check the patterns. The complete veto list must fit in 4096 bytes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the patterns. The complete veto list must fit in 4096 bytes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте шаблоны. Размер всего списка veto files ограничен 4096 байтами."
+          }
+        }
+      }
+    },
+    "Client": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Client"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клиент"
+          }
+        }
+      }
+    },
+    "Client, user, share or file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Client, user, share or file"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клиент, пользователь, папка или файл"
+          }
+        }
+      }
+    },
+    "Clients without SMB 3 encryption will lose access.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clients without SMB 3 encryption will lose access."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клиенты без поддержки шифрования SMB 3 потеряют доступ."
+          }
+        }
+      }
+    },
+    "Connected since": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected since"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключён с"
+          }
+        }
+      }
+    },
+    "Connections appear here when a client connects to Samba.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connections appear here when a client connects to Samba."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Здесь появятся подключения клиентов к Samba."
+          }
+        }
+      }
+    },
+    "Could not read or control SMB connections. Check smbd, JSON support in smbstatus and SSH permissions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read or control SMB connections. Check smbd, JSON support in smbstatus and SSH permissions."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось получить данные о подключениях SMB или управлять ими. Проверьте smbd, поддержку JSON в smbstatus и права SSH."
+          }
+        }
+      }
+    },
+    "Custom list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom list"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свой список"
+          }
+        }
+      }
+    },
+    "Delete vetoed files with their parent folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete vetoed files with their parent folder"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалять скрытые по фильтру файлы вместе с родительской папкой"
+          }
+        }
+      }
+    },
+    "Deleting a parent folder can also remove files inside vetoed directories.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting a parent folder can also remove files inside vetoed directories."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При удалении родительской папки могут быть удалены и файлы внутри папок, скрытых фильтром."
+          }
+        }
+      }
+    },
+    "Disconnect the client from this share?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnect the client from this share?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отключить клиента от этой общей папки?"
+          }
+        }
+      }
+    },
+    "Editable shares inheriting this setting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editable shares inheriting this setting"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Редактируемые папки, наследующие эту настройку"
+          }
+        }
+      }
+    },
+    "Encryption can be negotiated but is not required for every connection.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encryption can be negotiated but is not required for every connection."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шифрование доступно по согласованию с клиентом и не обязательно для всех подключений."
+          }
+        }
+      }
+    },
+    "Encryption will be unavailable, including for shares that require it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encryption will be unavailable, including for shares that require it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шифрование станет недоступно даже для папок, где оно обязательно."
+          }
+        }
+      }
+    },
+    "Enter a file name or wildcard pattern without control characters or configuration directives.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a file name or wildcard pattern without control characters or configuration directives."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите имя файла или шаблон без управляющих символов и директив конфигурации."
+          }
+        }
+      }
+    },
+    "Existing files keep their owners. Reconnect SMB clients to use the new settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Existing files keep their owners. Reconnect SMB clients to use the new settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Владельцы существующих файлов сохранятся. Для применения настроек переподключите SMB-клиенты."
+          }
+        }
+      }
+    },
+    "Extended attributes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extended attributes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширенные атрибуты"
+          }
+        }
+      }
+    },
+    "File filters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File filters"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильтры файлов"
+          }
+        }
+      }
+    },
+    "File ownership": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File ownership"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Владелец и группа"
+          }
+        }
+      }
+    },
+    "Finder tags and alternate data streams may be unavailable.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finder tags and alternate data streams may be unavailable."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Теги Finder и дополнительные потоки данных могут быть недоступны."
+          }
+        }
+      }
+    },
+    "Inherit from server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inherit from server"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наследовать от сервера"
+          }
+        }
+      }
+    },
+    "Local check without SMB login or file creation. Client policies, Windows ACLs and individual files can change the result.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local check without SMB login or file creation. Client policies, Windows ACLs and individual files can change the result."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальная проверка без входа по SMB и создания файлов. Политики клиента, ACL Windows и права отдельных файлов могут повлиять на результат."
+          }
+        }
+      }
+    },
+    "No active SMB connections": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No active SMB connections"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет активных подключений SMB"
+          }
+        }
+      }
+    },
+    "No override": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No override"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без подмены"
+          }
+        }
+      }
+    },
+    "No veto patterns": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No veto patterns"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет шаблонов veto files"
+          }
+        }
+      }
+    },
+    "None": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет"
+          }
+        }
+      }
+    },
+    "Off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выкл."
+          }
+        }
+      }
+    },
+    "On": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкл."
+          }
+        }
+      }
+    },
+    "Open files": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open files"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открытые файлы"
+          }
+        }
+      }
+    },
+    "Other Samba rules and filesystem permissions still apply.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other Samba rules and filesystem permissions still apply."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остальные правила Samba и права файловой системы продолжают действовать."
+          }
+        }
+      }
+    },
+    "Partial": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partial"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Частично"
+          }
+        }
+      }
+    },
+    "Prefer encryption": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prefer encryption"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предпочитать шифрование"
+          }
+        }
+      }
+    },
+    "Primary group": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primary group"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Основная группа"
+          }
+        }
+      }
+    },
+    "Reconnect SMB clients to use the new settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnect SMB clients to use the new settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для применения настроек переподключите SMB-клиенты."
+          }
+        }
+      }
+    },
+    "Refreshes every 5 seconds. Select a connection to inspect open files, locks and access rules.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refreshes every 5 seconds. Select a connection to inspect open files, locks and access rules."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновление каждые 5 секунд. Выберите подключение, чтобы увидеть открытые файлы, блокировки и правила доступа."
+          }
+        }
+      }
+    },
+    "Remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убрать"
+          }
+        }
+      }
+    },
+    "Require encryption": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Require encryption"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Требовать шифрование"
+          }
+        }
+      }
+    },
+    "Required encryption needs SMB 3 or later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Required encryption needs SMB 3 or later."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для обязательного шифрования нужен SMB 3 или новее."
+          }
+        }
+      }
+    },
+    "Run as user": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run as user"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполнять от имени"
+          }
+        }
+      }
+    },
+    "SMB encryption": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMB encryption"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шифрование SMB"
+          }
+        }
+      }
+    },
+    "SMB signing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMB signing"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подпись SMB"
+          }
+        }
+      }
+    },
+    "SMB versions and encryption": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMB versions and encryption"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версии SMB и шифрование"
+          }
+        }
+      }
+    },
+    "Samba default": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Samba default"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По умолчанию в Samba"
+          }
+        }
+      }
+    },
+    "Samba server settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Samba server settings"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки сервера Samba"
+          }
+        }
+      }
+    },
+    "Session": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сеанс"
+          }
+        }
+      }
+    },
+    "Shares without vfs_fruit can prevent Apple extensions on the first connection.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shares without vfs_fruit can prevent Apple extensions on the first connection."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если первым подключить ресурс без vfs_fruit, расширения Apple могут не работать."
+          }
+        }
+      }
+    },
+    "Some files or locks could not be listed for this connection.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some files or locks could not be listed for this connection."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Часть файлов или блокировок не удалось сопоставить с этим подключением или показать в списке."
+          }
+        }
+      }
+    },
+    "The ._* pattern still blocks AppleDouble files.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The ._* pattern still blocks AppleDouble files."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шаблон ._* по-прежнему блокирует файлы AppleDouble."
+          }
+        }
+      }
+    },
+    "The global section is missing, included or complex. Server settings are read-only.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The global section is missing, included or complex. Server settings are read-only."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Секция [global] отсутствует, подключена из другого файла или имеет сложную структуру. Настройки доступны только для чтения."
+          }
+        }
+      }
+    },
+    "These are server defaults. Shares can override extended attributes and AppleDouble blocking. The latter requires fruit:resource = file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These are server defaults. Shares can override extended attributes and AppleDouble blocking. The latter requires fruit:resource = file."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это настройки по умолчанию для сервера. Для отдельных папок можно переопределить расширенные атрибуты и блокировку AppleDouble. Блокировка действует при fruit:resource = file."
+          }
+        }
+      }
+    },
+    "This changes access for shares that inherit valid users. New SMB logins may be denied.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This changes access for shares that inherit valid users. New SMB logins may be denied."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменится доступ к папкам, наследующим valid users. При следующем входе по SMB часть пользователей может потерять доступ."
+          }
+        }
+      }
+    },
+    "This connection cannot be disconnected individually.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This connection cannot be disconnected individually."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это подключение нельзя отключить отдельно."
+          }
+        }
+      }
+    },
+    "Unsaved work may be lost. The client can reconnect.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsaved work may be lost. The client can reconnect."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Несохранённые данные могут быть потеряны. Клиент сможет подключиться снова."
+          }
+        }
+      }
+    },
+    "Use encryption when the client supports it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use encryption when the client supports it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать шифрование, если клиент его поддерживает."
+          }
+        }
+      }
+    },
+    "Use spaces between names and @ before groups. A share with its own valid users list overrides this default.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use spaces between names and @ before groups. A share with its own valid users list overrides this default."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разделяйте имена пробелами и ставьте @ перед группой. Если у папки задан свой список valid users, действует список папки."
+          }
+        }
+      }
+    },
+    "Use this group only for its members (+)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this group only for its members (+)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применять группу только для её участников (+)"
+          }
+        }
+      }
+    },
+    "Veto patterns block access to matching names over SMB. Use * and ? as wildcards.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veto patterns block access to matching names over SMB. Use * and ? as wildcards."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шаблоны veto files блокируют доступ по SMB к совпадающим именам. Можно использовать символы * и ?."
+          }
+        }
+      }
+    },
+    "When required": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When required"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По требованию"
+          }
+        }
+      }
+    },
+    "Link when enabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link when enabled"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ссылка при включении"
+          }
+        }
+      }
+    },
+    "Nginx test and rollback failed. Check the site link immediately.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nginx test and rollback failed. Check the site link immediately."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка Nginx и откат не удались. Немедленно проверьте ссылку сайта."
+          }
+        }
+      }
+    },
+    "Several links point to this configuration. Review them in sites-enabled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Several links point to this configuration. Review them in sites-enabled."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На конфигурацию ведёт несколько ссылок. Проверьте их в sites-enabled."
+          }
+        }
+      }
+    },
+    "Site directory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site directory"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Каталог сайта"
+          }
+        }
+      }
+    },
+    "Symbolic link": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Symbolic link"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Символическая ссылка"
+          }
+        }
+      }
+    },
+    "The Nginx configuration or its links changed. Refresh the list and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Nginx configuration or its links changed. Refresh the list and try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфигурация Nginx или её ссылки изменились. Обновите список и повторите попытку."
+          }
+        }
+      }
+    },
+    "The generated link name exceeds 255 bytes. Shorten the path.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The generated link name exceeds 255 bytes. Shorten the path."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя ссылки превышает 255 байт. Сократите путь."
+          }
+        }
+      }
+    },
+    "This link has an unsupported name. Review it in sites-enabled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This link has an unsupported name. Review it in sites-enabled."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя ссылки не поддерживается. Проверьте её в sites-enabled."
+          }
+        }
+      }
+    },
+    "A pool or configuration file with this name already exists.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pool or configuration file with this name already exists."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пул или файл конфигурации с таким именем уже существует."
+          }
+        }
+      }
+    },
+    "Allowed client IP addresses": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed client IP addresses"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешённые IP-адреса клиентов"
+          }
+        }
+      }
+    },
+    "Another pool already uses this socket or address.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another pool already uses this socket or address."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот сокет или адрес уже использует другой пул."
+          }
+        }
+      }
+    },
+    "Backup file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup file"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резервная копия"
+          }
+        }
+      }
+    },
+    "Cannot load PHP-FPM pools": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot load PHP-FPM pools"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось загрузить пулы PHP-FPM"
+          }
+        }
+      }
+    },
+    "Capture worker output": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capture worker output"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записывать вывод процессов в журнал"
+          }
+        }
+      }
+    },
+    "Check SSH permissions for pool.d, /var/backups and the PHP-FPM configuration test.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check SSH permissions for pool.d, /var/backups and the PHP-FPM configuration test."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте права пользователя SSH на pool.d, /var/backups и запуск проверки PHP-FPM."
+          }
+        }
+      }
+    },
+    "Check the PHP-FPM pool.d directory. Symbolic links are not supported.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the PHP-FPM pool.d directory. Symbolic links are not supported."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте каталог pool.d в PHP-FPM. Символические ссылки не поддерживаются."
+          }
+        }
+      }
+    },
+    "Check the pool name, socket, accounts and PHP-FPM limits.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the pool name, socket, accounts and PHP-FPM limits."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте имя пула, сокет, учётные записи и лимиты PHP-FPM."
+          }
+        }
+      }
+    },
+    "Configuration valid. Reload PHP-FPM to apply the changes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuration valid. Reload PHP-FPM to apply the changes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфигурация корректна. Нажмите «Применить» в PHP-FPM, чтобы изменения вступили в силу."
+          }
+        }
+      }
+    },
+    "Connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключение"
+          }
+        }
+      }
+    },
+    "Create a pool or review the files in pool.d.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a pool or review the files in pool.d."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создайте пул или проверьте файлы в pool.d."
+          }
+        }
+      }
+    },
+    "Create pool?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create pool?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать пул?"
+          }
+        }
+      }
+    },
+    "Delete pool": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete pool"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить пул"
+          }
+        }
+      }
+    },
+    "Delete pool?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete pool?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить пул?"
+          }
+        }
+      }
+    },
+    "Enter a TCP address with a port from 1 to 65535.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a TCP address with a port from 1 to 65535."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите TCP-адрес с портом от 1 до 65535."
+          }
+        }
+      }
+    },
+    "Enter a duration such as 10s, 2m or 0.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a duration such as 10s, 2m or 0."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите время, например 10s, 2m или 0."
+          }
+        }
+      }
+    },
+    "Enter a pool name.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a pool name."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите имя пула."
+          }
+        }
+      }
+    },
+    "Enter an absolute socket path of up to 107 bytes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter an absolute socket path of up to 107 bytes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите абсолютный путь к сокету длиной до 107 байт."
+          }
+        }
+      }
+    },
+    "Enter socket permissions such as 0660.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter socket permissions such as 0660."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите права доступа к сокету, например 0660."
+          }
+        }
+      }
+    },
+    "New pool": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New pool"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый пул"
+          }
+        }
+      }
+    },
+    "No": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет"
+          }
+        }
+      }
+    },
+    "No pools found": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pools found"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пулы не найдены"
+          }
+        }
+      }
+    },
+    "Only this pool section will be removed. Other sections will be kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only this pool section will be removed. Other sections will be kept."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Будет удалена только секция этого пула. Остальные секции сохранятся."
+          }
+        }
+      }
+    },
+    "Open this configuration in the file editor. The pool cannot be modified individually.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this configuration in the file editor. The pool cannot be modified individually."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте конфигурацию в редакторе файлов. Изменить этот пул отдельно нельзя."
+          }
+        }
+      }
+    },
+    "PHP limits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PHP limits"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимиты PHP"
+          }
+        }
+      }
+    },
+    "PHP limits use php_admin_value for this pool. Clear a field to remove that override. Sizes accept K, M or G. Execution time is in seconds.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PHP limits use php_admin_value for this pool. Clear a field to remove that override. Sizes accept K, M or G. Execution time is in seconds."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимиты PHP задаются через php_admin_value для этого пула. Очистите поле, чтобы снять переопределение. Для размеров доступны K, M и G. Время выполнения указывается в секундах."
+          }
+        }
+      }
+    },
+    "PHP-FPM validation and rollback failed. Check pool.d and the backup in /var/backups immediately.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PHP-FPM validation and rollback failed. Check pool.d and the backup in /var/backups immediately."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка PHP-FPM и откат не удались. Немедленно проверьте pool.d и резервную копию в /var/backups."
+          }
+        }
+      }
+    },
+    "Pool name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pool name"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя пула"
+          }
+        }
+      }
+    },
+    "Pool settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pool settings"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки пула"
+          }
+        }
+      }
+    },
+    "Pool, user or socket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pool, user or socket"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пул, пользователь или сокет"
+          }
+        }
+      }
+    },
+    "Pools": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pools"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пулы"
+          }
+        }
+      }
+    },
+    "Process manager": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Process manager"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Режим процессов"
+          }
+        }
+      }
+    },
+    "Reload PHP-FPM to apply saved changes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload PHP-FPM to apply saved changes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите «Применить» в PHP-FPM, чтобы изменения вступили в силу."
+          }
+        }
+      }
+    },
+    "Save pool settings?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save pool settings?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить настройки пула?"
+          }
+        }
+      }
+    },
+    "Sites that use this pool may stop responding after you reload PHP-FPM.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sites that use this pool may stop responding after you reload PHP-FPM."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "После применения изменений сайты, которые используют этот пул, могут перестать отвечать."
+          }
+        }
+      }
+    },
+    "Socket group": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Socket group"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Группа сокета"
+          }
+        }
+      }
+    },
+    "Socket owner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Socket owner"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Владелец сокета"
+          }
+        }
+      }
+    },
+    "Socket permissions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Socket permissions"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Права на сокет"
+          }
+        }
+      }
+    },
+    "The original file will be backed up in /var/backups.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original file will be backed up in /var/backups."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резервная копия исходного файла будет сохранена в /var/backups."
+          }
+        }
+      }
+    },
+    "The pool configuration file will be removed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The pool configuration file will be removed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл конфигурации пула будет удалён."
+          }
+        }
+      }
+    },
+    "The pool file changed. Refresh the list and review the current configuration.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The pool file changed. Refresh the list and review the current configuration."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл пула изменился. Обновите список и проверьте текущую конфигурацию."
+          }
+        }
+      }
+    },
+    "The web server must use the same socket path and have permission to connect.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The web server must use the same socket path and have permission to connect."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите тот же путь в настройках веб-сервера и проверьте его права на подключение к сокету."
+          }
+        }
+      }
+    },
+    "Unix socket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unix socket"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unix-сокет"
+          }
+        }
+      }
+    },
+    "Use 1 ≤ minimum spare ≤ start ≤ maximum spare ≤ max children.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use 1 ≤ minimum spare ≤ start ≤ maximum spare ≤ max children."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соблюдайте порядок 1 ≤ min_spare_servers ≤ start_servers ≤ max_spare_servers ≤ max_children."
+          }
+        }
+      }
+    },
+    "Use a loopback address for a web server on the same host. A blank client list permits any address.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a loopback address for a web server on the same host. A blank client list permits any address."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для веб-сервера на этой же машине используйте локальный адрес. Пустой список клиентов разрешает подключения с любого адреса."
+          }
+        }
+      }
+    },
+    "Use a nonnegative integer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a nonnegative integer."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите целое неотрицательное число."
+          }
+        }
+      }
+    },
+    "Use a single value without extra configuration directives.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a single value without extra configuration directives."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите одно значение без дополнительных директив конфигурации."
+          }
+        }
+      }
+    },
+    "Use a size such as 128M or 1G.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a size such as 128M or 1G."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите размер, например 128M или 1G."
+          }
+        }
+      }
+    },
+    "Use letters, numbers, underscores, dots or hyphens in the pool name.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use letters, numbers, underscores, dots or hyphens in the pool name."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В имени пула используйте латинские буквы, цифры, подчёркивания, точки и дефисы."
+          }
+        }
+      }
+    },
+    "Working directory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Working directory"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рабочий каталог"
+          }
+        }
+      }
+    },
+    "Yes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Да"
+          }
+        }
+      }
+    },
+    "pm.max_children limits simultaneous requests. With static it sets the fixed worker count. Set pm.max_requests to 0 to disable recycling by request count.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pm.max_children limits simultaneous requests. With static it sets the fixed worker count. Set pm.max_requests to 0 to disable recycling by request count."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pm.max_children ограничивает число одновременных запросов. В режиме static это фиксированное число процессов. При pm.max_requests = 0 процессы не перезапускаются по счётчику запросов."
+          }
+        }
+      }
+    },
+    "pm.max_children must be positive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pm.max_children must be positive."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pm.max_children должен быть больше нуля."
+          }
+        }
+      }
+    },
+    "Access logging is disabled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access logging is disabled."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Журнал доступа отключён."
+          }
+        }
+      }
+    },
+    "Automatic switching needs one domain and one direct fastcgi_pass. Use the editor for static or complex sites.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic switching needs one domain and one direct fastcgi_pass. Use the editor for static or complex sites."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для переключения нужен один домен и одна явная директива fastcgi_pass. Статические сайты и сложные конфигурации можно изменить в редакторе."
+          }
+        }
+      }
+    },
+    "Cache restart pending.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache restart pending."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ожидается перезапуск кэша."
+          }
+        }
+      }
+    },
+    "Cached scripts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cached scripts"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скриптов в кэше"
+          }
+        }
+      }
+    },
+    "Certbot uses the webroot challenge. Point DNS to this server and make port 80 reachable.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certbot uses the webroot challenge. Point DNS to this server and make port 80 reachable."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certbot проверит домен через корневой каталог сайта. Направьте DNS на сервер и откройте доступ к порту 80."
+          }
+        }
+      }
+    },
+    "Change History": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change History"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "История изменений"
+          }
+        }
+      }
+    },
+    "Check Certbot, existing certificates, email, DNS and access to port 80. Review the Certbot log.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Certbot, existing certificates, email, DNS and access to port 80. Review the Certbot log."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте Certbot, существующие сертификаты, почту, DNS и доступ к порту 80. Подробности в журнале Certbot."
+          }
+        }
+      }
+    },
+    "Check SSH permissions for the file, its directory and the version store.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check SSH permissions for the file, its directory and the version store."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте права SSH-пользователя на файл, его каталог и хранилище версий."
+          }
+        }
+      }
+    },
+    "Check the document root. Use a directory under /var/www or /srv without symbolic links.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the document root. Use a directory under /var/www or /srv without symbolic links."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте корневой каталог сайта. Выберите папку в /var/www или /srv без символических ссылок."
+          }
+        }
+      }
+    },
+    "Check the file path, permissions, size and UTF-8 encoding. Links are not supported.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the file path, permissions, size and UTF-8 encoding. Links are not supported."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте путь, права, размер и кодировку UTF-8. Ссылки не поддерживаются."
+          }
+        }
+      }
+    },
+    "Check the selected FPM pool, PHP version and local socket.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the selected FPM pool, PHP version and local socket."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте пул FPM, версию PHP и локальный сокет."
+          }
+        }
+      }
+    },
+    "Check the site name, enabled link, log path and fastcgi_pass. Complex configurations require manual editing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the site name, enabled link, log path and fastcgi_pass. Complex configurations require manual editing."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте имя сайта, ссылку, путь к журналу и fastcgi_pass. Сложные конфигурации изменяйте вручную."
+          }
+        }
+      }
+    },
+    "Choose a directory below /var/www or /srv without spaces, hidden components or symbolic links.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a directory below /var/www or /srv without spaces, hidden components or symbolic links."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите каталог внутри /var/www или /srv без пробелов, скрытых папок и символических ссылок."
+          }
+        }
+      }
+    },
+    "Choose a nonempty UTF-8 Compose file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a nonempty UTF-8 Compose file."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите непустой файл Compose в кодировке UTF-8."
+          }
+        }
+      }
+    },
+    "Choose a running PHP-FPM pool.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a running PHP-FPM pool."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите работающий пул PHP-FPM."
+          }
+        }
+      }
+    },
+    "Choose an existing pool. Create a dedicated pool in PHP-FPM first if needed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an existing pool. Create a dedicated pool in PHP-FPM first if needed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите существующий пул. При необходимости сначала создайте отдельный пул в разделе PHP-FPM."
+          }
+        }
+      }
+    },
+    "Choose file…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose file…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать файл…"
+          }
+        }
+      }
+    },
+    "Compare & restore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare & restore"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сравнить и восстановить"
+          }
+        }
+      }
+    },
+    "Compose rejected the project. Check YAML, file paths and environment variables.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compose rejected the project. Check YAML, file paths and environment variables."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compose отклонил проект. Проверьте YAML, пути к файлам и переменные окружения."
+          }
+        }
+      }
+    },
+    "Configuration valid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuration valid."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфигурация корректна."
+          }
+        }
+      }
+    },
+    "Configuration validation timed out.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuration validation timed out."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Время проверки конфигурации истекло."
+          }
+        }
+      }
+    },
+    "Configuration versions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuration versions"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версии конфигураций"
+          }
+        }
+      }
+    },
+    "Could not create the database. Check its name, local database client and permissions. Any issued certificate is retained.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not create the database. Check its name, local database client and permissions. Any issued certificate is retained."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось создать базу. Проверьте имя, локальный клиент и права доступа. Выпущенный сертификат сохранён."
+          }
+        }
+      }
+    },
+    "Could not roll back the site completely. Check Nginx configuration and service status immediately.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not roll back the site completely. Check Nginx configuration and service status immediately."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось полностью отменить изменения сайта. Сразу проверьте конфигурацию и состояние Nginx."
+          }
+        }
+      }
+    },
+    "Create and enable this site?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create and enable this site?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать и включить сайт?"
+          }
+        }
+      }
+    },
+    "Create site": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create site"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать сайт"
+          }
+        }
+      }
+    },
+    "Creates an empty database using the server’s local client. Manage users and grants in Databases.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creates an empty database using the server’s local client. Manage users and grants in Databases."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Будет создана пустая база через локальный клиент сервера. Пользователи и права настраиваются в разделе «Базы данных»."
+          }
+        }
+      }
+    },
+    "Database name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Database name"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя базы данных"
+          }
+        }
+      }
+    },
+    "Directory on server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Directory on server"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Каталог на сервере"
+          }
+        }
+      }
+    },
+    "Document root": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Document root"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Корневой каталог сайта"
+          }
+        }
+      }
+    },
+    "Domain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domain"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Домен"
+          }
+        }
+      }
+    },
+    "Enable HTTPS with Let’s Encrypt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable HTTPS with Let’s Encrypt"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить HTTPS через Let’s Encrypt"
+          }
+        }
+      }
+    },
+    "Enable a dedicated access log?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable a dedicated access log?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить отдельный журнал доступа?"
+          }
+        }
+      }
+    },
+    "Enable site statistics": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable site statistics"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить статистику сайта"
+          }
+        }
+      }
+    },
+    "FPM did not return OPcache metrics. Check the socket, chroot and pool restrictions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FPM did not return OPcache metrics. Check the socket, chroot and pool restrictions."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FPM не вернул метрики OPcache. Проверьте сокет, chroot и ограничения пула."
+          }
+        }
+      }
+    },
+    "File on Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File on Mac"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл на Mac"
+          }
+        }
+      }
+    },
+    "Free memory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free memory"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свободно памяти"
+          }
+        }
+      }
+    },
+    "HTTP statistics": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTP statistics"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статистика HTTP"
+          }
+        }
+      }
+    },
+    "Hit rate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hit rate"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доля попаданий"
+          }
+        }
+      }
+    },
+    "Hits": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hits"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попадания"
+          }
+        }
+      }
+    },
+    "I agree to the terms": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I agree to the terms"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Принимаю условия"
+          }
+        }
+      }
+    },
+    "If a later step fails, any issued certificate stays on the server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If a later step fails, any issued certificate stays on the server."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если следующий шаг завершится ошибкой, выпущенный сертификат останется на сервере."
+          }
+        }
+      }
+    },
+    "Keys": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keys"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключи"
+          }
+        }
+      }
+    },
+    "Misses": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Misses"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Промахи"
+          }
+        }
+      }
+    },
+    "New Compose project": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Compose project"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый проект Compose"
+          }
+        }
+      }
+    },
+    "New database": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New database"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая база данных"
+          }
+        }
+      }
+    },
+    "New draft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New draft"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Черновик"
+          }
+        }
+      }
+    },
+    "New project": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New project"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый проект"
+          }
+        }
+      }
+    },
+    "New website": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New website"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый сайт"
+          }
+        }
+      }
+    },
+    "Nginx rejected the configuration. Check this site and the main configuration.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nginx rejected the configuration. Check this site and the main configuration."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nginx отклонил конфигурацию. Проверьте сайт и основной файл конфигурации."
+          }
+        }
+      }
+    },
+    "Nginx reload failed. Check the service and SSH permissions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nginx reload failed. Check the service and SSH permissions."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось применить настройки Nginx. Проверьте службу и права SSH-пользователя."
+          }
+        }
+      }
+    },
+    "Nginx will test the site and reload all pending configuration changes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nginx will test the site and reload all pending configuration changes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nginx проверит сайт и применит все ожидающие изменения конфигурации."
+          }
+        }
+      }
+    },
+    "Nginx will test this site on save. Reload Nginx separately to apply changes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nginx will test this site on save. Reload Nginx separately to apply changes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При сохранении Nginx проверит сайт. Чтобы применить изменения, перечитайте конфигурацию Nginx отдельно."
+          }
+        }
+      }
+    },
+    "No local pool socket or loopback endpoint found.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No local pool socket or loopback endpoint found."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось найти локальный сокет или адрес пула на этом сервере."
+          }
+        }
+      }
+    },
+    "OPcache is disabled or its status API is restricted for this pool.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OPcache is disabled or its status API is restricted for this pool."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OPcache отключён или доступ к его статистике для этого пула ограничен."
+          }
+        }
+      }
+    },
+    "OPcache is disabled or this FPM pool does not allow resets.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OPcache is disabled or this FPM pool does not allow resets."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OPcache отключён или пул FPM запрещает сброс."
+          }
+        }
+      }
+    },
+    "OPcache monitoring requires write access to /run and access to the pool socket.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OPcache monitoring requires write access to /run and access to the pool socket."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для мониторинга OPcache нужны права записи в /run и доступ к сокету пула."
+          }
+        }
+      }
+    },
+    "Only CLI php.ini will change. New CLI processes will use the saved settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only CLI php.ini will change. New CLI processes will use the saved settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменится только php.ini для CLI. Новые процессы CLI будут использовать сохранённые настройки."
+          }
+        }
+      }
+    },
+    "Only smb.conf will change. Check scheduled tasks and reload Samba separately.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only smb.conf will change. Check scheduled tasks and reload Samba separately."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменится только smb.conf. Проверьте расписания и отдельно перечитайте конфигурацию Samba."
+          }
+        }
+      }
+    },
+    "Only this YAML file is copied. Place any referenced files on the server first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only this YAML file is copied. Place any referenced files on the server first."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Будет скопирован только YAML. Сначала разместите на сервере файлы, на которые он ссылается."
+          }
+        }
+      }
+    },
+    "Open editor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open editor"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть редактор"
+          }
+        }
+      }
+    },
+    "PHP could not parse this php.ini file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PHP could not parse this php.ini file."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PHP не смог прочитать настройки php.ini."
+          }
+        }
+      }
+    },
+    "PHP version and pool": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PHP version and pool"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версия PHP и пул"
+          }
+        }
+      }
+    },
+    "PHP-FPM accepted the OPcache reset.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PHP-FPM accepted the OPcache reset."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PHP-FPM принял запрос на сброс OPcache."
+          }
+        }
+      }
+    },
+    "PHP-FPM rejected the configuration. Check the pool and PHP settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PHP-FPM rejected the configuration. Check the pool and PHP settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PHP-FPM отклонил конфигурацию. Проверьте настройки пула и PHP."
+          }
+        }
+      }
+    },
+    "Pool": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pool"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пул"
+          }
+        }
+      }
+    },
+    "Previous versions of Nginx, PHP, Samba and Compose files are saved on this server for your SSH account. Separate .env files are excluded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous versions of Nginx, PHP, Samba and Compose files are saved on this server for your SSH account. Separate .env files are excluded."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предыдущие версии файлов Nginx, PHP, Samba и Compose хранятся на сервере для вашей учётной записи SSH. Отдельные файлы .env исключены."
+          }
+        }
+      }
+    },
+    "Project": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проект"
+          }
+        }
+      }
+    },
+    "Requests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запросы"
+          }
+        }
+      }
+    },
+    "Reset OPcache": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset OPcache"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить OPcache"
+          }
+        }
+      }
+    },
+    "Reset OPcache?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset OPcache?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбросить OPcache?"
+          }
+        }
+      }
+    },
+    "Response body bytes · Up to 10,000 recent entries or 8 MB from the current log.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Response body bytes · Up to 10,000 recent entries or 8 MB from the current log."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объём тел ответов · До 10 000 последних строк или 8 МБ текущего журнала."
+          }
+        }
+      }
+    },
+    "Restore this configuration?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore this configuration?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить эту конфигурацию?"
+          }
+        }
+      }
+    },
+    "Restore version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore version"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить версию"
+          }
+        }
+      }
+    },
+    "Review": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка"
+          }
+        }
+      }
+    },
+    "Review and validate the file before saving. Existing files are never replaced. Start the project separately.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review and validate the file before saving. Existing files are never replaced. Start the project separately."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте файл перед сохранением. Существующие файлы не будут заменены. Запуск проекта выполняется отдельно."
+          }
+        }
+      }
+    },
+    "Rollback failed. Check the live file and its backup in Change History immediately.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rollback failed. Check the live file and its backup in Change History immediately."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось выполнить откат. Сразу проверьте текущий файл и его копию в «Истории изменений»."
+          }
+        }
+      }
+    },
+    "SSL and database": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSL and database"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSL и база данных"
+          }
+        }
+      }
+    },
+    "Samba rejected the configuration. Check smb.conf with testparm.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Samba rejected the configuration. Check smb.conf with testparm."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Samba отклонила конфигурацию. Проверьте smb.conf через testparm."
+          }
+        }
+      }
+    },
+    "Saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранён"
+          }
+        }
+      }
+    },
+    "Select a pool": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a pool"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите пул"
+          }
+        }
+      }
+    },
+    "Several access logs are configured. Select a single site log in Nginx.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Several access logs are configured. Select a single site log in Nginx."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Указано несколько журналов доступа. Задайте один журнал сайта в Nginx."
+          }
+        }
+      }
+    },
+    "Shared PHP-FPM cache · Updated every 10 seconds via FastCGI.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared PHP-FPM cache · Updated every 10 seconds via FastCGI."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Общий кэш PHP-FPM · Обновляется каждые 10 секунд через FastCGI."
+          }
+        }
+      }
+    },
+    "Site and PHP": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site and PHP"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сайт и PHP"
+          }
+        }
+      }
+    },
+    "Site enabled and Nginx reloaded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site enabled and Nginx reloaded."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сайт включён, конфигурация Nginx применена."
+          }
+        }
+      }
+    },
+    "Site updated and Nginx reloaded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site updated and Nginx reloaded."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сайт обновлён, конфигурация Nginx применена."
+          }
+        }
+      }
+    },
+    "Static site": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Static site"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статический сайт"
+          }
+        }
+      }
+    },
+    "Switch PHP": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch PHP"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить PHP"
+          }
+        }
+      }
+    },
+    "Switch PHP for this site?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch PHP for this site?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сменить PHP для этого сайта?"
+          }
+        }
+      }
+    },
+    "The access log is not readable. Check the path and SSH permissions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The access log is not readable. Check the path and SSH permissions."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать журнал доступа. Проверьте путь и права SSH-пользователя."
+          }
+        }
+      }
+    },
+    "The cache is full.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The cache is full."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кэш заполнен."
+          }
+        }
+      }
+    },
+    "The configuration will be tested. The site stays disabled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The configuration will be tested. The site stays disabled."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфигурация будет проверена. Сайт останется выключенным."
+          }
+        }
+      }
+    },
+    "The directory will be created if missing. Its contents will be served by Nginx. The site gets its own access and error logs.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The directory will be created if missing. Its contents will be served by Nginx. The site gets its own access and error logs."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если каталога нет, он будет создан. Nginx откроет доступ к его содержимому. Для сайта будут созданы отдельные журналы доступа и ошибок."
+          }
+        }
+      }
+    },
+    "The file changed or already exists. Reopen it before saving.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file changed or already exists. Reopen it before saving."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл изменился или уже существует. Откройте его заново перед сохранением."
+          }
+        }
+      }
+    },
+    "The file, parent directory or validation tool is missing on this server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file, parent directory or validation tool is missing on this server."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На сервере нет файла, родительского каталога или утилиты проверки."
+          }
+        }
+      }
+    },
+    "The selected PHP-FPM pool changed or is unavailable. Check the service and socket.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected PHP-FPM pool changed or is unavailable. Check the service and socket."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбранный пул PHP-FPM изменён или недоступен. Проверьте службу и сокет."
+          }
+        }
+      }
+    },
+    "The site, its domain or its enabled link is already in use.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The site, its domain or its enabled link is already in use."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сайт, его домен или ссылка для включения уже заняты."
+          }
+        }
+      }
+    },
+    "The version directory must belong to this SSH user and be private (0700).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The version directory must belong to this SSH user and be private (0700)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Каталог версий должен принадлежать этому SSH-пользователю и иметь права 0700."
+          }
+        }
+      }
+    },
+    "This clears the shared bytecode cache for all pools of this PHP-FPM instance. Scripts will be compiled again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This clears the shared bytecode cache for all pools of this PHP-FPM instance. Scripts will be compiled again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Будет очищен общий кэш байткода всех пулов этого экземпляра PHP-FPM. Скрипты будут скомпилированы заново."
+          }
+        }
+      }
+    },
+    "This file already matches the selected version.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file already matches the selected version."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл уже совпадает с выбранной версией."
+          }
+        }
+      }
+    },
+    "This project name or file is already in use.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This project name or file is already in use."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это имя проекта или файл уже используются."
+          }
+        }
+      }
+    },
+    "This replaces inherited access logging for this site.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This replaces inherited access logging for this site."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для этого сайта отдельный журнал заменит унаследованный."
+          }
+        }
+      }
+    },
+    "This site uses a shared or inherited log. A dedicated access log is needed to measure its traffic.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This site uses a shared or inherited log. A dedicated access log is needed to measure its traffic."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сайт использует общий или унаследованный журнал. Для измерения трафика нужен отдельный журнал доступа."
+          }
+        }
+      }
+    },
+    "This will publish the document root, test the configuration and reload Nginx. Existing files will not be overwritten.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This will publish the document root, test the configuration and reload Nginx. Existing files will not be overwritten."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Содержимое каталога станет доступно через сайт. Nginx проверит и применит конфигурацию. Существующие файлы не будут перезаписаны."
+          }
+        }
+      }
+    },
+    "Traffic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traffic"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Трафик"
+          }
+        }
+      }
+    },
+    "Unrecognized lines were skipped.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unrecognized lines were skipped."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нераспознанные строки пропущены."
+          }
+        }
+      }
+    },
+    "Updated every 30 seconds": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated every 30 seconds"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновление каждые 30 секунд"
+          }
+        }
+      }
+    },
+    "Use a combined or vhost_combined log in /var/log/nginx.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a combined or vhost_combined log in /var/log/nginx."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте формат combined или vhost_combined и каталог /var/log/nginx."
+          }
+        }
+      }
+    },
+    "Use letters, digits and underscores for the new database name.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use letters, digits and underscores for the new database name."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В имени базы используйте латинские буквы, цифры и подчёркивания."
+          }
+        }
+      }
+    },
+    "Used memory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used memory"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Занято памяти"
+          }
+        }
+      }
+    },
+    "Valid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valid"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверено"
+          }
+        }
+      }
+    },
+    "VaultMonitor will save the current file, test the restored version and roll back on failure.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VaultMonitor will save the current file, test the restored version and roll back on failure."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VaultMonitor сохранит текущий файл, проверит восстанавливаемую версию и отменит изменения при ошибке."
+          }
+        }
+      }
+    },
+    "Wasted memory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wasted memory"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Потери памяти"
+          }
+        }
+      }
+    },
+    "Pool or socket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pool or socket"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пул или сокет"
+          }
+        }
+      }
+    },
+    "Compose rejected the YAML near line %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compose rejected the YAML near line %@."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка YAML в Compose около строки %@."
+          }
+        }
+      }
+    },
+    "Confirm password": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm password"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторите пароль"
+          }
+        }
+      }
+    },
+    "Could not create a new database user. Check the name, password policy and account creation privileges. Existing users are not changed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not create a new database user. Check the name, password policy and account creation privileges. Existing users are not changed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось создать пользователя базы данных. Проверьте имя, требования к паролю и права на создание учётных записей. Существующие пользователи не изменены."
+          }
+        }
+      }
+    },
+    "Could not grant database privileges. The new user was removed. The new database was retained.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not grant database privileges. The new user was removed. The new database was retained."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось выдать права. Новый пользователь удалён, новая база сохранена."
+          }
+        }
+      }
+    },
+    "Create a database user": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a database user"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать пользователя базы данных"
+          }
+        }
+      }
+    },
+    "Database setup failed and the new user could not be removed. Check the database and user before retrying.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Database setup failed and the new user could not be removed. Check the database and user before retrying."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось завершить настройку базы и удалить нового пользователя. Проверьте базу и учётную запись перед повторной попыткой."
+          }
+        }
+      }
+    },
+    "Database user": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Database user"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пользователь БД"
+          }
+        }
+      }
+    },
+    "Passwords do not match.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passwords do not match."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароли не совпадают."
+          }
+        }
+      }
+    },
+    "The database client did not finish. Check whether the database and user exist before retrying.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The database client did not finish. Check whether the database and user exist before retrying."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клиент СУБД не завершил операцию. Перед повторной попыткой проверьте, созданы ли база и пользователь."
+          }
+        }
+      }
+    },
+    "The new local user (@localhost) gets all privileges on this database without grant options.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new local user (@localhost) gets all privileges on this database without grant options."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальный пользователь (@localhost) получит все права на эту базу без права выдавать их другим."
+          }
+        }
+      }
+    },
+    "The new login role gets database privileges and can use and create objects in the public schema.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new login role gets database privileges and can use and create objects in the public schema."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая роль получит права на эту базу и сможет создавать объекты в схеме public."
+          }
+        }
+      }
+    },
+    "Delete site…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete site…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить хост…"
+          }
+        }
+      }
+    },
+    "Delete Nginx site “%@”?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Nginx site “%@”?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить хост Nginx «%@»?"
+          }
+        }
+      }
+    },
+    "The entire configuration file will be backed up in Change History before deletion. Site files, databases, certificates and PHP-FPM pools will be kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The entire configuration file will be backed up in Change History before deletion. Site files, databases, certificates and PHP-FPM pools will be kept."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перед удалением всего файла конфигурации его копия сохранится в «Истории изменений». Файлы сайта, базы данных, сертификаты и пулы PHP-FPM останутся на месте."
+          }
+        }
+      }
+    },
+    "After nginx -t, Nginx will reload all pending changes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After nginx -t, Nginx will reload all pending changes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "После проверки nginx -t Nginx применит все ожидающие изменения."
+          }
+        }
+      }
+    },
+    "VaultMonitor will run nginx -t without reloading Nginx.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VaultMonitor will run nginx -t without reloading Nginx."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VaultMonitor выполнит проверку nginx -t без перезагрузки конфигурации."
+          }
+        }
+      }
+    },
+    "Site deleted and Nginx reloaded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site deleted and Nginx reloaded."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хост удалён. Nginx перечитал конфигурацию."
+          }
+        }
+      }
+    },
+    "Site configuration deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site configuration deleted."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфигурация хоста удалена."
+          }
+        }
+      }
+    },
+    "Requests excluded by access_log off are not counted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests excluded by access_log off are not counted."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запросы, для которых задано access_log off, в статистику не попадают."
+          }
+        }
+      }
+    },
+    "The mount or its systemd units changed. Refresh Storage and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The mount or its systemd units changed. Refresh Storage and try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Точка монтирования или юниты systemd изменились. Обновите раздел «Хранилище» и повторите попытку."
+          }
+        }
+      }
+    },
+    "The partition is still mounted. Check for open files and active mount units.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The partition is still mounted. Check for open files and active mount units."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Раздел остался смонтирован. Проверьте открытые файлы и активные юниты монтирования."
+          }
+        }
+      }
+    },
+    "Dependent services may stop. Unit files and startup settings will be kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dependent services may stop. Unit files and startup settings will be kept."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зависимые службы могут остановиться. Файлы юнитов и настройки автозапуска сохранятся."
+          }
+        }
+      }
+    },
+    "On-demand mounting will stop until the automount unit starts again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On-demand mounting will stop until the automount unit starts again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Монтирование по обращению возобновится после следующего запуска юнита .automount."
+          }
+        }
+      }
+    },
+    "Check /etc/samba/smb.conf and install the required Samba tools or acl on the server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check /etc/samba/smb.conf and install the required Samba tools or acl on the server."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте /etc/samba/smb.conf и наличие нужных утилит Samba или пакета acl на сервере."
+          }
+        }
+      }
+    },
+    "System account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System account"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Системная учётная запись"
+          }
+        }
+      }
+    },
+    "System users and groups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System users and groups"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Системные пользователи и группы"
+          }
+        }
+      }
+    },
+    "Enable cron on the server to schedule automatic cleanup.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable cron on the server to schedule automatic cleanup."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для автоматической очистки включите cron на сервере."
+          }
+        }
+      }
+    },
+    "Enter an exact package name, such as htop.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter an exact package name, such as htop."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите точное имя пакета, например htop."
+          }
+        }
+      }
+    },
+    "Enter the exact package name from the APT repository.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the exact package name from the APT repository."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите точное имя пакета из репозитория APT."
+          }
+        }
+      }
+    },
+    "Install samba-vfs-modules on the server before enabling macOS compatibility or the recycle bin.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install samba-vfs-modules on the server before enabling macOS compatibility or the recycle bin."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для совместимости с macOS и работы корзины установите samba-vfs-modules на сервере."
+          }
+        }
+      }
+    },
+    "Insufficient SSH privileges. Samba administration usually requires root.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insufficient SSH privileges. Samba administration usually requires root."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Недостаточно прав у пользователя SSH. Для управления Samba обычно нужны права root."
+          }
+        }
+      }
+    },
+    "Samba uses a system account and its groups. Reconnect SMB clients after membership changes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Samba uses a system account and its groups. Reconnect SMB clients after membership changes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Samba использует системную учётную запись и её группы. После изменения групп переподключите SMB-клиенты."
+          }
+        }
+      }
+    },
+    "Separate names with spaces. Use @group for a system group. Write overrides read, and a denial takes precedence.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Separate names with spaces. Use @group for a system group. Write overrides read, and a denial takes precedence."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разделяйте имена пробелами. Системную группу указывайте как @группа. Запись имеет приоритет над чтением, запрет важнее обоих."
+          }
+        }
+      }
+    },
+    "The system account is missing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The system account is missing."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Системная учётная запись отсутствует."
+          }
+        }
+      }
+    },
+    "The system account or group is unavailable. Check its name and Samba status.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The system account or group is unavailable. Check its name and Samba status."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Системный пользователь или группа недоступны. Проверьте имя и статус в Samba."
+          }
+        }
+      }
+    },
+    "Check the system users and groups in valid users. Use @ before a group name.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the system users and groups in valid users. Use @ before a group name."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте имена системных пользователей и групп в valid users. Перед названием группы укажите @."
+          }
+        }
+      }
+    },
+    "Choose an existing system user or group without root privileges.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an existing system user or group without root privileges."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите существующего системного пользователя или группу без прав root."
+          }
+        }
+      }
+    },
+    "File operations on the server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File operations on the server"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файловые операции на сервере"
+          }
+        }
+      }
+    },
+    "Guests can use the selected system account. Review the share permissions before saving.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guests can use the selected system account. Review the share permissions before saving."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Гости смогут работать от имени выбранной учётной записи. Проверьте права на папку перед сохранением."
+          }
+        }
+      }
+    },
+    "Samba checks the login and share rules first. The selected system account then reads and writes files for all allowed clients.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Samba checks the login and share rules first. The selected system account then reads and writes files for all allowed clients."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала Samba проверяет вход и правила доступа. Затем все допущенные клиенты читают и записывают файлы от имени выбранного системного пользователя."
+          }
+        }
+      }
+    },
+    "Check the system user and group. Pool workers cannot run as root.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the system user and group. Pool workers cannot run as root."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте системного пользователя и группу. Рабочие процессы пула нельзя запускать от имени root."
+          }
+        }
+      }
+    },
+    "Install libfcgi-bin on the server to query OPcache through PHP-FPM.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install libfcgi-bin on the server to query OPcache through PHP-FPM."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Установите libfcgi-bin на сервере для доступа к OPcache через PHP-FPM."
+          }
+        }
+      }
+    },
+    "%@ is not installed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is not installed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Компонент %@ не установлен"
+          }
+        }
+      }
+    },
+    "Install the required packages from the server’s APT repositories.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install the required packages from the server’s APT repositories."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Установите нужные пакеты из репозиториев APT на сервере."
+          }
+        }
+      }
+    },
+    "APT will update its index and install these packages. Services may start automatically. Enter the sudo password in the terminal if prompted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "APT will update its index and install these packages. Services may start automatically. Enter the sudo password in the terminal if prompted."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "APT обновит список пакетов и выполнит установку. Службы могут запуститься автоматически. Если sudo запросит пароль, введите его в терминале."
+          }
+        }
+      }
+    },
+    "A service configuration still references this certificate. Replace the reference and reload the service before deleting it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A service configuration still references this certificate. Replace the reference and reload the service before deleting it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В конфигурации службы есть ссылка на этот сертификат. Замените ссылку и перезагрузите конфигурацию службы перед удалением."
+          }
+        }
+      }
+    },
+    "Certbot will permanently delete the certificate, private key and renewal settings. Check that no other service uses them. This does not revoke the certificate.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certbot will permanently delete the certificate, private key and renewal settings. Check that no other service uses them. This does not revoke the certificate."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certbot безвозвратно удалит сертификат, закрытый ключ и настройки продления. Убедитесь, что другие службы их не используют. Сертификат не будет отозван."
+          }
+        }
+      }
+    },
+    "Delete certificate “%@”?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete certificate “%@”?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить сертификат «%@»?"
+          }
+        }
+      }
+    },
+    "Delete certificate…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete certificate…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить сертификат…"
+          }
+        }
+      }
+    },
+    "Could not verify the server’s APT packages.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not verify the server’s APT packages."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось проверить пакеты APT на сервере."
+          }
+        }
+      }
+    },
+    "Could not verify the certificate or service configurations. Check SSH permissions, Certbot and Nginx.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not verify the certificate or service configurations. Check SSH permissions, Certbot and Nginx."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось проверить сертификат или конфигурации служб. Проверьте права пользователя SSH, Certbot и Nginx."
+          }
+        }
+      }
+    },
+    "The certificate changed or is no longer available. Refresh the certificate list.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The certificate changed or is no longer available. Refresh the certificate list."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сертификат изменился или больше недоступен. Обновите список сертификатов."
+          }
+        }
+      }
+    },
+    "Certbot could not delete the certificate. Check its status and SSH permissions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certbot could not delete the certificate. Check its status and SSH permissions."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certbot не смог удалить сертификат. Проверьте его состояние и права пользователя SSH."
+          }
+        }
+      }
+    },
+    "Certificate deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certificate deleted."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сертификат удалён."
+          }
+        }
+      }
+    },
+    "Use existing client": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use existing client"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать установленный клиент"
+          }
+        }
+      }
+    },
+    "Install Samba tools": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install Samba tools"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Установить утилиты Samba"
           }
         }
       }

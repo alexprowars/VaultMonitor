@@ -4,11 +4,13 @@ struct TimerRecord: Identifiable, Sendable {
     let id, state, next, last, service, enabled: String
     let calendar: [String]
     let managed: Bool
+    // list-unit-files includes templates. Passing even one uninstantiated
+    // template to systemctl show fails the query for all timers.
     static let command = #"""
     export LC_ALL=C
     files=$(systemctl list-unit-files --no-legend --no-pager --type=timer) || exit 1
     set -- '*.timer'
-    for name in $(printf '%s\n' "$files" | awk '$1 ~ /^[a-zA-Z0-9_][a-zA-Z0-9_.@:-]*\.timer$/ {print $1}'); do
+    for name in $(printf '%s\n' "$files" | awk '$1 ~ /^[a-zA-Z0-9_][a-zA-Z0-9_.@:-]*\.timer$/ && $1 !~ /@\.timer$/ {print $1}'); do
       set -- "$@" "$name"
     done
     systemctl show --no-pager --all -p Id -p ActiveState -p UnitFileState -p NextElapseUSecRealtime \
@@ -27,7 +29,8 @@ struct TimerRecord: Identifiable, Sendable {
                 let pair = row.split(separator: "=", maxSplits: 1)
                 if pair.count == 2 { values[String(pair[0])] = String(pair[1]) }
             }
-            guard let name = values["Id"], name.hasSuffix(".timer"), seen.insert(name).inserted else { return nil }
+            guard let name = values["Id"], name.hasSuffix(".timer"), !name.hasSuffix("@.timer"),
+                  seen.insert(name).inserted else { return nil }
             let real = values["NextElapseUSecRealtime"]
             let mono = values["NextElapseUSecMonotonic"]
             let next = real.flatMap { $0 == "n/a" ? nil : $0 } ?? mono.map { tr("Since boot · \($0)") } ?? "—"
@@ -48,7 +51,9 @@ struct TimerRecord: Identifiable, Sendable {
         }
     }
     private func validate() throws {
-        guard id.wholeMatch(of: /[a-zA-Z0-9_][a-zA-Z0-9_.@:-]*\.timer/) != nil else { throw Failure(tr("Invalid timer name.")) }
+        guard !id.hasSuffix("@.timer"), id.wholeMatch(of: /[a-zA-Z0-9_][a-zA-Z0-9_.@:-]*\.timer/) != nil else {
+            throw Failure(tr("Invalid timer name."))
+        }
     }
 
     /// Keep vendor files and other administrator drop-ins untouched. Resetting writes

@@ -92,7 +92,7 @@ struct ServicesView: View {
             .lineLimit(1).minimumScaleFactor(0.82)
             .padding(.horizontal, Spacing.compact).frame(maxHeight: .infinity)
         }.listRowSurface(header: header, height: vm.summary ? rowHeight : 37)
-            .background(model.inspectorVisible && service != nil && model.inspection?.id == service?.id ? Palette.blue.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+            .background(model.inspectorVisible && service != nil && model.inspection?.id == service?.id ? Palette.accent.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
     }
 
     private func controls(_ service: ServiceRow) -> some View {

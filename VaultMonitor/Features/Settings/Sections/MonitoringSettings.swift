@@ -20,7 +20,7 @@ struct MonitoringSettings: View {
                     Button { seconds = value } label: {
                         Text(tr("\(String(value)) sec")).monospacedDigit()
                             .frame(maxWidth: .infinity).frame(height: 30).barControl(selected: selected)
-                            .foregroundStyle(selected ? Palette.blue : Palette.text)
+                            .foregroundStyle(selected ? Palette.accent : Palette.text)
                     }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }

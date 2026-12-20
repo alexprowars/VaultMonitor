@@ -14,7 +14,12 @@ struct PackagesView: View {
             HStack(spacing: Spacing.control) {
                 SearchBox(query: $vm.query, hint: tr("Search packages"))
                 Spacer(minLength: 0)
-                Button(tr("Repositories")) { repositories = true }.buttonStyle(ActionStyle())
+                if let plan = model.sections.inventory?.plan(for: .python) {
+                    InstallSoftwareButton(plan: plan, label: plan.title)
+                        .help(tr("Repositories"))
+                } else {
+                    Button(tr("Repositories")) { repositories = true }.buttonStyle(ActionStyle())
+                }
                 Button { action = .refresh } label: { Label(tr("Refresh Index"), systemImage: "arrow.triangle.2.circlepath") }
                     .buttonStyle(ActionStyle())
                 Button { vm.packageName = ""; installing = true } label: { Label(tr("Install"), systemImage: "plus") }
@@ -37,7 +42,7 @@ struct PackagesView: View {
                 TableColumn(tr("Update")) { row in
                     if let update = row.update {
                         Button { action = .upgrade(row.name) } label: {
-                            Label(update, systemImage: "arrow.up.circle").foregroundStyle(Palette.blue).lineLimit(1)
+                            Label(update, systemImage: "arrow.up.circle").foregroundStyle(Palette.accent).lineLimit(1)
                         }.buttonStyle(.plain).help(tr("Upgrade to \(update)"))
                     } else { Text("—").foregroundStyle(Palette.muted) }
                 }
@@ -73,7 +78,7 @@ struct PackagesView: View {
             Button(tr("Cancel"), role: .cancel) {}
             Button(tr("Next")) { action = .install(vm.packageName.trimmingCharacters(in: .whitespaces)) }
                 .disabled(vm.packageName.isEmpty)
-        } message: { Text(tr("Enter the exact package name from the Debian repository.")) }
+        } message: { Text(tr("Enter the exact package name from the APT repository.")) }
         .alert((action?.title ?? "") + "?", isPresented: .init(get: { action != nil }, set: { if !$0 { action = nil } })) {
             Button(tr("Cancel"), role: .cancel) {}
             Button(tr("Run")) {

@@ -138,15 +138,6 @@ def view(cid, path, read):
             if proc.poll() is None:
                 proc.terminate()
 
-def topology(engine):
-    result = []
-    for row in engine.request("GET","/containers/json?all=true"):
-        networks = sorted(((row.get("NetworkSettings") or {}).get("Networks") or {}).keys())
-        volumes = sorted(set(m["Name"] for m in row.get("Mounts",[]) if m.get("Type")=="volume" and m.get("Name")))
-        result.append(dict(name=(row.get("Names") or [row["Id"][:12]])[0].lstrip("/"),
-                           networks=networks, volumes=volumes, running=row.get("State")=="running"))
-    return sorted(result,key=lambda r:r["name"])
-
 def resources(engine,cid):
     if not re.fullmatch("[a-f0-9]{12,64}",cid):
         raise Problem("Invalid container ID")
@@ -198,8 +189,6 @@ if __name__ == '__main__':
         action = data['action']
         if action == 'scan':
             print(json.dumps(candidates(Engine())))
-        elif action == 'topology':
-            print(json.dumps(topology(Engine())))
         elif action == 'resources':
             print(json.dumps(resources(Engine(),data["id"])))
         elif action == 'limits':

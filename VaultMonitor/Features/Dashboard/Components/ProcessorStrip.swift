@@ -17,7 +17,7 @@ struct ProcessorStrip: View {
                             let level = core.percent ?? 0
                             RoundedRectangle(cornerRadius: 2).fill(Palette.track).frame(maxWidth: 22)
                                 .overlay(alignment: .bottom) {
-                                    RoundedRectangle(cornerRadius: 2).fill(level > 85 ? Palette.amber : Palette.blue)
+                                    RoundedRectangle(cornerRadius: 2).fill(level > 85 ? Palette.amber : Palette.accent)
                                         .frame(height: max(1, 16 * level / 100))
                                 }.help("CPU \(core.id) · \(Format.percent(core.percent))")
                         }

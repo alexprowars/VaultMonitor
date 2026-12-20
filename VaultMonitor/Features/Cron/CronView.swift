@@ -22,7 +22,7 @@ struct CronView: View {
                     Text(tr("systemd timers")).tag(true)
                 }.labelsHidden().pickerStyle(.segmented).fixedSize()
                 SearchBox(query: $vm.query, hint: tr("Search jobs"))
-                if !vm.timers {
+                if !vm.timers && model.sections.inventory?.missing(.cron) != true {
                     Button(tr("Add Job")) {
                         if let tab = vm.schedule.value {
                             editor = Edit(job: CronJob(id: -1, schedule: "@daily", command: "", enabled: true), original: tab)
@@ -38,6 +38,10 @@ struct CronView: View {
                     }
                 Text(tr("Times use the server’s time zone. Select a timer to see its settings."))
                     .foregroundStyle(Palette.muted)
+            } else if model.sections.checkingSoftware {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let plan = model.sections.inventory?.plan(for: .cron) {
+                SoftwareOffer(plan: plan)
             } else {
                 let rows = vm.visibleJobs
                 RecordList(rows: rows, error: vm.schedule.error, loading: vm.schedule.loading) { item in
@@ -67,7 +71,7 @@ struct CronView: View {
             StatusDot(color: item.enabled ? Palette.green : Palette.muted)
             Button { editor = Edit(job: item, original: tab) } label: {
                 HStack(spacing: Spacing.row) {
-                    Text(item.schedule).foregroundStyle(Palette.blue).frame(width: 156, alignment: .leading)
+                    Text(item.schedule).foregroundStyle(Palette.accent).frame(width: 156, alignment: .leading)
                     Text(item.command).foregroundStyle(item.enabled ? Palette.text : Palette.muted)
                         .lineLimit(2).truncationMode(.middle).help(item.command)
                     Spacer(minLength: 0)
@@ -104,14 +108,13 @@ struct CronView: View {
             }.buttonStyle(.plain)
             IconButton("pencil", tr("Calendar schedule")) { timerEditor = row }.disabled(model.changing)
             IconButton("doc.text", tr("Service logs")) { model.openLogs(.journal(row.service)) }
-            Menu {
+            MoreMenu(subject: row.id) {
                 Button(active ? tr("Stop") : tr("Start")) { model.propose { try row.change(active ? .stop : .start) } }
                 Button(enabled ? tr("Disable at Boot") : tr("Enable at Boot")) {
                     model.propose { try row.change(enabled ? .disable : .enable) }
                 }.disabled(!["enabled", "disabled"].contains(row.enabled))
                 Button(tr("Timer logs")) { model.openLogs(.journal(row.id)) }
-            } label: { Image(systemName: "ellipsis").frame(width: 30, height: 26).barControl() }
-                .barMenu().disabled(model.changing)
+            }.disabled(model.changing)
         }.padding(.horizontal, Spacing.row).padding(.vertical, Spacing.control)
     }
 }

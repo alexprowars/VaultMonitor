@@ -13,7 +13,7 @@ struct SambaUsersView: View {
             HStack {
                 Picker(tr("Category"), selection: $vm.accounts) {
                     Text("Samba").tag(false)
-                    Text(tr("Debian users and groups")).tag(true)
+                    Text(tr("System users and groups")).tag(true)
                 }.labelsHidden().pickerStyle(.segmented).fixedSize()
                 Spacer()
                 if !vm.accounts {
@@ -28,10 +28,10 @@ struct SambaUsersView: View {
                 RecordList(rows: rows, error: info.users == nil ? tr("Cannot read pdbedit. Check Samba tools and SSH privileges.") : nil,
                            loading: false) { user in
                     HStack(spacing: Spacing.row) {
-                        Glyph(name: "person.fill", color: user.locked ? Palette.muted : Palette.blue, size: 33)
+                        Glyph(name: "person.fill", color: user.locked ? Palette.muted : Palette.accent, size: 33)
                         VStack(alignment: .leading, spacing: Spacing.tight) {
                             Text(user.name).fontWeight(.semibold)
-                            Text(user.uid < 0 ? tr("The Debian account is missing.") : "UID \(user.uid)  ·  " + user.groups.joined(separator: ", "))
+                            Text(user.uid < 0 ? tr("The system account is missing.") : "UID \(user.uid)  ·  " + user.groups.joined(separator: ", "))
                                 .foregroundStyle(Palette.muted).lineLimit(1)
                         }
                         Spacer()
@@ -47,7 +47,7 @@ struct SambaUsersView: View {
                         }.buttonStyle(ActionStyle(destructive: !user.locked)).disabled(user.uid <= 0 || model.changing)
                     }.padding(13)
                 }
-                Text(tr("Samba uses a Debian account and its groups. Reconnect SMB clients after membership changes."))
+                Text(tr("Samba uses a system account and its groups. Reconnect SMB clients after membership changes."))
                     .foregroundStyle(Palette.muted).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -73,7 +73,7 @@ private struct SambaPassword: View {
             Label(title, systemImage: "person.badge.key").font(.dialogTitle)
             if let account { Text(account.name).fontWeight(.semibold) }
             else {
-                Picker(tr("Debian account"), selection: $user) {
+                Picker(tr("System account"), selection: $user) {
                     Text(tr("Select a user")).tag("")
                     ForEach(info.system.filter { name in !(info.users ?? []).contains(where: { $0.name == name }) }, id: \.self) {
                         Text($0).tag($0)

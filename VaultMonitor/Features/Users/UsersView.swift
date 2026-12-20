@@ -62,7 +62,7 @@ struct UsersView: View {
                     ("GID", String(item.gid)), (tr("Directory"), item.home), (tr("Shell"), item.shell), (tr("Groups"), names)] }))
             } label: {
                 HStack(spacing: Spacing.row) {
-                    Glyph(name: "person", color: item.regular ? Palette.blue : Palette.muted, size: 32)
+                    Glyph(name: "person", color: item.regular ? Palette.accent : Palette.muted, size: 32)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.id).fontWeight(.semibold)
                         Text("UID \(String(item.uid)) · \(item.home)").foregroundStyle(Palette.muted)
@@ -72,7 +72,7 @@ struct UsersView: View {
                         .frame(width: 135, alignment: .leading)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
-            Menu {
+            MoreMenu(subject: item.id) {
                 Menu(tr("Add to Group")) {
                     ForEach(data.groups.filter { group in !memberships.contains { $0.id == group.id } }) { group in
                         Button(group.id) { perform(.join(group.id), item.id, data) }
@@ -86,9 +86,7 @@ struct UsersView: View {
                 Divider()
                 Button(tr("Delete User"), role: .destructive) { perform(.deleteUser, item.id, data) }
                     .disabled(item.id == data.login)
-            } label: {
-                Image(systemName: "ellipsis").frame(width: 30, height: 26).barControl()
-            }.barMenu().disabled(!item.regular || model.changing)
+            }.disabled(!item.regular || model.changing)
         }.padding(.horizontal, Spacing.row).padding(.vertical, 9).lineLimit(1)
     }
 
@@ -100,7 +98,7 @@ struct UsersView: View {
                 model.inspect(.details(item.id, "person.2", { [("GID", String(item.gid)), (tr("Members"), names)] }))
             } label: {
                 HStack(spacing: Spacing.row) {
-                    Glyph(name: "person.2", color: item.regular ? Palette.blue : Palette.muted, size: 32)
+                    Glyph(name: "person.2", color: item.regular ? Palette.accent : Palette.muted, size: 32)
                     Text(item.id).fontWeight(.semibold).frame(width: 144, alignment: .leading)
                     Text("GID \(String(item.gid))").foregroundStyle(Palette.muted).frame(width: 92, alignment: .leading)
                     Text(members.isEmpty ? tr("No members") : names).help(names).frame(maxWidth: .infinity, alignment: .leading)

@@ -81,7 +81,7 @@ struct KeyLibrary: View {
                                         .textSelection(.enabled).foregroundStyle(Palette.muted)
                                     if !used.isEmpty {
                                         Text(tr("Used by profiles · ") + used.map(\.name).joined(separator: ", "))
-                                            .font(.caption).foregroundStyle(Palette.blue)
+                                            .font(.caption).foregroundStyle(Palette.accent)
                                     }
                                 }
                                 Spacer()

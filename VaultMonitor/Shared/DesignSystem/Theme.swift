@@ -30,7 +30,7 @@ struct AppTheme: ViewModifier {
     @AppStorage("appearance") var appearance: Appearance = .system
 
     func body(content: Content) -> some View {
-        content.preferredColorScheme(appearance.scheme).tint(Palette.blue)
+        content.preferredColorScheme(appearance.scheme)
             .environment(\.locale, Localization.shared.selection.locale)
     }
 }

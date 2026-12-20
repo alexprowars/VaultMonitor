@@ -12,7 +12,10 @@ enum Spacing {
 }
 
 enum LayoutMetrics {
+    static let minimumWindowSize = CGSize(width: 1024, height: 650)
+    static let minimumSidebarWidth: CGFloat = 224
     static let iconButtonSize: CGFloat = 30
+    static let toolbarButtonWidth: CGFloat = 41
     static let buttonHeight: CGFloat = 32
     static let fieldHeight: CGFloat = 34
     static let fieldRadius: CGFloat = 8

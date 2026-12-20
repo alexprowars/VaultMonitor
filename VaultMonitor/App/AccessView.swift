@@ -8,7 +8,7 @@ struct AccessView: View {
         ZStack {
             if model.access.locked {
                 VStack(spacing: Spacing.section) {
-                    Image(systemName: "touchid").font(.system(size: 46)).foregroundStyle(Palette.blue)
+                    Image(systemName: "touchid").font(.system(size: 46)).foregroundStyle(Palette.accent)
                     Text(tr("VaultMonitor is locked")).font(.dialogTitle)
                     if let error = model.access.error { Notice(text: error).frame(maxWidth: 380) }
                     Button(tr("Unlock")) { Task { await model.access.authenticate() } }

@@ -11,6 +11,9 @@ base = Path(sys.argv[1]).resolve()
 root = Path(__file__).resolve().parents[1]
 worker = {'__name__':'offline'}
 exec(compile((root/'VaultMonitor/Features/Databases/Scripts/DatabaseTool.py').read_text(),'DatabaseTool.py','exec'),worker)
+site = {'__name__':'offline'}
+for source in ['History/Scripts/ConfigStore.py', 'WebServers/Scripts/SiteDatabase.py']:
+    exec(compile((root/'VaultMonitor/Features'/source).read_text(), source, 'exec'), site)
 os.umask(0o077)
 with tempfile.TemporaryDirectory(prefix='vm-mysql-',dir='/private/tmp') as folder:
     sock = folder+'/test.sock'
@@ -54,6 +57,43 @@ with tempfile.TemporaryDirectory(prefix='vm-mysql-',dir='/private/tmp') as folde
                 assert sql(rights).replace('\\_','_')=='app_db\tSELECT',sql(rights)
                 sql("REVOKE SELECT ON "+target+" FROM 'reader'@'localhost';")
                 assert not sql(rights)
+
+                def check_site_account(name, username):
+                    password = "Test7'\\;_$!проект"
+                    # Every worker command is pinned to this temporary socket.
+                    plan = site["SiteDatabase"](dict(database="mysql", dbName=name,
+                                                      dbLogin=dict(name=username, password=password)))
+                    plan.client[1:1] = options
+                    plan.create()
+                    other = name.replace("_", "x")
+                    sql("CREATE DATABASE " + other + ";")
+                    user = ['mysql', *options[:-1], '--user='+username, '--batch', '--skip-column-names']
+                    env = dict(os.environ, MYSQL_PWD=password)
+                    result = subprocess.run(user + [name], input=b"CREATE TABLE demo(i INT); INSERT INTO demo VALUES (5); SELECT i FROM demo;",
+                                            env=env, capture_output=True, timeout=10)
+                    assert not result.returncode and result.stdout.strip()==b"5", result.returncode
+                    forbidden = subprocess.run(user + [other], input=b"SELECT 1;", env=env, capture_output=True, timeout=10)
+                    assert forbidden.returncode
+                    print("MySQL site login, DDL and database-specific privileges passed", name)
+
+                check_site_account("site_first", "first_app")
+                if sql("SHOW GLOBAL VARIABLES LIKE 'partial_revokes';").endswith('\tOFF'):
+                    sql("SET GLOBAL partial_revokes=ON;")
+                    check_site_account("site_second", "second_app")
+                # This provisioning account can create a database and a user
+                # but deliberately cannot grant the application's privileges.
+                sql("CREATE USER 'provisioner'@'localhost'; GRANT CREATE, CREATE USER ON *.* TO 'provisioner'@'localhost';")
+                denied = site["SiteDatabase"](dict(database="mysql", dbName="ungranted",
+                                                   dbLogin=dict(name="denied_user", password="Disposable9!")))
+                denied.client[1:1] = options[:-1] + ['--user=provisioner']
+                try:
+                    denied.create()
+                    raise AssertionError("Unexpected grant success")
+                except SystemExit as error:
+                    assert error.code == "VM_CONFIG_DB_GRANT", error.code
+                assert sql("SELECT COUNT(*) FROM mysql.user WHERE User='denied_user';") == "0"
+                assert sql("SHOW DATABASES LIKE 'ungranted';") == "ungranted"
+                print("MySQL rolled back the new login and retained the database on grant failure")
                 def run(action,**extra):
                     return worker['main'](dict(engine='mysql',target='app_db',action=action,**extra))
                 run('dump')

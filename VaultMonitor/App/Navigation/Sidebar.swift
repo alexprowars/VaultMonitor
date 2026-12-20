@@ -54,11 +54,11 @@ private struct SidebarItem: View {
                     if icon == "cube" { ContainerShip().frame(width: 22, height: 18) }
                     else { Image(systemName: icon).font(.panelSymbol) }
                 }.frame(width: 21)
-                    .foregroundStyle(selected ? .white : Palette.symbol)
-                Text(title).font(.itemLabel).lineLimit(1).minimumScaleFactor(0.82)
+                    .foregroundStyle(selected ? Palette.onAccent : Palette.symbol)
+                Text(title).font(.itemLabel).lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .foregroundStyle(selected ? .white : Palette.text)
+            .foregroundStyle(selected ? Palette.onAccent : Palette.text)
             .padding(.leading, Spacing.row).padding(.trailing, 9).frame(height: 30).contentShape(Rectangle())
             .background {
                 if selected { RoundedRectangle(cornerRadius: 9).fill(Palette.selection) }

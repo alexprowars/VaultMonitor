@@ -4,7 +4,9 @@ extension Debian {
     static let snapshot = #"""
     export LC_ALL=C
     test -r /proc/stat && test -r /proc/meminfo || { echo 'VAULTMONITOR_PROC' >&2; exit 1; }
-    printf 'os '; sed -n 's/^PRETTY_NAME=//p' /etc/os-release | tr -d '"'
+    release=/etc/os-release
+    [ -r "$release" ] || release=/usr/lib/os-release
+    printf 'os '; sed -n 's/^PRETTY_NAME=//p' "$release" | tr -d '"'
     printf 'kernel '; uname -r
     printf 'hostname '; hostname
     awk '/^cpu /{for(i=2;i<=9;i++) total+=$i; printf "cpu %.0f %.0f\n",total,$5+$6}

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct Glyph: View {
     let name: String
-    var color = Palette.blue
+    var color = Palette.accent
     var size: CGFloat = 38
     var body: some View {
         Image(systemName: name).font(.system(size: size * 0.46, weight: .medium))

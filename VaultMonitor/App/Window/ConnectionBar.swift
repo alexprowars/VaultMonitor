@@ -51,7 +51,7 @@ struct ConnectionBar: View {
             } label: {
                 Image(systemName: "arrow.clockwise").font(.system(size: 16, weight: .medium))
             }.buttonStyle(BarButtonStyle()).help(tr("Refresh (⌘R)")).accessibilityLabel(tr("Refresh"))
-            Menu {
+            MoreMenu(toolbar: true) {
                 Button(tr("Command Palette…"), systemImage: "command") { model.palette = true }
                 if model.session != nil {
                     ServerUtilitiesMenu()
@@ -70,11 +70,7 @@ struct ConnectionBar: View {
                     Button(tr("Lock"), systemImage: "lock") { model.lock() }
                 }
                 Button(tr("Settings…"), systemImage: "gearshape") { model.showSettings = true }
-            } label: {
-                Image(systemName: "ellipsis").font(.dialogTitle)
-                    .frame(width: 41, height: 30).barControl()
             }
-            .barMenu().accessibilityLabel(tr("More"))
         }
     }
 
@@ -86,7 +82,7 @@ struct ConnectionBar: View {
                 if !compact { Text(tr("Inspector")).font(.controlLabel) }
             }
             .padding(.horizontal, 11).frame(height: 30)
-            .foregroundStyle(open ? Palette.blue : Palette.text).barControl(selected: open)
+            .foregroundStyle(open ? Palette.accent : Palette.text).barControl(selected: open)
         }
         .buttonStyle(.plain).disabled(model.session == nil || model.page == .terminal)
         .opacity(model.session == nil || model.page == .terminal ? 0.48 : 1)
@@ -101,7 +97,7 @@ struct ConnectionBar: View {
                 Text(tr("Terminal")).font(.controlLabel)
             }
             .fixedSize().padding(.horizontal, 11).frame(height: 30)
-            .foregroundStyle(docked ? Palette.blue : Palette.text)
+            .foregroundStyle(docked ? Palette.accent : Palette.text)
             .barControl(selected: docked)
             .contentShape(Rectangle())
         }

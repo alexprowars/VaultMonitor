@@ -20,10 +20,14 @@ final class SessionModels {
     let docker = DockerViewModel()
     let databases = DatabasesViewModel()
     let web = WebServersViewModel()
+    let versions = ConfigHistoryModel()
     let processes = ProcessesViewModel()
     let services = ServicesViewModel()
     let serviceSummary = ServicesViewModel(summary: true)
     let packages = PackagesViewModel()
+    let software = Feed<ServerSoftware>()
+    var inventory: ServerSoftware? { software.error == nil ? software.value : nil }
+    var checkingSoftware: Bool { software.value == nil && software.error == nil }
     let users = UsersViewModel()
     let samba = SambaViewModel()
     let sambaGroups = UsersViewModel(groups: true)

@@ -17,7 +17,7 @@ struct GPUCard: View {
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 if let total = gpu.total, let used = gpu.used {
                     Text("VRAM  " + Format.capacity(used, total)).monospacedDigit()
-                    ProgressView(value: min(1, used / total)).tint(Palette.blue)
+                    ProgressView(value: min(1, used / total)).tint(Palette.accent)
                 } else { Text("VRAM  —").foregroundStyle(Palette.muted) }
             }.frame(width: 170)
             if let heat = gpu.temperature { Text(Format.number(heat) + " °C").monospacedDigit().foregroundStyle(Palette.muted) }

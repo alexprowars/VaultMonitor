@@ -52,7 +52,7 @@ struct DockerBrowser: View {
                     } label: {
                         HStack(spacing: Spacing.control) {
                             Image(systemName: entry.folder ? "folder.fill" : entry.file ? "doc.text" : "link")
-                                .frame(width: 19).foregroundStyle(entry.folder ? Palette.blue : Palette.muted)
+                                .frame(width: 19).foregroundStyle(entry.folder ? Palette.accent : Palette.muted)
                             Text(verbatim: entry.name).lineLimit(1).truncationMode(.middle)
                             Spacer()
                             if entry.file { Text(Format.bytes(Double(entry.size))).monospacedDigit() }

@@ -28,7 +28,7 @@ struct ServerEditor: View {
                 Text(servers.contains { $0.id == draft.id } ? tr("Edit Server") : tr("New Server")).font(.dialogTitle)
             }
             Field(label: tr("Address")) {
-                TextField(imported ? "debian.example.com" : tr("vault or user@host"), text: $draft.host)
+                TextField(imported ? "server.example.com" : tr("vault or user@host"), text: $draft.host)
                     .formField().focused($addressFocused)
             }
             Field(label: tr("Name")) {
@@ -36,7 +36,7 @@ struct ServerEditor: View {
             }
             HStack(spacing: Spacing.row) {
                 Field(label: tr("User")) {
-                    TextField(imported ? "debian" : tr("Automatic"), text: $draft.user).formField()
+                    TextField(imported ? "ops" : tr("Automatic"), text: $draft.user).formField()
                 }
                 Field(label: tr("Port")) {
                     TextField(imported ? "22" : tr("Auto"), text: $port).formField()

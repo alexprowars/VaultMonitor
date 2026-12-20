@@ -31,8 +31,11 @@ extension ConnectionTests {
         XCTAssertEqual(databases.first?.size, 1048576)
         let users = try await Database.parse(connection.execute(Database.client, input: Data(Database.users.utf8)), users: true)
         XCTAssertEqual(users.first?.protected, true)
-        let sites = try await NginxSite.parse(connection.execute(NginxSite.command))
-        XCTAssertEqual(sites.first?.enabled, true)
+        let nginx = try await NginxInventory(connection.execute(NginxInventory.command))
+        XCTAssertEqual(nginx.sites.first?.enabled, true)
+        XCTAssertEqual(nginx.folders, ["dev", "dev/shop", "empty", "prod"])
+        XCTAssertEqual(nginx.sites.first { $0.id == "prod/site.conf" }?.link, "production/web.conf")
+        XCTAssertEqual(nginx.sites.first { $0.id == "dev/shop/api.conf" }?.link, "dev-shop-api.conf")
         let certificates = try await Certificate.parse(connection.execute(Certificate.command))
         XCTAssertNotNil(certificates.first?.expires)
         let logins = try await SSHLogin.parse(connection.execute(SSHLogin.command))
@@ -113,7 +116,7 @@ extension ConnectionTests {
         let container = try ModelContainer(for: SavedServer.self, SSHKey.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         for (scheme, size) in [(ColorScheme.light, CGSize(width: 1280, height: 790)),
                                (ColorScheme.dark, CGSize(width: 1280, height: 790)),
-                               (ColorScheme.light, CGSize(width: 970, height: 650))] {
+                               (ColorScheme.light, LayoutMetrics.minimumWindowSize)] {
             let workspace = Workspace(session: connection)
             let previousLanguage = Localization.shared.selection.language
             Localization.shared.select(scheme == .dark ? .en : .ru)

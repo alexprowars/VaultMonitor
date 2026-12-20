@@ -7,6 +7,7 @@ struct SambaRequest: Encodable, Sendable {
     var user: String?
     var password: String?
     var fields: [String:String]?
+    var inherit: [String]?
     var fruit: Bool?
     var recycle: Bool?
     var days: Int?
@@ -21,7 +22,7 @@ struct SambaRequest: Encodable, Sendable {
     }
 
     func change(_ title: String, _ detail: String, destructive: Bool = false) throws -> RemoteChange {
-        let config = ["create","machine","update","remove","protocols"].contains(action)
+        let config = ["create","machine","update","remove","settings"].contains(action)
         return try RemoteChange(title: title, detail: detail, command: RemoteTool.python(.samba),
                                 destructive: destructive, input: JSONEncoder().encode(self),
                                 success: config ? tr("Samba configuration reloaded. Backup saved to") : nil, showOutput: config)

@@ -10,8 +10,8 @@ struct ActionStyle: ButtonStyle {
         configuration.label
             .font(.controlLabel).lineLimit(1)
             .padding(.horizontal, 13).frame(height: LayoutMetrics.buttonHeight)
-            .foregroundStyle(primary ? Color.white : destructive ? Palette.red : Palette.text)
-            .background(primary ? Palette.primaryButton : hovered ? Palette.track : Palette.chrome,
+            .foregroundStyle(primary ? Palette.onAccent : destructive ? Palette.red : Palette.text)
+            .background(primary ? Palette.accent : hovered ? Palette.track : Palette.chrome,
                         in: RoundedRectangle(cornerRadius: LayoutMetrics.buttonRadius))
             .overlay(RoundedRectangle(cornerRadius: LayoutMetrics.buttonRadius).strokeBorder(primary ? .clear : Palette.border))
             .brightness(primary && hovered ? 0.06 : 0)

@@ -47,13 +47,6 @@ struct ContainerResources: Codable, Sendable {
     }
 }
 
-struct DockerNode: Decodable, Identifiable, Sendable {
-    let name: String
-    let networks, volumes: [String]
-    let running: Bool
-    var id: String { name }
-}
-
 extension ContainerRow {
     var health: String {
         if status.hasSuffix("(unhealthy)") { return "unhealthy" }

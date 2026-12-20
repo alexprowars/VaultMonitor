@@ -35,7 +35,7 @@ struct ActivityChart: View {
                     .font(.system(size: 15, weight: .bold)).tracking(-0.2)
                 Spacer(minLength: 0)
                 if network {
-                    legend(tr("Download"), color: Palette.blue)
+                    legend(tr("Download"), color: Palette.accent)
                     legend(tr("Upload"), color: Palette.cyan).padding(.leading, 7)
                 } else {
                     Menu {
@@ -54,12 +54,12 @@ struct ActivityChart: View {
 
             Chart(samples) { point in
                 AreaMark(x: .value(tr("Time"), point.date), y: .value(tr("Value"), point.primary))
-                    .foregroundStyle(LinearGradient(colors: [Palette.blue.opacity(0.24), Palette.blue.opacity(0.025)],
+                    .foregroundStyle(LinearGradient(colors: [Palette.accent.opacity(0.24), Palette.accent.opacity(0.025)],
                                                     startPoint: .top, endPoint: .bottom))
                     .interpolationMethod(.monotone)
                 LineMark(x: .value(tr("Time"), point.date), y: .value(tr("Value"), point.primary),
                          series: .value(tr("Metric"), network ? tr("Download") : "CPU"))
-                    .foregroundStyle(Palette.blue).interpolationMethod(.monotone)
+                    .foregroundStyle(Palette.accent).interpolationMethod(.monotone)
                     .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round))
                 if let value = point.secondary {
                     LineMark(x: .value(tr("Time"), point.date), y: .value(tr("Value"), value),

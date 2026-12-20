@@ -7,8 +7,24 @@ struct ContainerSummary: View {
     private var records: Feed<[ContainerRow]> { model.sections.docker.containers }
 
     var body: some View {
+        if model.sections.checkingSoftware {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).panel()
+        } else if let plan = model.sections.inventory?.plan(for: .docker) {
+            VStack(spacing: Spacing.control) {
+                PanelHeading(title: tr("Docker Containers")) { model.page = .docker }
+                Spacer(minLength: 0)
+                Text(tr("\(plan.component.rawValue) is not installed")).foregroundStyle(Palette.muted)
+                InstallSoftwareButton(plan: plan)
+                Spacer(minLength: 0)
+            }.padding(9).panel()
+        } else {
+            summary
+        }
+    }
+
+    private var summary: some View {
         VStack(spacing: 0) {
-            PanelHeading(title: tr("Docker Containers"), symbol: "ellipsis") { model.page = .docker }
+            PanelHeading(title: tr("Docker Containers")) { model.page = .docker }
             row(nil)
             if let error = records.error {
                 PanelMessage(message: error, failed: true)
@@ -16,7 +32,7 @@ struct ContainerSummary: View {
                 ForEach(containers.prefix(4)) { container in
                     Button { model.inspect(.container(container)) } label: { row(container).contentShape(Rectangle()) }
                         .buttonStyle(.plain)
-                        .background(model.inspectorVisible && model.inspection?.id == container.id ? Palette.blue.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 5))
+                        .background(model.inspectorVisible && model.inspection?.id == container.id ? Palette.accent.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 5))
                 }
                 Spacer(minLength: 0)
             } else {

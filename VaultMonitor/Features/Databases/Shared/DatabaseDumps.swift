@@ -45,7 +45,7 @@ struct DatabaseDumps: View {
                 } label: {
                     HStack(spacing: Spacing.control) {
                         Image(systemName: selected?.id == entry.id ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(selected?.id == entry.id ? Palette.blue : Palette.muted)
+                            .foregroundStyle(selected?.id == entry.id ? Palette.accent : Palette.muted)
                         VStack(alignment: .leading, spacing: 5) {
                             Text(verbatim: entry.name).lineLimit(1).truncationMode(.middle)
                             Text(Date(timeIntervalSince1970: Double(entry.modified)), format: .dateTime.day().month().year().hour().minute())

@@ -65,7 +65,7 @@ struct FilePaneView: View {
                 SearchBox(query: $tab.query, hint: tr("Search"))
                 IconButton("folder.badge.plus", tr("New folder")) { prompt(.folder) }.disabled(!tab.ready || browser.busy)
                 IconButton("doc.badge.plus", tr("New file")) { prompt(.file) }.disabled(!tab.ready || browser.busy)
-                Menu {
+                MoreMenu(subject: remote ? connection.server.name : tr("This Mac")) {
                     Toggle(tr("Hidden files"), isOn: $tab.hidden)
                     Picker(tr("Sort by"), selection: $tab.order) {
                         Text(tr("Name")).tag(0)
@@ -74,8 +74,7 @@ struct FilePaneView: View {
                     }
                     Divider()
                     commands(selected)
-                } label: { Image(systemName: "ellipsis.circle") }
-                .menuStyle(.borderlessButton).fixedSize()
+                }
             }
             if let error = tab.error {
                 PanelMessage(message: error, failed: true).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -129,7 +128,7 @@ struct FilePaneView: View {
                                     Button { pane.close(item) } label: { Image(systemName: "xmark").font(.caption2) }
                                 }
                             }.buttonStyle(.plain).padding(.horizontal, 9).frame(height: 26)
-                            .background(item === tab ? Palette.blue.opacity(0.16) : Palette.field, in: RoundedRectangle(cornerRadius: 6))
+                            .background(item === tab ? Palette.accent.opacity(0.16) : Palette.field, in: RoundedRectangle(cornerRadius: 6))
                             .id(item.id)
                         }
                     }

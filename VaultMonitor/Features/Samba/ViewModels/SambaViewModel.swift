@@ -8,6 +8,7 @@ final class SambaViewModel {
     let resources = SambaSharesViewModel()
     let backups = SambaSharesViewModel()
     let bin = SambaBinViewModel()
+    let connections = SambaConnectionsViewModel()
     var accounts = false
     var userQuery = ""
 

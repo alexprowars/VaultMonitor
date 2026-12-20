@@ -1,6 +1,7 @@
 import Foundation
 
 struct SambaDraft: Identifiable {
+    enum AccessMode { case inherit, list, everyone }
     let id = UUID()
     let source: SambaShare?
     let machine: Bool
@@ -9,20 +10,25 @@ struct SambaDraft: Identifiable {
     var readOnly = true
     var hidden = false
     var guest = false
-    var everyone = false
-    var fruit = false
+    var accessMode = AccessMode.list
+    var fruit = true
+    // nil inherits the server directive. An empty value explicitly cancels it.
+    var forceUser: String?
+    var forceGroup: String?
     var metadata = "stream"
     var recycle = false
     var days = "0"
     var limit = "500G"
     var lists = [String:String]()
 
-    init(share: SambaShare? = nil, path: String = "", machine: Bool = false) {
+    init(share: SambaShare? = nil, path: String = "", machine: Bool = false, serverUsers: String = "") {
         source = share
         self.machine = machine
         name = machine ? "Time Machine" : share?.name ?? (path as NSString).lastPathComponent
         self.path = machine ? "/srv/TimeMachine" : share?.path ?? path
         if let share {
+            forceUser = share.localValue("force user")
+            forceGroup = share.localValue("force group")
             readOnly = share.readOnly
             hidden = share["browseable"] == "no"
             guest = share.guest
@@ -32,7 +38,11 @@ struct SambaDraft: Identifiable {
             days = String(share.days)
             limit = share.limit.isEmpty ? "0" : share.limit
             for field in Self.accessKeys { lists[field] = share[field] }
-            everyone = share["valid users"].isEmpty
+            if share.localValue("valid users") == nil { accessMode = .inherit }
+            else if share["valid users"].isEmpty { accessMode = .everyone }
+        } else if !serverUsers.isEmpty {
+            lists["valid users"] = serverUsers
+            accessMode = .inherit
         }
     }
 
@@ -67,17 +77,44 @@ struct SambaDraft: Identifiable {
             req.fruit = true
             fields["fruit:metadata"] = "stream"
         } else {
-            guard everyone || !SambaShare.tokens(lists["valid users"] ?? "").isEmpty else {
+            let allowed = SambaShare.tokens(lists["valid users"] ?? "")
+            guard accessMode != .list || !allowed.isEmpty else {
                 throw Failure(tr("Add a user or group, or explicitly allow all users."))
             }
-            put("read only", readOnly ? "yes" : "no")
-            put("browseable", hidden ? "no" : "yes")
-            put("guest ok", guest ? "yes" : "no")
-            for key in Self.accessKeys {
-                let value = key == "valid users" && everyone ? "" : lists[key] ?? ""
-                if value != (source?[key] ?? "") || (key == "valid users" && source == nil) { fields[key] = value }
+            if source?.readOnly != readOnly { fields["read only"] = readOnly ? "yes" : "no" }
+            if source.map({ $0["browseable"] == "no" }) != hidden { fields["browseable"] = hidden ? "no" : "yes" }
+            if source?.guest != guest { fields["guest ok"] = guest ? "yes" : "no" }
+            let local = source?.localValue("valid users")
+            if accessMode == .inherit {
+                if local != nil { req.inherit = ["valid users"] }
+            } else {
+                let value = accessMode == .everyone ? "" : allowed.joined(separator: " ")
+                if local == nil || SambaShare.tokens(local ?? "").joined(separator: " ") != value {
+                    if let issue = data.validUsersIssue(value) { throw Failure(issue) }
+                    fields["valid users"] = value
+                }
             }
-            if fruit != (source?.fruit ?? false) { req.fruit = fruit }
+            for key in Self.accessKeys where key != "valid users" {
+                let value = lists[key] ?? ""
+                if value != (source?[key] ?? "") { fields[key] = value }
+            }
+            for (key, value) in [("force user",forceUser), ("force group",forceGroup)] where value != source?.localValue(key) {
+                guard let value else {
+                    req.inherit = (req.inherit ?? []) + [key]
+                    continue
+                }
+                if !value.isEmpty {
+                    let isUser = key == "force user"
+                    let name = !isUser && value.hasPrefix("+") ? String(value.dropFirst()) : value
+                    guard name != "root", name.wholeMatch(of: /[a-zA-Z_][a-zA-Z0-9._-]{0,62}\$?/) != nil,
+                          (isUser ? data.system : data.groups).contains(name) else {
+                        throw Failure(tr("Choose an existing system user or group without root privileges."))
+                    }
+                }
+                fields[key] = value
+            }
+            let inheritedFruit = SambaShare.tokens(data.setting("vfs objects")).contains("fruit")
+            if fruit != (source?.fruit ?? inheritedFruit) || (source == nil && fruit) { req.fruit = fruit }
             if fruit && (source?.fruit != true || metadata != (source?["fruit:metadata"] == "netatalk" ? "netatalk" : "stream")) {
                 fields["fruit:metadata"] = metadata
             }
@@ -87,7 +124,7 @@ struct SambaDraft: Identifiable {
                 req.days = recycle ? count : 0
             }
         }
-        guard !fields.isEmpty || req.recycle != nil || req.fruit != nil || req.days != nil else {
+        guard !fields.isEmpty || req.inherit != nil || req.recycle != nil || req.fruit != nil || req.days != nil else {
             throw Failure(tr("No changes to save."))
         }
         req.fields = fields

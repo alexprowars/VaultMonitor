@@ -1,6 +1,6 @@
 """Debian tests with a simulated system manager. No block device is used."""
-import tempfile, subprocess, unittest
-from unittest.mock import patch
+import json, os, stat, tempfile, subprocess, unittest
+from unittest.mock import Mock, patch
 from pathlib import Path
 
 class PartitionTests(unittest.TestCase):
@@ -10,6 +10,63 @@ class PartitionTests(unittest.TestCase):
         exec(compile(script.read_text(),str(script),"exec"),self.tool)
         self.req = dict(method="automount",uuid="12ab-34cd",filesystem="ext4",path="/mnt/My drive-1")
         self.flags = "nosuid,nodev,ro"
+
+    def unmount(self, expected, actual, *, path="/mnt/media", sources="8:17 ext4", still_mounted=False, uuid="2f74-9a65"):
+        req = dict(unmount=True, device="sdb1", path=path, uuid="2f74-9a65", filesystem="ext4", units=expected)
+        fake_os = Mock(wraps=os)
+        fake_os.stat.return_value = Mock(st_mode=stat.S_IFBLK, st_rdev=os.makedev(8, 17))
+        def read(*args):
+            if args[0] == "lsblk":
+                self.assertEqual(args[-1], "/dev/sdb1")
+                mounted = [path] if not self.run_command.called or still_mounted else [None]
+                row = dict(kname="sdb1", type="part", uuid=uuid, fstype="ext4", mountpoints=mounted)
+                return json.dumps(dict(blockdevices=[row]))
+            if args[0] == "findmnt":
+                self.assertEqual(args[-2:], ("--mountpoint", path))
+                return sources
+            if args[0] == "systemd-escape":
+                return "mnt-media." + args[2].split("=")[-1]
+            self.fail(str(args))
+        self.run_command = Mock()
+        with patch.dict(self.tool, output=read, os=fake_os, mount_units=lambda: actual), \
+             patch.object(Path, "is_dir", return_value=True), patch("subprocess.run", self.run_command):
+            self.tool["mount_partition"](req)
+
+    def test_direct_unmount_matches_path_and_stops_both_units(self):
+        mount = dict(name="mnt-media.mount", where="/mnt/media", device="/dev/sdb1", status="active",
+                     file="/etc/systemd/system/mnt-media.mount", loaded=True, boot="enabled")
+        auto = dict(mount, name="mnt-media.automount", device="", file="/etc/systemd/system/mnt-media.automount")
+        other = dict(mount, name="srv-archive.mount", where="/srv/archive")
+        self.unmount([mount, auto], [other, auto, mount], sources="0:67 autofs\n8:17 ext4")
+        self.run_command.assert_called_once_with(["systemctl", "--no-ask-password", "stop", "--",
+                                                  "mnt-media.automount", "mnt-media.mount"],
+                                                 stdin=subprocess.DEVNULL, check=True)
+        self.unmount([mount], [mount, dict(auto, status="inactive")])
+        self.run_command.assert_called_once_with(["systemctl", "--no-ask-password", "stop", "--", "mnt-media.mount"],
+                                                 stdin=subprocess.DEVNULL, check=True)
+        self.unmount([], [dict(mount, file=""), other])
+        self.run_command.assert_called_once_with(["umount", "--", "/mnt/media"], stdin=subprocess.DEVNULL, check=True)
+        with self.assertRaisesRegex(SystemExit, "VM_STILL_MOUNTED"):
+            self.unmount([mount], [mount], still_mounted=True)
+        self.run_command.assert_called_once()
+
+    def test_direct_unmount_rejects_stale_units_and_devices(self):
+        mount = dict(name="mnt-media.mount", where="/mnt/media", device="/dev/sdb1", status="active",
+                     file="/etc/systemd/system/mnt-media.mount", loaded=True, boot="enabled")
+        for expected, actual in [([], [mount]), ([mount], []), ([mount], [dict(mount, status="inactive")]),
+                                 ([mount], [mount, dict(mount, name="mnt-media.automount", device="")])]:
+            with self.assertRaisesRegex(SystemExit, "VM_MOUNT_CHANGED"):
+                self.unmount(expected, actual)
+            self.run_command.assert_not_called()
+        for options in [dict(path="/"), dict(path="/var/log"), dict(uuid="different"), dict(sources="8:16 ext4"),
+                        dict(sources="8:17 ext4\n8:18 ext4"), dict(sources="0:67 autofs")]:
+            with self.assertRaisesRegex(SystemExit, "VM_PARTITION"):
+                self.unmount([], [], **options)
+            self.run_command.assert_not_called()
+        for invalid in [dict(mount, name="wrong.mount"), dict(mount, device="/dev/sdc1"), dict(mount, loaded=False)]:
+            with self.assertRaisesRegex(SystemExit, "VM_PARTITION"):
+                self.unmount([invalid], [invalid])
+            self.run_command.assert_not_called()
 
     def test_validate_units(self):
         files = self.tool["unit_files"](self.req,self.flags)

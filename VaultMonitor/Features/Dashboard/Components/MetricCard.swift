@@ -85,7 +85,7 @@ struct MetricCard: View {
 
     private func speed(_ symbol: String, _ rate: Double?) -> some View {
         HStack(spacing: Spacing.tight) {
-            Image(systemName: symbol).foregroundStyle(Palette.blue).fontWeight(.semibold)
+            Image(systemName: symbol).foregroundStyle(Palette.accent).fontWeight(.semibold)
             Text(Format.rate(rate)).monospacedDigit()
         }
     }

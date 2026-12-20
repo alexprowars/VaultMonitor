@@ -19,11 +19,13 @@ enum Palette {
     static let purple = adaptive(0x6E55BC, 0xB8A2FF)
     static let amber = adaptive(0x9B5B00, 0xF7C37A)
     static let red = adaptive(0xC93630, 0xFF8482)
-    static let primaryButton = Color(hex: 0x146BFA)
+    // Retain AppKit's dynamic colors so a system accent change applies to open windows.
+    static let accent = Color(nsColor: .controlAccentColor)
+    static let onAccent = Color(nsColor: .alternateSelectedControlTextColor)
     static let brandLight = Color(hex: 0x7B96BA)
     static let brandDark = Color(hex: 0x506689)
     static let brandDot = Color(hex: 0x577196)
-    static let selection = LinearGradient(colors: [Color(hex: 0x317CFF), Color(hex: 0x136BFA)],
+    static let selection = LinearGradient(colors: [accent.mix(with: .white, by: 0.09), accent],
                                           startPoint: .top, endPoint: .bottom)
 
     private static func adaptive(_ light: Int, _ dark: Int) -> Color {

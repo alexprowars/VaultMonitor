@@ -155,7 +155,7 @@ struct FileTable: NSViewRepresentable {
             }
             if name {
                 cell.imageView?.image = NSImage(systemSymbolName: item.icon, accessibilityDescription: nil)
-                cell.imageView?.contentTintColor = item.directory ? .systemBlue : .secondaryLabelColor
+                cell.imageView?.contentTintColor = item.directory ? .controlAccentColor : .secondaryLabelColor
                 cell.textField?.stringValue = item.name
                 cell.toolTip = item.path
             } else {

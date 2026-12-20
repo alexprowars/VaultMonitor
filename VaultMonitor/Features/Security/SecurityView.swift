@@ -10,10 +10,12 @@ struct SecurityView: View {
             HStack {
                 PanelTabs(section: $vm.section, titles: [tr("SSH logins"), "Fail2Ban"])
                 Spacer()
-                SearchBox(query: $vm.query, hint: tr("Search")).frame(maxWidth: 250)
-                IconButton("doc.text", tr("Logs")) { model.openLogs(.journal(vm.section == 0 ? "ssh.service" : "fail2ban.service")) }
+                if vm.section == 0 || (!model.sections.checkingSoftware && model.sections.inventory?.missing(.fail2ban) != true) {
+                    SearchBox(query: $vm.query, hint: tr("Search")).frame(maxWidth: 250)
+                    IconButton("doc.text", tr("Logs")) { model.openLogs(.journal(vm.section == 0 ? "ssh.service" : "fail2ban.service")) }
+                }
             }
-            if vm.section == 0 { history } else { blocked }
+            if vm.section == 0 { history } else { RequiresSoftware(.fail2ban) { blocked } }
         }.onChange(of: vm.section) { vm.query = "" }
     }
 

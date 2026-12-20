@@ -10,7 +10,6 @@ struct StateLabel: View {
 
 struct PanelHeading: View {
     let title: String
-    var symbol = "chevron.right"
     let action: () -> Void
 
     var body: some View {
@@ -18,7 +17,7 @@ struct PanelHeading: View {
             Button(title, action: action).font(.dialogTitle).buttonStyle(.plain)
             Spacer()
             Button(action: action) {
-                Image(systemName: symbol)
+                Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.symbol)
                     .frame(width: 30, height: 22).panel(Palette.chrome, radius: 6)
             }.buttonStyle(.plain).help(tr("Open \(title)")).accessibilityLabel(tr("Open \(title)"))

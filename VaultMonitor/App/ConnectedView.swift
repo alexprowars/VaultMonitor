@@ -5,6 +5,7 @@ struct ConnectedView: View {
     @Environment(Workspace.self) private var model
     @AppStorage(Preferences.refreshKey) private var refreshSeconds = Preferences.defaultInterval
     private var needsStats: Bool {
+        guard !model.sections.checkingSoftware, model.sections.inventory?.missing(.docker) != true else { return false }
         if model.page == .docker { return true }
         if case .container = model.inspection, model.inspectorVisible { return true }
         return false
@@ -20,18 +21,19 @@ struct ConnectedView: View {
             case .processes: ProcessesView(connection: connection, vm: model.sections.processes)
             case .terminal: EmptyView() // The shared terminal fills the workspace.
             case .packages: PackagesView(connection: connection, vm: model.sections.packages)
-            case .docker: DockerView(connection: connection, docker: model.sections.docker)
+            case .docker: RequiresSoftware(.docker) { DockerView(connection: connection, docker: model.sections.docker) }
             case .users: UsersView(connection: connection, vm: model.sections.users)
             case .cron: CronView(connection: connection, vm: model.sections.cron)
             case .storage: StorageView(connection: connection, vm: model.sections.storage)
-            case .samba: SambaView(connection: connection, vm: model.sections.samba)
+            case .samba: RequiresSoftware(.samba, .python) { SambaView(connection: connection, vm: model.sections.samba) }
             case .logs: LogsView(connection: connection, vm: model.sections.logs)
             case .files: FilesView(connection: connection)
             case .network: NetworkView(connection: connection, vm: model.sections.network)
-            case .firewall: FirewallView(connection: connection, vm: model.sections.firewall)
+            case .firewall: RequiresSoftware(.ufw) { FirewallView(connection: connection, vm: model.sections.firewall) }
             case .databases: DatabasesView(connection: connection, vm: model.sections.databases)
             case .web: WebServersView(connection: connection, vm: model.sections.web)
-            case .ssl: CertificatesView(connection: connection, vm: model.sections.certificates)
+            case .ssl: RequiresSoftware(.certbot) { CertificatesView(connection: connection, vm: model.sections.certificates) }
+            case .history: RequiresSoftware(.python) { ConfigHistoryView(connection: connection, vm: model.sections.versions) }
             case .security: SecurityView(connection: connection, vm: model.sections.security)
             }
         }
@@ -61,6 +63,11 @@ struct ConnectedView: View {
             Button(tr("Confirm"), role: change.destructive ? .destructive : nil) { model.apply(change, on: connection) }
         } message: { change in
             Text("\(connection.server.name) · \(connection.server.address)\n\(change.detail)")
+        }
+        .task(id: model.refreshID) {
+            await model.sections.software.poll(revision: model.refreshID, freshFor: 60) {
+                try await ServerSoftware(connection.read(ServerSoftware.command, cacheFor: 60))
+            }
         }
         .task(id: needsStats) {
             if needsStats { await model.dockerHistory.update(on: connection) }

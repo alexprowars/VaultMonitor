@@ -9,7 +9,7 @@ struct SMBPrincipalMenu: View {
             Menu(tr("Groups")) {
                 ForEach(info.groups, id: \.self) { name in Button("@" + name) { select("@" + name) } }
             }
-            Menu("Debian") {
+            Menu(tr("System")) {
                 ForEach(info.system, id: \.self) { name in Button(name) { select(name) } }
             }
         } label: { Image(systemName: "person.badge.plus") }

@@ -8,12 +8,6 @@ extension Feed where Value == ContainerResources {
     }
 }
 
-extension Feed where Value == [DockerNode] {
-    func loadTopology(on connection: SSHSession) async {
-        await poll { try await DockerTools.run(connection,action: "topology", as: [DockerNode].self) }
-    }
-}
-
 extension Feed where Value == [DockerCandidate] {
     func scan(on connection: SSHSession) async {
         await poll { try await DockerTools.run(connection, action: "scan", as: [DockerCandidate].self) }

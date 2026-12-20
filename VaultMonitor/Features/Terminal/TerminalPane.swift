@@ -135,8 +135,8 @@ struct TerminalPane: View {
                             .buttonStyle(.plain).help(tr("Close tab"))
                         }
                         .padding(.leading, Spacing.control).padding(.trailing, 5).frame(height: 26)
-                        .background(selected ? Palette.blue.opacity(0.13) : Palette.field, in: .rect(cornerRadius: 6))
-                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(selected ? Palette.blue.opacity(0.32) : Palette.border))
+                        .background(selected ? Palette.accent.opacity(0.13) : Palette.field, in: .rect(cornerRadius: 6))
+                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(selected ? Palette.accent.opacity(0.32) : Palette.border))
                         .foregroundStyle(selected ? Palette.text : Palette.muted)
                         .id(tab.id).help("\(connection.server.address) · \(tab.title)")
                     }
