@@ -12,6 +12,9 @@ jobs:
   package:
     runs-on: xcode-27
     timeout-minutes: 30
+    env:
+      # SwiftTermBuildInfoPlugin is pinned in the project's Package.resolved.
+      XCODE_FLAGS: -skipPackagePluginValidation
     outputs:
       signed: ${{ steps.feed.outputs.signed }}
     steps:
@@ -23,13 +26,10 @@ jobs:
           python-version: '3.13'
       - name: Check release tag
         run: bash Scripts/Release/config.sh
-      - name: Test and build the disk image
-        env:
-          # SwiftTermBuildInfoPlugin is pinned in the project's Package.resolved.
-          XCODE_FLAGS: -skipPackagePluginValidation
-        run: |
-          make test
-          make dmg
+      - name: Run tests
+        run: make test
+      - name: Build and verify the disk image
+        run: make dmg
       - name: Sign updates for a tagged release when a key is available
         id: feed
         if: github.event_name == 'push' && github.repository == 'alexprowars/VaultMonitor'

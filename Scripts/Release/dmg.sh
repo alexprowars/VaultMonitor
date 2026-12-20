@@ -8,7 +8,15 @@ app="$stage/VaultMonitor.app"
 ditto "$1" "$app"
 framework="$app/Contents/Frameworks/Sparkle.framework"
 mkdir -p "$app/Contents/Frameworks"
-ditto --arch arm64 "$work/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$framework"
+ditto "$work/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$framework"
+# Thin the nested helpers as well as the framework, then verify Sparkle's own signature.
+while IFS= read -r -d '' executable; do
+    architectures="$(xcrun lipo -archs "$executable")"
+    echo "Packaging ${executable#"$framework/"} ($architectures)"
+    if [[ "$architectures" == *x86_64* ]]; then
+        xcrun lipo "$executable" -thin arm64 -output "$executable"
+    fi
+done < <(find "$framework" -type f -perm -111 -print0)
 install -m 644 "$work/Sparkle/LICENSE" "$app/Contents/Resources/Sparkle-LICENSE.txt"
 /usr/libexec/PlistBuddy -c "Merge $settings" "$app/Contents/Info.plist"
 xcrun strip -S "$app/Contents/MacOS/VaultMonitor"
