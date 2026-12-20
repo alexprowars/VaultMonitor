@@ -10,11 +10,7 @@ struct StorageView: View {
     var body: some View {
         VStack(spacing: Spacing.row) {
             HStack(spacing: Spacing.row) {
-                Picker(tr("Category"), selection: $vm.mounts) {
-                    Text(tr("Disks and Partitions")).tag(0)
-                    Text(tr("Mount Points")).tag(1)
-                    Text("systemd").tag(2)
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                PanelTabs(section: $vm.mounts, titles: [tr("Disks and Partitions"), tr("Mount Points"), "systemd"])
                 Spacer()
                 SearchBox(query: $vm.query, hint: tr("Device, path or file system")).frame(maxWidth: 310)
             }
@@ -26,11 +22,9 @@ struct StorageView: View {
                         await vm.loadMounts(on: connection, revision: model.refreshID)
                     }
             } else {
-                let rows = vm.visibleDisks
-                RecordList(rows: rows, error: vm.disks.error, loading: vm.disks.loading) { disk($0) }
-                    .task(id: model.refreshID) {
-                        await vm.loadDisks(on: connection, revision: model.refreshID)
-                    }
+                VStack(spacing: 0) { diskList }.task(id: model.refreshID) {
+                    await vm.loadDisks(on: connection, revision: model.refreshID)
+                }
             }
         }
         .task(id: model.refreshID) {
@@ -39,6 +33,32 @@ struct StorageView: View {
         .onChange(of: vm.mounts) { vm.query = ""; model.inspection = nil }
         .sheet(item: $partition) { PartitionView(disk: $0, connection: connection) }
         .sheet(item: $selected) { SMARTView(disk: $0, connection: connection) }
+    }
+
+    @ViewBuilder private var diskList: some View {
+        let groups = vm.visibleDiskGroups
+        if let error = vm.disks.error {
+            PanelMessage(message: error, failed: true).panel()
+        } else if groups.isEmpty {
+            if vm.disks.loading {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                PanelMessage(message: tr("No entries")).panel()
+            }
+        } else {
+            ScrollView {
+                LazyVStack(spacing: Spacing.row) {
+                    ForEach(groups) { group in
+                        VStack(spacing: 0) {
+                            ForEach(group.rows) { item in
+                                if item.id != group.rows.first?.id { Divider().padding(.horizontal, Spacing.row) }
+                                disk(item)
+                            }
+                        }.panel()
+                    }
+                }
+            }
+        }
     }
 
     private func disk(_ item: DiskRecord) -> some View {
@@ -52,11 +72,12 @@ struct StorageView: View {
             } label: {
                 HStack(spacing: Spacing.row) {
                     HStack(spacing: 9) {
-                        if item.depth > 0 { Image(systemName: "arrow.turn.down.right").foregroundStyle(Palette.muted) }
-                        Glyph(name: item.depth == 0 ? "internaldrive" : "rectangle.split.2x1", size: 31)
+                        Image(systemName: item.depth == 0 ? "internaldrive" : "arrow.turn.down.right")
+                            .font(item.depth == 0 ? .title2 : .smallSymbol)
+                            .foregroundStyle(item.depth == 0 ? Palette.symbol : Palette.muted).frame(width: 24)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(item.name).fontWeight(.semibold)
-                            Text(item.model.isEmpty ? path : item.model).foregroundStyle(Palette.muted)
+                            Text(item.name).fontWeight(item.depth == 0 ? .semibold : .medium)
+                            Text(item.model.isEmpty ? path : item.model).font(.detailText).foregroundStyle(Palette.muted)
                         }
                     }.padding(.leading, CGFloat(min(item.depth, 4)) * 14).frame(maxWidth: .infinity, alignment: .leading)
                     Text(Format.diskType(item.type)).foregroundStyle(Palette.muted).frame(width: 80, alignment: .leading)

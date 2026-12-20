@@ -9,8 +9,8 @@ struct SearchBox: View {
             TextField(hint, text: $query).textFieldStyle(.plain)
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).accessibilityLabel(tr("Clear search"))
             }
-        }.padding(.horizontal, 11).frame(height: 32).panel(Palette.panel, radius: 9)
+        }.padding(.horizontal, Spacing.row).frame(height: LayoutMetrics.buttonHeight).toolbarSurface()
     }
 }

@@ -114,7 +114,10 @@ final class ConnectionTests: XCTestCase {
 
         let originalModels = model.sections
         originalModels.packages.query = "nginx"
-        originalModels.network.section = 3
+        originalModels.network.section = .firewall
+        originalModels.network.firewall.port = "8080"
+        originalModels.web.section = .ssl
+        originalModels.web.certificates.domains = "draft.invalid"
         originalModels.web.nginx.domain = "draft.invalid"
         originalModels.files.remote.add("/tmp/test")
         // Losing the transport must preserve the alias and request an encrypted key again.
@@ -131,7 +134,10 @@ final class ConnectionTests: XCTestCase {
         XCTAssertFalse(restored === session)
         XCTAssertFalse(model.sections === originalModels)
         XCTAssertTrue(model.sections.packages.query.isEmpty)
-        XCTAssertEqual(model.sections.network.section, 0)
+        XCTAssertEqual(model.sections.network.section, .interfaces)
+        XCTAssertTrue(model.sections.network.firewall.port.isEmpty)
+        XCTAssertEqual(model.sections.web.section, .nginx)
+        XCTAssertTrue(model.sections.web.certificates.domains.isEmpty)
         XCTAssertTrue(model.sections.web.nginx.domain.isEmpty)
         XCTAssertEqual(model.files.remote.tabs.count, 1)
         XCTAssertEqual(restored.profile.host, "debian-test")
@@ -311,10 +317,10 @@ final class ConnectionTests: XCTestCase {
         }
         XCTAssertEqual(workspace.error, tr("The schedule changed on the server. Refresh the list and try editing again."))
         workspace.error = nil
-        for page in [Page.processes, .services, .docker, .users, .cron, .storage, .samba, .logs, .packages, .servers, .files, .network, .firewall, .databases, .web, .ssl, .security, .dashboard] {
+        for page in [Page.processes, .services, .docker, .users, .cron, .storage, .samba, .logs, .packages, .servers, .files, .network, .databases, .web, .security, .dashboard] {
             workspace.page = page
             try await layout()
-            if [.users, .cron, .storage, .samba, .logs, .docker, .files, .network, .firewall, .databases, .web, .ssl, .security].contains(page) {
+            if [.users, .cron, .storage, .samba, .logs, .docker, .files, .network, .databases, .web, .security].contains(page) {
                 try await Task.sleep(for: .milliseconds(360))
                 host.layoutSubtreeIfNeeded()
                 if page == .files {
@@ -361,6 +367,18 @@ final class ConnectionTests: XCTestCase {
                     try await layout()
                 }
                 try capture(host, terminal: view, name: "Panel-\(page.rawValue)")
+                if page == .network {
+                    workspace.sections.network.section = .speed
+                    try await layout()
+                    try capture(host, terminal: view, name: "Panel-iperf3")
+                    workspace.sections.network.section = .firewall
+                    try await layout()
+                    try capture(host, terminal: view, name: "Panel-Firewall")
+                } else if page == .web {
+                    workspace.sections.web.section = .ssl
+                    try await layout()
+                    try capture(host, terminal: view, name: "Panel-SSL")
+                }
             }
             XCTAssertTrue(view.isDescendant(of: host), page.rawValue)
             XCTAssertTrue(workspace.terminal.active.shell.view === view)

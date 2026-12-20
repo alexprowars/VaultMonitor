@@ -1,7 +1,50 @@
 import XCTest
+import SwiftUI
 @testable import VaultMonitor
 
 final class NetworkTests: XCTestCase {
+    @MainActor func testTabsStayInPlaceWithoutSearch() async throws {
+        let workspace = Workspace()
+        workspace.sections.software.value = try ServerSoftware("ID=debian\npkg=iproute2\npkg=ufw\nVM_SOFTWARE_END")
+        let vm = workspace.sections.network
+        let previous = Localization.shared.selection.language
+        defer { Localization.shared.select(previous) }
+        func segmentedControl(in view: NSView) -> NSSegmentedControl? {
+            if let control = view as? NSSegmentedControl { return control }
+            for child in view.subviews where !child.isHidden {
+                if let control = segmentedControl(in: child) { return control }
+            }
+            return nil
+        }
+        for language in [AppLanguage.ru, .en] {
+            Localization.shared.select(language)
+            // Narrowest inline inspector, minimum window, and a regular window.
+            for width: CGFloat in [672, 761, 1017] {
+                let bar = NetworkToolbar(vm: vm).frame(width: width).environment(workspace).environment(\.useLiquidGlass, false)
+                let host = NSHostingView(rootView: bar)
+                let frame = NSRect(x: 0, y: 0, width: width, height: LayoutMetrics.buttonHeight)
+                let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+                window.contentView = host
+                defer { window.contentView = nil }
+                var previousFrame: NSRect?
+                for tab in NetworkTab.allCases {
+                    vm.section = tab
+                    try await Task.sleep(for: .milliseconds(30))
+                    host.layoutSubtreeIfNeeded()
+                    let control = try XCTUnwrap(segmentedControl(in: host))
+                    let rect = control.convert(control.bounds, to: host)
+                    XCTAssertEqual(control.segmentCount, 5)
+                    XCTAssertEqual(host.fittingSize.height, frame.height, accuracy: 0.5)
+                    XCTAssertGreaterThan(rect.height, 24)
+                    XCTAssertGreaterThanOrEqual(rect.minX, -0.5)
+                    XCTAssertGreaterThanOrEqual(width - rect.maxX, 110)
+                    if let previousFrame { XCTAssertEqual(rect, previousFrame, "\(language) \(width) \(tab)") }
+                    previousFrame = rect
+                }
+            }
+        }
+    }
+
     func testSpeedTestListenerSelection() {
         let header = "VM_IPERF_BIND 192.0.2.1\n"
         let owner = #" users:(("iperf3",pid=123,fd=5))"#

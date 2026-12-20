@@ -35,7 +35,5 @@ final class SessionModels {
     let storage = StorageViewModel()
     let logs = LogsViewModel()
     let network = NetworkViewModel()
-    let firewall = FirewallViewModel()
-    let certificates = CertificatesViewModel()
     let security = SecurityViewModel()
 }

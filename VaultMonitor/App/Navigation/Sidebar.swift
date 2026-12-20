@@ -8,23 +8,19 @@ struct Sidebar: View {
         VStack(spacing: 2) {
             ScrollViewReader { reader in
                 ScrollView {
-                    VStack(spacing: 2) {
+                    VStack(spacing: 0) {
                         ForEach(SidebarPreferences.pages.filter { SidebarPreferences.visible($0.rawValue, in: hidden) }) { page in
                             entry(page).id(page)
                         }
                     }
                 }
-                .onChange(of: model.page) { reader.scrollTo(model.page) }
+                .onChange(of: model.page, initial: true) { reader.scrollTo(model.page) }
             }
             Divider().padding(.horizontal, Spacing.tight).padding(.vertical, Spacing.small)
             if SidebarPreferences.visible(Page.servers.rawValue, in: hidden) { entry(.servers) }
-            if SidebarPreferences.visible(SidebarPreferences.keys, in: hidden) {
-                SidebarItem(title: tr("SSH Keys"), icon: "key") { model.showKeys = true }
-                    .contextMenu { hide(SidebarPreferences.keys) }
-            }
             SidebarItem(title: tr("Settings"), icon: "gearshape") { model.showSettings = true }
         }
-        .padding(.vertical, 11).padding(.horizontal, 11)
+        .padding(.vertical, Spacing.small).padding(.horizontal, Spacing.control)
         .frame(maxWidth: .infinity).background(Palette.sidebar)
     }
 
@@ -40,49 +36,36 @@ struct Sidebar: View {
     }
 }
 
-private struct SidebarItem: View {
+struct SidebarItem: View {
     let title: String
     let icon: String
     var selected = false
     let action: () -> Void
     @State private var hovering = false
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: Spacing.control) {
+            HStack(spacing: Spacing.compact) {
                 Group {
                     if icon == "cube" { ContainerShip().frame(width: 22, height: 18) }
                     else { Image(systemName: icon).font(.panelSymbol) }
                 }.frame(width: 21)
-                    .foregroundStyle(selected ? Palette.onAccent : Palette.symbol)
-                Text(title).font(.itemLabel).lineLimit(1)
+                    .foregroundStyle(Palette.accent)
+                Text(title).font(.system(size: 13, weight: selected ? .semibold : .regular)).lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .foregroundStyle(selected ? Palette.onAccent : Palette.text)
-            .padding(.leading, Spacing.row).padding(.trailing, 9).frame(height: 30).contentShape(Rectangle())
+            .foregroundStyle(Color(nsColor: .textColor))
+            .padding(.leading, Spacing.row).padding(.trailing, 9).frame(height: 32).contentShape(Rectangle())
             .background {
-                if selected { RoundedRectangle(cornerRadius: 9).fill(Palette.selection) }
-                else if hovering { RoundedRectangle(cornerRadius: 9).fill(Palette.text.opacity(0.055)) }
+                let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+                if selected {
+                    shape.fill(Palette.selection)
+                    if contrast == .increased { shape.strokeBorder(Palette.muted) }
+                } else if hovering { shape.fill(Color(nsColor: .tertiarySystemFill)) }
             }
         }.buttonStyle(.plain).onHover { hovering = $0 }
             .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-struct BrandMark: View {
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 6).fill(LinearGradient(colors: [Palette.brandLight, Palette.brandDark],
-                                                                    startPoint: .topLeading, endPoint: .bottomTrailing))
-            VStack(spacing: 3) {
-                ForEach(0..<2, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 2).fill(.white).frame(width: 17, height: 5)
-                        .overlay(alignment: .trailing) {
-                            Circle().fill(Palette.brandDot).frame(width: 2, height: 2).padding(.trailing, 3)
-                        }
-                }
-            }
-        }.accessibilityHidden(true)
     }
 }
 

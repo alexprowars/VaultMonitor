@@ -11,7 +11,7 @@ struct UsersView: View {
                 Picker(tr("Show"), selection: $vm.groups) {
                     Text(tr("Users")).tag(false)
                     Text(tr("Groups")).tag(true)
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                }.panelTabStyle().fixedSize()
                 SearchBox(query: $vm.query, hint: vm.groups ? tr("Group name or GID") : tr("Name or UID"))
                 Toggle(tr("Include System"), isOn: $vm.includeSystem).toggleStyle(.checkbox).fixedSize()
                 IconButton("plus", vm.groups ? tr("Create Group") : tr("Create User")) { vm.creating.toggle() }

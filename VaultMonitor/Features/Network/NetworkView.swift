@@ -7,39 +7,41 @@ struct NetworkView: View {
 
     var body: some View {
         VStack(spacing: Spacing.row) {
-            HStack {
-                PanelTabs(section: $vm.section, titles: [tr("Interfaces"), tr("Listening ports"), tr("Connections"), "iperf3"])
-                Spacer()
-                if vm.section != 3 { SearchBox(query: $vm.query, hint: tr("Search")).frame(maxWidth: 255) }
-            }
-            if model.sections.checkingSoftware {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if vm.section == 3 {
-                if !vm.speed.existingOnly, let plan = model.sections.inventory?.plan(for: .iperf) {
+            NetworkToolbar(vm: vm)
+            switch vm.section {
+            case .firewall:
+                RequiresSoftware(.ufw) { FirewallView(connection: connection, vm: vm.firewall) }
+            case .speed:
+                if model.sections.checkingSoftware {
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if !vm.speed.existingOnly, let plan = model.sections.inventory?.plan(for: .iperf) {
                     SoftwareOffer(plan: plan, useExisting: { vm.speed.existingOnly = true })
                 } else {
                     SpeedTestView(connection: connection, test: vm.speed)
                 }
-            } else if let plan = model.sections.inventory?.plan(for: .network) { SoftwareOffer(plan: plan) }
-            else if vm.section == 0 {
-                let interfacesList = vm.visibleInterfaces
-                RecordList(rows: interfacesList, error: vm.interfaces.error, loading: vm.interfaces.loading) { item in
-                    interface(item)
+            case .interfaces:
+                RequiresSoftware(.network) {
+                    RecordList(rows: vm.visibleInterfaces, error: vm.interfaces.error, loading: vm.interfaces.loading) { item in
+                        interface(item)
+                    }.task(id: model.refreshID) {
+                        await vm.loadInterfaces(on: connection, revision: model.refreshID)
+                    }
                 }
-                .task(id: model.refreshID) {
-                    await vm.loadInterfaces(on: connection, revision: model.refreshID)
-                }
-            } else {
-                let rows = vm.visibleSockets
-                Text(tr("Process names and PIDs are visible only with sufficient permissions."))
-                    .font(.caption).foregroundStyle(Palette.muted).frame(maxWidth: .infinity, alignment: .leading)
-                RecordList(rows: rows, error: vm.sockets.error, loading: vm.sockets.loading) { item in
-                    socket(item)
-                }.task(id: model.refreshID) {
-                    await vm.loadSockets(on: connection, revision: model.refreshID)
+            case .ports, .connections:
+                RequiresSoftware(.network) {
+                    Text(tr("Process names and PIDs are visible only with sufficient permissions."))
+                        .font(.caption).foregroundStyle(Palette.muted).frame(maxWidth: .infinity, alignment: .leading)
+                    RecordList(rows: vm.visibleSockets, error: vm.sockets.error, loading: vm.sockets.loading) { item in
+                        socket(item)
+                    }.task(id: model.refreshID) {
+                        await vm.loadSockets(on: connection, revision: model.refreshID)
+                    }
                 }
             }
-        }.onChange(of: vm.section) { vm.query = "" }
+        }.onChange(of: vm.section) {
+            vm.query = ""
+            if case .details = model.inspection { model.inspection = nil }
+        }
     }
 
     private func interface(_ item: NetInterface) -> some View {
@@ -87,5 +89,47 @@ struct NetworkView: View {
                 Text(process.isEmpty ? "—" : process).frame(width: 150, alignment: .trailing)
             }.lineLimit(1).truncationMode(.middle).padding(Spacing.row).contentShape(Rectangle())
         }.buttonStyle(.plain)
+    }
+}
+
+struct NetworkToolbar: View {
+    @Environment(Workspace.self) private var model
+    @Bindable var vm: NetworkViewModel
+
+    var body: some View {
+        HStack(spacing: Spacing.small) {
+            ViewThatFits(in: .horizontal) {
+                tabs(compact: false)
+                tabs(compact: true)
+            }.layoutPriority(1)
+            Spacer(minLength: 0)
+            // Reserve the same width so the tab labels stay put even on iperf3.
+            ZStack {
+                if !model.sections.checkingSoftware {
+                    switch vm.section {
+                    case .firewall:
+                        if model.sections.inventory?.missing(.ufw) != true {
+                            @Bindable var firewall = vm.firewall
+                            SearchBox(query: $firewall.query, hint: tr("Search"))
+                        }
+                    case .interfaces, .ports, .connections:
+                        if model.sections.inventory?.missing(.network) != true {
+                            SearchBox(query: $vm.query, hint: tr("Search"))
+                        }
+                    case .speed: EmptyView()
+                    }
+                }
+            }.frame(minWidth: 112, maxWidth: 255)
+        }
+    }
+
+    private func tabs(compact: Bool) -> some View {
+        Picker(tr("Category"), selection: $vm.section) {
+            Text(tr("Interfaces")).tag(NetworkTab.interfaces)
+            Text(compact ? tr("Ports") : tr("Listening ports")).tag(NetworkTab.ports)
+            Text(tr("Connections")).tag(NetworkTab.connections)
+            Text("iperf3").tag(NetworkTab.speed)
+            Text(tr("Firewall")).tag(NetworkTab.firewall)
+        }.panelTabStyle().fixedSize()
     }
 }

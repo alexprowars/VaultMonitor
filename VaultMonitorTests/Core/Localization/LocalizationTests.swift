@@ -79,6 +79,8 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(Format.rate(1536), "1.5 KB/s")
         XCTAssertTrue(SettingsSection.general.matches("Русский"))
         XCTAssertTrue(SettingsSection.monitoring.matches("refresh"))
+        XCTAssertTrue(SettingsSection.appearance.matches("Liquid Glass"))
+        XCTAssertFalse(SettingsSection.sidebar.matches("SSH Keys"))
         XCTAssertEqual(Preferences.interval(-1), 3)
         XCTAssertEqual(Preferences.fontSize(0), 13)
     }
@@ -97,8 +99,9 @@ final class LocalizationTests: XCTestCase {
         host.frame = frame
         host.wantsLayer = true
         var pictures: [Data] = []
-        for language in [AppLanguage.en, .ru] {
+        for (language, section) in [(AppLanguage.en, SettingsSection.general), (.ru, .general), (.ru, .appearance)] {
             localization.select(language)
+            workspace.settings.section = section
             try await Task.sleep(for: .milliseconds(210))
             host.layoutSubtreeIfNeeded()
             let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
@@ -106,11 +109,12 @@ final class LocalizationTests: XCTestCase {
             let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
             pictures.append(data)
             let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.png")
-            attachment.name = "Settings-\(language.rawValue)"
+            attachment.name = "Settings-\(section.rawValue)-\(language.rawValue)"
             attachment.lifetime = .keepAlways
             add(attachment)
             XCTAssertEqual(host.bounds.size, frame.size)
         }
-        XCTAssertNotEqual(pictures.first, pictures.last)
+        XCTAssertNotEqual(pictures[0], pictures[1])
+        XCTAssertNotEqual(pictures[1], pictures[2])
     }
 }

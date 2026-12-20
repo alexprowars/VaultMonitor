@@ -29,8 +29,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     private var keywords: [String] {
         switch self {
         case .general: [tr("External editor"), tr("App Language"), tr("System Language"), tr("Language, English, Russian"), "English", "Русский", "language", "язык"]
-        case .appearance: [tr("Theme"), tr("Light, dark, system")]
-        case .sidebar: [tr("Visible sections"), tr("SSH Keys")] + Page.allCases.map(\.title)
+        case .appearance: [tr("Theme"), tr("Light, dark, system"), tr("Use Liquid Glass in the toolbar and search fields")]
+        case .sidebar: [tr("Visible sections")] + Page.allCases.map(\.title)
         case .monitoring: [tr("Overview refresh interval"), tr("CPU, charts, metrics"), tr("Menu Bar"), "RAM"]
         case .terminal: [tr("Default font size"), tr("Text, size, font, SSH")]
         case .security: [tr("App Lock"), "Touch ID", tr("Password, fingerprint, lock")]

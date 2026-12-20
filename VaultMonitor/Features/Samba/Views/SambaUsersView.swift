@@ -14,7 +14,7 @@ struct SambaUsersView: View {
                 Picker(tr("Category"), selection: $vm.accounts) {
                     Text("Samba").tag(false)
                     Text(tr("System users and groups")).tag(true)
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                }.panelTabStyle().fixedSize()
                 Spacer()
                 if !vm.accounts {
                     SearchBox(query: $vm.userQuery, hint: tr("Users and groups")).frame(maxWidth: 220)

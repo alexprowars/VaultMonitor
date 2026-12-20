@@ -46,7 +46,21 @@ final class StorageViewModel {
         (filesystems.value ?? []).filter { matches("\($0.target) \($0.source) \($0.filesystem)") }
     }
 
-    var visibleDisks: [DiskRecord] {
-        (disks.value ?? []).filter { matches("\($0.name) \($0.model) \($0.filesystem) \($0.mounts.joined())") }
+    struct DiskGroup: Identifiable {
+        let id: String
+        var rows: [DiskRecord] = []
+    }
+
+    var visibleDiskGroups: [DiskGroup] {
+        var groups: [DiskGroup] = []
+        // lsblk lists parents before their children. Establish the groups before
+        // filtering, so a matching partition never moves under another drive.
+        for disk in disks.value ?? [] {
+            if disk.depth == 0 || groups.isEmpty { groups.append(DiskGroup(id: disk.id)) }
+            if matches("\(disk.name) \(disk.model) \(disk.filesystem) \(disk.mounts.joined(separator: " "))") {
+                groups[groups.count - 1].rows.append(disk)
+            }
+        }
+        return groups.filter { !$0.rows.isEmpty }
     }
 }

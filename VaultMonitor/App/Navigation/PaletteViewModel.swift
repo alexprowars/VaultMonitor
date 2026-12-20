@@ -10,10 +10,14 @@ final class PaletteViewModel {
     var unavailable: [String] = []
 
     func entries(servers: [SavedServer], keys: [SSHKey], connected: Bool) -> [PaletteEntry] {
-        var list = SidebarPreferences.pages.map { PaletteEntry($0.title, "VaultMonitor", $0.symbol, $0.rawValue, .page($0)) }
+        var list = SidebarPreferences.pages.map { page in
+            PaletteEntry(page.title, "VaultMonitor", page.symbol, page == .samba ? "Samba SMB" : page.rawValue, .page(page))
+        }
         list.insert(PaletteEntry(Page.servers.title, "VaultMonitor", Page.servers.symbol, "Servers", .page(.servers)), at: 0)
         list.append(PaletteEntry(tr("Settings"), "VaultMonitor", "gearshape", "Settings", .settings))
         if connected {
+            list.append(PaletteEntry(tr("Firewall"), Page.network.title, "shield.lefthalf.filled", "Firewall UFW", .firewall))
+            list.append(PaletteEntry("SSL", Page.web.title, "lock.rectangle", "Certbot TLS certificates сертификаты", .ssl))
             list.append(PaletteEntry(tr("New SSH Tab"), "SSH", "terminal", "terminal", .newTab))
             list += ServerUtility.allCases.map { PaletteEntry($0.title, "SSH", $0.icon, $0.rawValue, .utility($0)) }
         }

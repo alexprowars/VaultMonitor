@@ -26,7 +26,7 @@ struct RepositoriesView: View {
                         source = "Types: deb\nURIs: https://\nSuites: \nComponents: main\nSigned-By: /etc/apt/keyrings/\nEnabled: no"
                     }.buttonStyle(ActionStyle(primary:true))
                 }
-            }
+            }.frame(minHeight: LayoutMetrics.buttonHeight)
             if editing {
                 if creating {
                     TextField("example.sources", text:$name).formField()

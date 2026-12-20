@@ -2636,6 +2636,23 @@
         }
       }
     },
+    "Clear search": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear search"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить поиск"
+          }
+        }
+      }
+    },
     "Client address restrictions apply. Check hosts allow and hosts deny.": {
       "extractionState": "manual",
       "localizations": {
@@ -7413,6 +7430,23 @@
         }
       }
     },
+    "Hide Sidebar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Sidebar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть боковую панель"
+          }
+        }
+      }
+    },
     "Hide Terminal Panel": {
       "extractionState": "manual",
       "localizations": {
@@ -7664,23 +7698,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Импортировать"
-          }
-        }
-      }
-    },
-    "Import Key…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import Key…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Импортировать ключ…"
           }
         }
       }
@@ -12241,6 +12258,23 @@
         }
       }
     },
+    "Reduce Transparency is on in macOS.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reduce Transparency is on in macOS."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В macOS включена настройка «Понижать прозрачность»."
+          }
+        }
+      }
+    },
     "Refresh": {
       "extractionState": "manual",
       "localizations": {
@@ -13257,23 +13291,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "SSH-ключи"
-          }
-        }
-      }
-    },
-    "SSH Keys…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SSH Keys…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SSH-ключи…"
           }
         }
       }
@@ -14600,6 +14617,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Показать инспектор"
+          }
+        }
+      }
+    },
+    "Show Sidebar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Sidebar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать боковую панель"
           }
         }
       }
@@ -17864,6 +17898,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Используйте буквы латиницы, цифры, дефис, точку или подчёркивание."
+          }
+        }
+      }
+    },
+    "Use Liquid Glass in the toolbar and search fields": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Liquid Glass in the toolbar and search fields"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать Liquid Glass на панели инструментов и в полях поиска"
           }
         }
       }

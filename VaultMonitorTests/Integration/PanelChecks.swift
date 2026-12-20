@@ -70,13 +70,25 @@ extension ConnectionTests {
         try await panel("Fail2BanMissing", SecurityView(connection: connection, vm: security))
         XCTAssertNil(security.jails.value)
         XCTAssertNil(security.jails.error)
+        let network = NetworkViewModel()
+        network.section = .firewall
+        let web = WebServersViewModel()
+        web.section = .ssl
+        try await panel("UFW-Missing", NetworkView(connection: connection, vm: network))
+        try await panel("Certbot-Missing", WebServersView(connection: connection, vm: web))
+        XCTAssertNil(network.firewall.feed.value)
+        XCTAssertNil(web.certificates.feed.value)
         XCTAssertNil(workspace.packageJob)
+        // Neither tab depends on the software used by the first tab of its parent.
+        workspace.sections.software.value = try ServerSoftware("ID=debian\npkg=ufw\npkg=certbot\nVM_SOFTWARE_END")
+        try await panel("UFW-Rules", NetworkView(connection: connection, vm: network))
+        XCTAssertEqual(network.firewall.filtered.count, 2, network.firewall.feed.error ?? "")
+        try await panel("CertificateActions", WebServersView(connection: connection, vm: web))
+        let ssl = web.certificates
+        let cert = try XCTUnwrap(ssl.filtered.first, ssl.feed.error ?? "")
         workspace.sections.software.value = installed
         try await panel("Fail2BanInstalled", SecurityView(connection: connection, vm: security))
         XCTAssertEqual(security.jails.value, ["sshd"], security.jails.error ?? "")
-        let ssl = CertificatesViewModel()
-        try await panel("CertificateActions", CertificatesView(connection: connection, vm: ssl))
-        let cert = try XCTUnwrap(ssl.filtered.first, ssl.feed.error ?? "")
         workspace.propose { try cert.delete() }
         let removal = try XCTUnwrap(workspace.pendingChange, workspace.error ?? "")
         XCTAssertTrue(removal.destructive)
@@ -225,9 +237,10 @@ extension ConnectionTests {
         try await panel("Systemd", MountUnitsView(feed: units, query: "", all: .constant(false)))
         let storage = StorageViewModel()
         try await panel("StoragePartitions", StorageView(connection: connection, vm: storage))
-        let sharedDisk = try XCTUnwrap(storage.visibleDisks.first { $0.device == "sdc2" })
+        let disks = storage.visibleDiskGroups.flatMap(\.rows)
+        let sharedDisk = try XCTUnwrap(disks.first { $0.device == "sdc2" })
         XCTAssertEqual(storage.partitionActions(for: sharedDisk).map(\.id), ["/mnt/cache", "/srv/cache"])
-        let mediaDisk = try XCTUnwrap(storage.visibleDisks.first { $0.device == "sdb1" }, storage.disks.error ?? "")
+        let mediaDisk = try XCTUnwrap(disks.first { $0.device == "sdb1" }, storage.disks.error ?? "")
         let direct = try XCTUnwrap(storage.partitionActions(for: mediaDisk).first)
         workspace.propose { try direct.change() }
         XCTAssertTrue(try XCTUnwrap(workspace.pendingChange).detail.contains("mnt-media.mount"), storage.units.error ?? "")

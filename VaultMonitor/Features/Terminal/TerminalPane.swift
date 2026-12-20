@@ -14,18 +14,25 @@ private struct TerminalHost: NSViewRepresentable {
 
     final class Coordinator {
         var scheme: ColorScheme?
+        var caret: SwiftUI.Color.Resolved?
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func updateNSView(_ nsView: LocalProcessTerminalView, context: Context) {
         let scheme = context.environment.colorScheme
+        let caret = SwiftUI.Color(nsColor: .textInsertionPointColor).resolve(in: context.environment)
+        if context.coordinator.caret != caret {
+            nsView.caretColor = NSColor(SwiftUI.Color(caret))
+            context.coordinator.caret = caret
+        }
         guard context.coordinator.scheme != scheme else { return }
         context.coordinator.scheme = scheme
         let dark = scheme == .dark
-        nsView.nativeBackgroundColor = NSColor(terminalBackground(scheme))
-        nsView.nativeForegroundColor = NSColor(Color(hex: dark ? 0xF0F3F8 : 0x151923))
-        nsView.caretColor = NSColor(Color(hex: dark ? 0xC4D8F8 : 0x29354A))
+        // SwiftTerm caches concrete colours in its layer and its drawing snapshot.
+        nsView.nativeBackgroundColor = NSColor(SwiftUI.Color(Palette.field.resolve(in: context.environment)))
+        let foreground = SwiftUI.Color(nsColor: .textColor).resolve(in: context.environment)
+        nsView.nativeForegroundColor = NSColor(SwiftUI.Color(foreground))
         nsView.caretTextColor = nsView.nativeBackgroundColor
         // Preserve the ANSI colour order while keeping prompts readable in both themes.
         let colors: [UInt32] = dark
@@ -44,22 +51,17 @@ private struct TerminalHost: NSViewRepresentable {
     }
 }
 
-private func terminalBackground(_ scheme: ColorScheme) -> SwiftUI.Color {
-    scheme == .dark ? Color(hex: 0x131720) : .white
-}
-
 struct TerminalPane: View {
     let shell: ShellController
     let connection: SSHSession
     var command: String?
     @State private var closing: TerminalTab?
     @Environment(Workspace.self) private var model
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            Palette.border.frame(height: 1)
+            Divider()
             if let terminal = shell.view {
                 TerminalHost(terminal: terminal).id(ObjectIdentifier(terminal))
                     .padding(.horizontal, Spacing.row).padding(.vertical, 7)
@@ -69,7 +71,7 @@ struct TerminalPane: View {
                     }
             } else { Spacer() }
         }
-        .panel(terminalBackground(scheme), radius: 11)
+        .panel(Palette.field, radius: 11)
         .clipShape(RoundedRectangle(cornerRadius: 11))
         .onChange(of: ObjectIdentifier(shell), initial: true) {
             if shell.view == nil { shell.start(on: connection, command: command ?? model.terminal.active.command) }
@@ -112,7 +114,7 @@ struct TerminalPane: View {
                 }
             }
         }
-        .lineLimit(1).padding(.horizontal, 9).frame(height: 36).background(Palette.toolbar)
+        .lineLimit(1).padding(.horizontal, 9).frame(height: 36).background(Palette.panel)
     }
 
     private var tabBar: some View {
@@ -135,8 +137,7 @@ struct TerminalPane: View {
                             .buttonStyle(.plain).help(tr("Close tab"))
                         }
                         .padding(.leading, Spacing.control).padding(.trailing, 5).frame(height: 26)
-                        .background(selected ? Palette.accent.opacity(0.13) : Palette.field, in: .rect(cornerRadius: 6))
-                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(selected ? Palette.accent.opacity(0.32) : Palette.border))
+                        .background(selected ? Palette.selection : .clear, in: .rect(cornerRadius: 7))
                         .foregroundStyle(selected ? Palette.text : Palette.muted)
                         .id(tab.id).help("\(connection.server.address) · \(tab.title)")
                     }

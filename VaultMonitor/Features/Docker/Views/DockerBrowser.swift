@@ -18,7 +18,7 @@ struct DockerBrowser: View {
                 Text(tr("Read only")).foregroundStyle(Palette.muted)
                 Spacer()
                 if file == nil { SearchBox(query: $search, hint: tr("Search")).frame(maxWidth: 210) }
-            }
+            }.frame(minHeight: LayoutMetrics.buttonHeight)
             HStack(spacing: Spacing.small) {
                 IconButton("chevron.left", tr("Back")) {
                     if file != nil { file = nil }

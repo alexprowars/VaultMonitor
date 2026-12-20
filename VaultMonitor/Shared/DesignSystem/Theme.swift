@@ -26,11 +26,17 @@ enum Appearance: String, CaseIterable, Identifiable {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var useLiquidGlass = true
+}
+
 struct AppTheme: ViewModifier {
     @AppStorage("appearance") var appearance: Appearance = .system
+    @AppStorage(Preferences.glassKey) private var glass = true
 
     func body(content: Content) -> some View {
         content.preferredColorScheme(appearance.scheme)
+            .environment(\.useLiquidGlass, glass)
             .environment(\.locale, Localization.shared.selection.locale)
     }
 }

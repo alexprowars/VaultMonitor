@@ -123,11 +123,16 @@ extension ConnectionTests {
             defer { workspace.terminal.active.shell.stop(); Localization.shared.select(previousLanguage) }
             let dashboard = WindowLayout {
                 TerminalSplit(connection: connection, latest: readings.last) {
-                    DashboardView(connection: connection, vm: DashboardViewModel(history: feed))
+                    if workspace.page == .storage {
+                        StorageView(connection: connection, vm: workspace.sections.storage)
+                    } else {
+                        DashboardView(connection: connection, vm: DashboardViewModel(history: feed))
+                    }
                 }
             }
                 .environment(workspace).modelContainer(container).frame(width: size.width, height: size.height)
                 .environment(\.colorScheme, scheme)
+                .environment(\.useLiquidGlass, size.width > LayoutMetrics.minimumWindowSize.width)
             let host = NSHostingView(rootView: dashboard)
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless,
                                   backing: .buffered, defer: false)
@@ -139,6 +144,17 @@ extension ConnectionTests {
             host.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(500))
             try capture(host, name: "Overview-\(scheme)-\(Int(size.width))")
+            workspace.page = .storage
+            let storage = workspace.sections.storage
+            for _ in 0..<60 {
+                if storage.disks.value != nil && storage.units.value != nil { break }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(storage.visibleDiskGroups.count, 3)
+            XCTAssertNotNil(storage.units.value, storage.units.error ?? "")
+            try capture(host, name: "Storage-\(scheme)-\(Int(size.width))")
+            workspace.page = .dashboard
             workspace.setTerminalDocked(true)
             try await Task.sleep(for: .milliseconds(500))
             host.layoutSubtreeIfNeeded()

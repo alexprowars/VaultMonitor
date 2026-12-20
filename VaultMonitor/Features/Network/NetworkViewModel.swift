@@ -1,13 +1,18 @@
 import Foundation
 import Observation
 
+enum NetworkTab: CaseIterable {
+    case interfaces, ports, connections, speed, firewall
+}
+
 @MainActor @Observable
 final class NetworkViewModel {
-    var section = 0
+    var section: NetworkTab = .interfaces
     let interfaces = Feed<[NetInterface]>()
     let sockets = Feed<[SocketRow]>()
     var query = ""
     let speed = SpeedTestViewModel()
+    let firewall = FirewallViewModel()
 
     private func matches(_ parts: [String]) -> Bool {
         query.isEmpty || parts.contains { $0.localizedCaseInsensitiveContains(query) }
@@ -19,7 +24,7 @@ final class NetworkViewModel {
 
     var visibleSockets: [SocketRow] {
         (sockets.value ?? []).filter {
-            $0.listener == (section == 1) && matches([$0.local, $0.peer, $0.state, $0.transport] + $0.owners)
+            $0.listener == (section == .ports) && matches([$0.local, $0.peer, $0.state, $0.transport] + $0.owners)
         }
     }
 

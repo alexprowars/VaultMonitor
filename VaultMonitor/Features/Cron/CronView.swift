@@ -20,7 +20,7 @@ struct CronView: View {
                 Picker(tr("Scheduler"), selection: $vm.timers) {
                     Text("Crontab").tag(false)
                     Text(tr("systemd timers")).tag(true)
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                }.panelTabStyle().fixedSize()
                 SearchBox(query: $vm.query, hint: tr("Search jobs"))
                 if !vm.timers && model.sections.inventory?.missing(.cron) != true {
                     Button(tr("Add Job")) {

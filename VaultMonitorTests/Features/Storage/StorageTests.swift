@@ -57,6 +57,22 @@ final class StorageTests: XCTestCase {
         XCTAssertThrowsError(try root.change())
     }
 
+    @MainActor func testDiskGroupsKeepTheirRootsWhenOnlyPartitionsMatch() throws {
+        let vm = StorageViewModel()
+        vm.disks.value = try DiskRecord.parse("""
+        {"blockdevices":[
+          {"name":"sda","kname":"sda","children":[{"name":"sda1","kname":"sda1","fstype":"ext4"}]},
+          {"name":"sdb","kname":"sdb","children":[{"name":"sdb1","kname":"sdb1","fstype":"ext4"}]}
+        ]}
+        """)
+        XCTAssertEqual(vm.visibleDiskGroups.map { $0.rows.map(\.name) }, [["sda", "sda1"], ["sdb", "sdb1"]])
+        vm.query = "EXT4"
+        XCTAssertEqual(vm.visibleDiskGroups.map(\.id), ["/sda", "/sdb"])
+        XCTAssertEqual(vm.visibleDiskGroups.map { $0.rows.map(\.name) }, [["sda1"], ["sdb1"]])
+        vm.query = "sdb1"
+        XCTAssertEqual(vm.visibleDiskGroups.map(\.id), ["/sdb"])
+    }
+
     func testDisksMountsAndSMART() throws {
         let disks = try DiskRecord.parse(#"{"blockdevices":[{"name":"sda","type":"disk","kname":"sda","size":"32768","children":[{"name":"sda1","type":"part","kname":"sda1","mountpoints":["/","/home",null]}]}]}"#)
         XCTAssertEqual(disks.map(\.depth), [0, 1])

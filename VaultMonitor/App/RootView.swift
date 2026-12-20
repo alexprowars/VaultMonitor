@@ -33,8 +33,6 @@ struct RootView: View {
         .sheet(item: $model.editor) { ServerEditor(server: $0) }
         .sheet(item: $connector.unlock) { UnlockKeyView(server: $0) }
         .sheet(isPresented: $model.showSettings) { SettingsView(vm: model.settings) }
-        .sheet(isPresented: $model.showKeys) { KeyLibrary() }
-        .sheet(isPresented: $model.showImport) { ImportKeyView() }
         .sheet(item: $connector.verifyHost) { key in
             VStack(alignment: .leading, spacing: Spacing.section) {
                 Label(tr("Verify Host Key"), systemImage: "lock.shield").font(.dialogTitle)

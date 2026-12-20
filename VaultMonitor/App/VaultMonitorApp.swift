@@ -33,7 +33,6 @@ struct VaultMonitorApp: App {
             CommandGroup(replacing: .newItem) {
                 if !model.access.locked {
                     Button(tr("Add Server…")) { model.editor = Server() }.keyboardShortcut("n")
-                    Button(tr("SSH Keys…")) { model.showKeys = true }.keyboardShortcut("k", modifiers: [.command, .shift])
                 }
             }
             CommandGroup(replacing: .appSettings) {

@@ -13,7 +13,6 @@ struct FirewallView: View {
                     Text("SSH · \(String(info.port))").foregroundStyle(Palette.muted)
                 }
                 Spacer()
-                SearchBox(query: $vm.query, hint: tr("Search")).frame(maxWidth: 225)
                 Button(vm.adding ? tr("Cancel") : tr("Add rule")) { vm.adding.toggle() }
                     .buttonStyle(ActionStyle(primary: !vm.adding)).disabled(vm.feed.value == nil || vm.feed.error != nil)
             }

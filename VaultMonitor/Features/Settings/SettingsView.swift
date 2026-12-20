@@ -8,7 +8,7 @@ struct SettingsView: View {
     var body: some View {
         HStack(spacing: 0) {
             navigation.frame(width: 207).background(Palette.sidebar)
-            Palette.border.frame(width: 1)
+            Divider()
             VStack(spacing: 0) {
                 if let current = vm.current {
                     ScrollView {
@@ -21,7 +21,7 @@ struct SettingsView: View {
                 } else {
                     EmptyMessage(icon: "magnifyingglass", title: tr("No matching settings"), detail: tr("Try a different search."))
                 }
-                Palette.border.frame(height: 1)
+                Divider()
                 HStack {
                     Text(tr("Changes are saved automatically.")).font(.detailText).foregroundStyle(Palette.muted)
                     Spacer()
@@ -40,26 +40,14 @@ struct SettingsView: View {
     private var navigation: some View {
         VStack(alignment: .leading, spacing: 15) {
             HStack(spacing: 9) {
-                BrandMark().frame(width: 24, height: 24)
+                Image(systemName: "gearshape").font(.title2).foregroundStyle(Palette.accent)
                 Text(tr("Settings")).font(.dialogTitle)
             }.padding(.leading, Spacing.small)
             SearchBox(query: $vm.query, hint: tr("Search settings"))
             ScrollView {
-                VStack(spacing: 3) {
+                VStack(spacing: 0) {
                     ForEach(vm.results) { item in
-                        Button { vm.section = item } label: {
-                            HStack(spacing: Spacing.control) {
-                                Image(systemName: item.icon).font(.smallSymbol).frame(width: 19)
-                                Text(item.title).font(.itemLabel)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.horizontal, 11).frame(height: 34)
-                            .foregroundStyle(vm.current == item ? Palette.onAccent : Palette.text)
-                            .background { if vm.current == item { RoundedRectangle(cornerRadius: 8).fill(Palette.selection) } }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(vm.current == item ? .isSelected : [])
+                        SidebarItem(title: item.title, icon: item.icon, selected: vm.current == item) { vm.section = item }
                     }
                 }
             }

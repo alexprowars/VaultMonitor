@@ -74,7 +74,7 @@ struct MetricCard: View {
                 let fraction = (metric == .memory ? latest.memoryPercent : latest.diskPercent) / 100
                 GeometryReader { frame in
                     RoundedRectangle(cornerRadius: 5).fill(Palette.track).overlay(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 5).fill(Palette.selection)
+                        RoundedRectangle(cornerRadius: 5).fill(Palette.accent)
                             .frame(width: frame.size.width * min(1, max(0, fraction)))
                     }
                 }.frame(height: short ? 10 : 13).padding(.bottom, short ? 7 : 10)

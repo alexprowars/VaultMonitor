@@ -1,6 +1,10 @@
 import SwiftUI
 
 extension View {
+    func toolbarSurface(interactive: Bool = false) -> some View {
+        modifier(ToolbarSurface(interactive: interactive))
+    }
+
     func barControl(selected: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: LayoutMetrics.fieldRadius)
         return background(Palette.chrome, in: shape)
@@ -16,16 +20,19 @@ extension View {
     }
 }
 
-struct BarButtonStyle: ButtonStyle {
-    @State private var hovered = false
+private struct ToolbarSurface: ViewModifier {
+    let interactive: Bool
+    @Environment(\.useLiquidGlass) private var glass
+    @Environment(\.colorSchemeContrast) private var contrast
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.controlLabel).lineLimit(1).fixedSize()
-            .padding(.horizontal, 13).frame(minWidth: LayoutMetrics.toolbarButtonWidth, minHeight: LayoutMetrics.iconButtonSize).barControl()
+    func body(content: Content) -> some View {
+        // SwiftUI adjusts the native material for the Mac's Reduce Transparency setting.
+        content
+            .contentShape(Capsule())
+            .background(glass ? Color.clear : Palette.chrome, in: Capsule())
+            .glassEffect(glass ? .regular.interactive(interactive) : .identity, in: .capsule)
             .overlay {
-                RoundedRectangle(cornerRadius: LayoutMetrics.fieldRadius)
-                    .fill(Palette.text.opacity(configuration.isPressed ? 0.12 : hovered ? 0.05 : 0))
+                if contrast == .increased { Capsule().strokeBorder(Palette.muted) }
             }
-            .onHover { hovered = $0 }
     }
 }

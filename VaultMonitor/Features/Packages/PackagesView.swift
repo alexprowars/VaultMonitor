@@ -29,7 +29,7 @@ struct PackagesView: View {
                 Picker(tr("Packages"), selection: $vm.updates) {
                     Text(tr("Installed · \(String(vm.records.value?.count ?? 0))")).tag(false)
                     Text(tr("Updates · \(String(vm.records.value?.filter { $0.update != nil }.count ?? 0))")).tag(true)
-                }.labelsHidden().pickerStyle(.segmented).frame(width: 350)
+                }.panelTabStyle().frame(width: 350)
                 Spacer()
                 if vm.records.loading { ProgressView().controlSize(.small) }
                 Text(tr("From the local APT index")).foregroundStyle(Palette.muted).font(.callout)

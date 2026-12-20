@@ -18,7 +18,7 @@ struct DockerView: View {
             HStack(spacing: Spacing.row) {
                 Picker(tr("Category"), selection: $docker.section) {
                     ForEach(DockerSection.allCases) { Text($0.title).tag($0) }
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                }.panelTabStyle().fixedSize()
                 Spacer(minLength: 0)
                 SearchBox(query: $docker.query, hint: tr("Search")).frame(maxWidth: 250)
             }

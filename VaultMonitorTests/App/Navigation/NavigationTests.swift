@@ -2,6 +2,35 @@ import XCTest
 @testable import VaultMonitor
 
 final class NavigationTests: XCTestCase {
+    @MainActor func testGroupedSectionsInSidebarAndCommandPalette() throws {
+        XCTAssertNil(Page(rawValue: "SSL"))
+        XCTAssertNil(Page(rawValue: "Firewall"))
+        XCTAssertEqual(Page.samba.title, "Samba")
+        let workspace = Workspace()
+        let palette = PaletteViewModel()
+        func command(_ query: String) throws -> PaletteEntry {
+            palette.query = query
+            let entries = palette.entries(servers: [], keys: [], connected: true)
+            XCTAssertEqual(entries.count, 1, query)
+            return try XCTUnwrap(entries.first)
+        }
+        try command("SMB").run(workspace)
+        XCTAssertEqual(workspace.page, .samba)
+        for query in ["UFW", "Firewall", tr("Firewall")] {
+            workspace.sections.network.section = .speed
+            try command(query).run(workspace)
+            XCTAssertEqual(workspace.page, .network)
+            XCTAssertEqual(workspace.sections.network.section, .firewall)
+        }
+        for query in ["SSL", "Certbot"] {
+            workspace.sections.web.section = .php
+            try command(query).run(workspace)
+            XCTAssertEqual(workspace.page, .web)
+            XCTAssertEqual(workspace.sections.web.section, .ssl)
+        }
+        XCTAssertEqual(workspace.sections.network.section, .firewall)
+    }
+
     func testPaletteAndServiceBoot() throws {
         var row = try XCTUnwrap(ServiceRow.parse("Id=nginx.service\nActiveState=active\nUnitFileState=enabled\nCanStart=yes\nCanStop=yes\nSubState=running").first)
         let container = ContainerRow(id:"123456789abc",name:"mysql",image:"mysql:8",state:"running",status:"Up (healthy)",ports:"")

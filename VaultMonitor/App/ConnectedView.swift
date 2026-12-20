@@ -29,10 +29,8 @@ struct ConnectedView: View {
             case .logs: LogsView(connection: connection, vm: model.sections.logs)
             case .files: FilesView(connection: connection)
             case .network: NetworkView(connection: connection, vm: model.sections.network)
-            case .firewall: RequiresSoftware(.ufw) { FirewallView(connection: connection, vm: model.sections.firewall) }
             case .databases: DatabasesView(connection: connection, vm: model.sections.databases)
             case .web: WebServersView(connection: connection, vm: model.sections.web)
-            case .ssl: RequiresSoftware(.certbot) { CertificatesView(connection: connection, vm: model.sections.certificates) }
             case .history: RequiresSoftware(.python) { ConfigHistoryView(connection: connection, vm: model.sections.versions) }
             case .security: SecurityView(connection: connection, vm: model.sections.security)
             }

@@ -2,8 +2,7 @@ import SwiftUI
 
 enum SidebarPreferences {
     static let pages: [Page] = [.dashboard, .processes, .services, .docker, .packages, .files, .storage, .samba,
-                               .network, .firewall, .databases, .web, .ssl, .users, .cron, .security, .logs, .history, .terminal]
-    static let keys = "SSH Keys"
+                               .network, .databases, .web, .users, .cron, .security, .logs, .history, .terminal]
     static func visible(_ id: String, in hidden: String) -> Bool {
         !hidden.split(separator: ",").contains(Substring(id))
     }
@@ -22,12 +21,12 @@ struct SidebarSettings: View {
                 ForEach(SidebarPreferences.pages + [.servers]) { page in
                     row(page.rawValue, page.title, page.symbol)
                 }
-                row(SidebarPreferences.keys, tr("SSH Keys"), "key")
             }
             Divider()
             HStack {
                 Spacer()
-                Button(tr("Show all")) { hidden = "" }.buttonStyle(ActionStyle()).disabled(hidden.isEmpty)
+                Button(tr("Show all")) { hidden = "" }.buttonStyle(ActionStyle())
+                    .disabled(Page.allCases.allSatisfy { SidebarPreferences.visible($0.rawValue, in: hidden) })
             }
         }
     }
@@ -35,7 +34,7 @@ struct SidebarSettings: View {
         Toggle(isOn: Binding(get: { SidebarPreferences.visible(id, in: hidden) },
                              set: { hidden = SidebarPreferences.updating(hidden, id: id, visible: $0) })) {
             HStack(spacing: Spacing.small) {
-                Image(systemName: icon).foregroundStyle(Palette.symbol).frame(width: 19)
+                Image(systemName: icon).foregroundStyle(Palette.accent).frame(width: 19)
                 Text(title)
             }
         }.toggleStyle(.checkbox)

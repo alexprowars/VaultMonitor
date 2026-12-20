@@ -31,14 +31,14 @@ struct PaletteView: View {
                             let selected = items.indices.contains(vm.index) && items[vm.index].id == item.id
                             Button { choose(item) } label: {
                                 HStack(spacing: Spacing.control) {
-                                    Image(systemName: item.icon).frame(width: 19)
-                                    Text(item.title).lineLimit(1)
+                                    Image(systemName: item.icon).foregroundStyle(Palette.accent).frame(width: 19)
+                                    Text(item.title).fontWeight(selected ? .semibold : .regular).lineLimit(1)
                                     Spacer()
                                     Text(item.scope).font(.caption).opacity(0.8)
                                     if selected { Image(systemName: "return") }
                                 }.padding(.horizontal, Spacing.row).frame(height: 34)
-                                    .foregroundStyle(selected ? Palette.onAccent : Palette.text)
-                                    .background(selected ? Palette.accent : .clear, in: RoundedRectangle(cornerRadius: 8))
+                                    .foregroundStyle(Palette.text)
+                                    .background(selected ? Palette.selection : .clear, in: RoundedRectangle(cornerRadius: 8))
                                     .contentShape(Rectangle())
                             }.buttonStyle(.plain).id(item.id)
                         }

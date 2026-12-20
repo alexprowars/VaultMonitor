@@ -68,9 +68,7 @@ final class Workspace {
         palette = false
         utility = nil
         editor = nil
-        showKeys = false
         showSettings = false
-        showImport = false
         pendingChange = nil
         confirmDisconnect = false
         afterDisconnect = nil
@@ -120,9 +118,7 @@ final class Workspace {
     let settings = SettingsViewModel()
     let servers = ServersViewModel()
     var editor: Server?
-    var showKeys = false
     var showSettings = false
-    var showImport = false
     var error: String?
     var confirmDisconnect = false
     var refreshID = UUID() {

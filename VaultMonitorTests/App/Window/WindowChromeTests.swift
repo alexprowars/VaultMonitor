@@ -37,6 +37,7 @@ final class WindowChromeTests: XCTestCase {
             root.layoutSubtreeIfNeeded()
             let anchor = try XCTUnwrap(findToolbar(in: root))
             let header = anchor.convert(anchor.bounds, to: nil)
+            XCTAssertEqual(header.height, LayoutMetrics.toolbarHeight, accuracy: 0.5)
             for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
                 let button = try XCTUnwrap(window.standardWindowButton(type))
                 let frame = button.convert(button.bounds, to: nil)
@@ -54,7 +55,7 @@ final class WindowChromeTests: XCTestCase {
                     }
                 }
             }
-            // The transparent toolbar must allow clicks through to the SwiftUI server menu.
+            // The transparent toolbar must pass clicks through to the SwiftUI connection bar.
             let point = NSPoint(x: header.minX + 330, y: header.midY)
             XCTAssertTrue(root.hitTest(point) === window.contentView)
         }

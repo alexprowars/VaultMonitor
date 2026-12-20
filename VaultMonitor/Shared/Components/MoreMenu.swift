@@ -10,16 +10,21 @@ struct MoreMenu<Content: View>: View {
     var body: some View {
         let title = subject.map { tr("Actions") + " · " + $0 } ?? tr("More")
         Menu(content: content) {
-            Image(systemName: "ellipsis")
+            let dots = Image(systemName: "ellipsis")
                 .font(.system(size: 14, weight: .semibold))
                 .rotationEffect(.degrees(90))
-                .frame(width: toolbar ? LayoutMetrics.toolbarButtonWidth : LayoutMetrics.iconButtonSize,
-                       height: LayoutMetrics.iconButtonSize)
-                .barControl()
-                .overlay {
+                .fixedSize()
+                .frame(width: toolbar ? LayoutMetrics.toolbarControlHeight : LayoutMetrics.iconButtonSize,
+                       height: toolbar ? LayoutMetrics.toolbarItemHeight : LayoutMetrics.iconButtonSize)
+                .contentShape(Rectangle())
+            if toolbar {
+                dots.background(hovered ? Palette.chrome : .clear, in: Capsule())
+            } else {
+                dots.barControl().overlay {
                     RoundedRectangle(cornerRadius: LayoutMetrics.fieldRadius)
                         .fill(Palette.text.opacity(hovered ? 0.05 : 0))
                 }
+            }
         }
         .barMenu().fixedSize()
         .onHover { hovered = $0 }

@@ -43,7 +43,7 @@ extension EnvironmentValues {
 extension View {
     func listRowSurface(header: Bool, height: CGFloat) -> some View {
         frame(height: header ? 26 : height)
-            .background(header ? Palette.field : .clear, in: RoundedRectangle(cornerRadius: 4))
+            .background(header ? Color(nsColor: .tertiarySystemFill) : .clear, in: RoundedRectangle(cornerRadius: 5))
             .overlay(alignment: .bottom) {
                 if !header { Palette.grid.frame(height: 0.7) }
             }

@@ -8,116 +8,167 @@ struct ConnectionBar: View {
     @Query private var keys: [SSHKey]
     @AppStorage("appearance") private var theme: Appearance = .system
 
+    @Binding var sidebarVisible: Bool
+    let sidebarWidth: CGFloat
+
     var body: some View {
-        controls
-            .padding(.leading, 96).padding(.trailing, Spacing.panel).frame(height: 52)
-            .background(Palette.toolbar)
-            .background(WindowToolbar())
-            .opacity(active == .inactive ? 0.9 : 1)
+        GlassEffectContainer(spacing: 4) {
+            HStack(spacing: 0) {
+                sidebarToggle
+                    .padding(.trailing, Spacing.control)
+                    .frame(width: sidebarVisible ? sidebarWidth : 138, height: LayoutMetrics.toolbarHeight, alignment: .trailing)
+                    .background(sidebarVisible ? Palette.sidebar : Palette.canvas)
+                if sidebarVisible { Divider() }
+                ViewThatFits(in: .horizontal) {
+                    controls(compact: false)
+                    controls(compact: true)
+                }
+                .padding(.leading, Spacing.section)
+                .padding(.trailing, Spacing.panel)
+            }
+        }
+        .frame(height: LayoutMetrics.toolbarHeight)
+        .background(Palette.canvas)
+        .background(WindowToolbar())
+        .opacity(active == .inactive ? 0.9 : 1)
     }
 
-    private var controls: some View {
+    private var sidebarToggle: some View {
+        let title = sidebarVisible ? tr("Hide Sidebar") : tr("Show Sidebar")
+        return Button { sidebarVisible.toggle() } label: {
+            Image(systemName: "sidebar.left").font(.panelSymbol).fixedSize()
+                .frame(width: LayoutMetrics.toolbarControlHeight, height: LayoutMetrics.toolbarControlHeight)
+        }
+        .buttonStyle(.plain).toolbarSurface(interactive: true)
+        .keyboardShortcut("s", modifiers: [.control, .command])
+        .accessibilityLabel(title).help(title)
+    }
+
+    private func controls(compact: Bool) -> some View {
         HStack(spacing: Spacing.control) {
-            HStack(spacing: 9) {
-                BrandMark().frame(width: 27, height: 27)
-                Text("VaultMonitor").font(.system(size: 15, weight: .bold)).tracking(-0.25)
-            }
-            .fixedSize().padding(.trailing, 9)
-            serverMenu
-            HStack(spacing: 7) {
-                if model.connector.connecting != nil {
-                    ProgressView().controlSize(.small)
-                    Text(tr("Connecting…"))
-                } else {
-                    StatusDot(color: model.session != nil ? Palette.green : Palette.muted.opacity(0.65))
-                    Text(model.session == nil ? tr("Disconnected") : tr("Connected"))
-                }
-            }.font(.panelText).fixedSize().padding(.leading, Spacing.compact)
-            Spacer(minLength: 0)
+            Text(model.page.title)
+                .font(.system(size: 15, weight: .semibold)).tracking(-0.2)
+                .lineLimit(1).layoutPriority(1).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: Spacing.tight)
+            serverMenu(compact: compact)
+            status
             if model.changing { ProgressView().controlSize(.small).help(tr("Operation in progress…")) }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Spacing.small) { inspectorToggle(compact: false); terminalToggle; sshMenu }.fixedSize()
-                HStack(spacing: Spacing.small) { inspectorToggle(compact: true); terminalToggle }.fixedSize()
+            HStack(spacing: 0) {
+                inspectorToggle(compact: compact)
+                terminalToggle(compact: compact)
             }
+            .fixedSize().padding(LayoutMetrics.toolbarInset).toolbarSurface()
+            connectionAction
+            HStack(spacing: 0) {
+                Button {
+                    model.refreshID = UUID()
+                } label: {
+                    Image(systemName: "arrow.clockwise").font(.panelSymbol).fixedSize()
+                        .frame(width: LayoutMetrics.toolbarControlHeight, height: LayoutMetrics.toolbarItemHeight)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).help(tr("Refresh (⌘R)")).accessibilityLabel(tr("Refresh"))
+                moreMenu
+            }.fixedSize().padding(LayoutMetrics.toolbarInset).toolbarSurface()
+        }
+    }
+
+    private var status: some View {
+        HStack(spacing: Spacing.small) {
             if model.connector.connecting != nil {
-                Button(tr("Cancel")) { model.shutdown() }.buttonStyle(BarButtonStyle())
-            } else if model.session != nil {
-                Button(tr("Disconnect")) { model.requestDisconnect() }.buttonStyle(BarButtonStyle())
-            } else if !servers.isEmpty {
-                Button(tr("Servers")) { model.page = .servers }.buttonStyle(BarButtonStyle())
+                ProgressView().controlSize(.small)
+                Text(tr("Connecting…"))
+            } else {
+                StatusDot(color: model.session != nil ? Palette.green : Palette.muted)
+                Text(model.session == nil ? tr("Disconnected") : tr("Connected"))
             }
-            Button {
-                model.refreshID = UUID()
-            } label: {
-                Image(systemName: "arrow.clockwise").font(.system(size: 16, weight: .medium))
-            }.buttonStyle(BarButtonStyle()).help(tr("Refresh (⌘R)")).accessibilityLabel(tr("Refresh"))
-            MoreMenu(toolbar: true) {
-                Button(tr("Command Palette…"), systemImage: "command") { model.palette = true }
-                if model.session != nil {
-                    ServerUtilitiesMenu()
-                    Divider()
-                }
-                Button(tr("Add Server…"), systemImage: "plus") { model.editor = Server() }
-                Button(tr("SSH Keys…"), systemImage: "key") { model.showKeys = true }
+        }.font(.panelText).fixedSize()
+    }
+
+    @ViewBuilder private var connectionAction: some View {
+        if model.connector.connecting != nil {
+            connectionButton(tr("Cancel")) { model.shutdown() }
+        } else if model.session != nil {
+            connectionButton(tr("Disconnect")) { model.requestDisconnect() }
+        } else if !servers.isEmpty && model.page != .servers {
+            connectionButton(tr("Servers")) { model.page = .servers }
+        }
+    }
+
+    private func connectionButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.itemLabel).fixedSize().padding(.horizontal, Spacing.section)
+                .frame(height: LayoutMetrics.toolbarControlHeight)
+        }
+        .buttonStyle(.plain).toolbarSurface(interactive: true)
+    }
+
+    private var moreMenu: some View {
+        MoreMenu(toolbar: true) {
+            Button(tr("Command Palette…"), systemImage: "command") { model.palette = true }
+            if model.session != nil {
+                Button(tr("Open Terminal"), systemImage: "terminal") { model.page = .terminal }
+                ServerUtilitiesMenu()
                 Divider()
-                Picker(tr("Appearance"), selection: $theme) {
-                    ForEach(Appearance.allCases) { mode in
-                        Label(mode.title, systemImage: mode.icon).tag(mode)
-                    }
-                }.pickerStyle(.inline)
-                Divider()
-                if model.access.enabled {
-                    Button(tr("Lock"), systemImage: "lock") { model.lock() }
-                }
-                Button(tr("Settings…"), systemImage: "gearshape") { model.showSettings = true }
             }
+            Button(tr("Add Server…"), systemImage: "plus") { model.editor = Server() }
+            Divider()
+            Picker(tr("Appearance"), selection: $theme) {
+                ForEach(Appearance.allCases) { mode in
+                    Label(mode.title, systemImage: mode.icon).tag(mode)
+                }
+            }.pickerStyle(.inline)
+            Divider()
+            if model.access.enabled {
+                Button(tr("Lock"), systemImage: "lock") { model.lock() }
+            }
+            Button(tr("Settings…"), systemImage: "gearshape") { model.showSettings = true }
         }
     }
 
     private func inspectorToggle(compact: Bool) -> some View {
         let open = model.inspectorVisible && model.page != .terminal
         return Button { model.inspectorVisible.toggle() } label: {
-            HStack(spacing: 7) {
-                Image(systemName: "info.circle").font(.smallSymbol)
-                if !compact { Text(tr("Inspector")).font(.controlLabel) }
-            }
-            .padding(.horizontal, 11).frame(height: 30)
-            .foregroundStyle(open ? Palette.accent : Palette.text).barControl(selected: open)
+            toolLabel("sidebar.right", tr("Inspector"), compact: compact, selected: open)
         }
         .buttonStyle(.plain).disabled(model.session == nil || model.page == .terminal)
-        .opacity(model.session == nil || model.page == .terminal ? 0.48 : 1)
+        .accessibilityAddTraits(open ? .isSelected : [])
         .help(tr("Inspector (⌘I)")).accessibilityLabel(tr("Inspector"))
     }
 
-    private var terminalToggle: some View {
+    private func terminalToggle(compact: Bool) -> some View {
         let docked = model.terminalDocked
         return Toggle(isOn: Binding(get: { model.terminalDocked }, set: model.setTerminalDocked)) {
-            HStack(spacing: 7) {
-                Image(systemName: "terminal").font(.smallSymbol)
-                Text(tr("Terminal")).font(.controlLabel)
-            }
-            .fixedSize().padding(.horizontal, 11).frame(height: 30)
-            .foregroundStyle(docked ? Palette.accent : Palette.text)
-            .barControl(selected: docked)
-            .contentShape(Rectangle())
+            toolLabel("terminal", tr("Terminal"), compact: compact, selected: docked)
         }
         .toggleStyle(.button).buttonStyle(.plain)
         .disabled(model.session == nil)
-        .opacity(model.session == nil ? 0.48 : 1)
         .help(model.session == nil ? tr("Connect to a server first") :
               docked ? tr("Hide terminal panel (⌘J)") : tr("Show the terminal at the bottom of every section (⌘J)"))
         .accessibilityLabel(tr("Terminal panel"))
     }
 
-    private var serverMenu: some View {
+    private func toolLabel(_ icon: String, _ title: String, compact: Bool, selected: Bool) -> some View {
+        HStack(spacing: Spacing.compact) {
+            Image(systemName: icon).font(.panelSymbol).fixedSize()
+            if !compact { Text(title).font(.itemLabel).fixedSize() }
+        }
+        .padding(.horizontal, compact ? Spacing.control : Spacing.row)
+        .frame(height: LayoutMetrics.toolbarItemHeight)
+        .foregroundStyle(selected ? Palette.accent : Palette.text)
+        .background(selected ? Palette.selection : .clear, in: Capsule())
+        .contentShape(Capsule())
+    }
+
+    private func serverMenu(compact: Bool) -> some View {
         Menu {
             ForEach(servers) { record in serverChoice(record.value) }
             if !servers.isEmpty { Divider() }
             Button(tr("Add Server…"), systemImage: "plus") { model.editor = Server() }
             Button(tr("Manage Servers"), systemImage: "server.rack") { model.page = .servers }
         } label: {
-            HStack(spacing: Spacing.control) {
-                Image(systemName: "server.rack").font(.panelSymbol).foregroundStyle(Palette.symbol)
+            HStack(spacing: Spacing.compact) {
+                Image(systemName: "server.rack").font(.panelSymbol).fixedSize()
                 Group {
                     if let name = model.connector.connecting?.name ?? model.session?.server.name {
                         Text(name)
@@ -128,12 +179,15 @@ struct ConnectionBar: View {
                         }
                     }
                 }.lineLimit(1).font(.itemLabel)
-                Spacer(minLength: 4)
-                Chevron()
+                Spacer(minLength: Spacing.tight)
+                Image(systemName: "chevron.down").font(.detailLabel).fixedSize()
             }
-            .padding(.horizontal, 11).frame(minWidth: 158, idealWidth: 240, maxWidth: 250).frame(height: 31)
-            .barControl()
-        }.barMenu().frame(maxWidth: 250).disabled(model.connector.connecting != nil).help(tr("Select a server and connect"))
+            .padding(.horizontal, Spacing.panel)
+            .frame(minWidth: 120, idealWidth: compact ? 148 : 196, maxWidth: compact ? 164 : 208)
+            .frame(height: LayoutMetrics.toolbarControlHeight).contentShape(Capsule())
+        }
+        .barMenu().toolbarSurface(interactive: true)
+        .disabled(model.connector.connecting != nil).help(tr("Select a server and connect"))
     }
 
     private func serverChoice(_ server: Server) -> some View {
@@ -141,27 +195,6 @@ struct ConnectionBar: View {
             model.request(server, encrypted: keys.first { $0.id == server.keyID }?.encrypted == true)
         } label: {
             Label(server.name, systemImage: model.session?.server.id == server.id ? "checkmark" : "server.rack")
-        }
-    }
-
-    private var sshMenu: some View {
-        Menu {
-            Button(tr("Open Terminal"), systemImage: "terminal") { model.page = .terminal }.disabled(model.session == nil)
-            Divider()
-            Button(tr("SSH Keys…"), systemImage: "key") { model.showKeys = true }
-            Button(tr("Import Key…"), systemImage: "square.and.arrow.down") { model.showImport = true }
-        } label: {
-            HStack(spacing: Spacing.control) {
-                Image(systemName: "key").font(.smallSymbol)
-                Text("SSH").font(.controlLabel)
-                Chevron()
-            }.padding(.horizontal, Spacing.row).frame(height: 30).barControl()
-        }.barMenu().fixedSize()
-    }
-
-    private struct Chevron: View {
-        var body: some View {
-            Image(systemName: "chevron.down").font(.detailLabel)
         }
     }
 }

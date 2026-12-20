@@ -6,7 +6,7 @@ struct PaletteEntry: Identifiable {
     let action: Action
     var id: String { scope + "/" + title + "/" + icon }
     enum Action {
-        case page(Page), utility(ServerUtility), settings, newTab, connect(Server, Bool)
+        case page(Page), firewall, ssl, utility(ServerUtility), settings, newTab, connect(Server, Bool)
         case logs(LogSource), service(ServiceRow, Debian.ServiceAction), update(ContainerRow), share(SambaShare)
     }
 
@@ -40,8 +40,8 @@ struct PaletteEntry: Identifiable {
                               .logs(.container(id: item.id, name: item.name))))
         }
         for share in shares where share.enabled && share.directory {
-            items.append(Self(tr("Open in Finder") + " · " + share.name, "Samba / SMB", "folder",
-                              "open открыть " + share.path, .share(share)))
+            items.append(Self(tr("Open in Finder") + " · " + share.name, Page.samba.title, "folder",
+                              "SMB open открыть " + share.path, .share(share)))
         }
         return items
     }
@@ -49,6 +49,12 @@ struct PaletteEntry: Identifiable {
     @MainActor func run(_ model: Workspace) {
         switch action {
         case .page(let page): model.page = page
+        case .firewall:
+            model.sections.network.section = .firewall
+            model.page = .network
+        case .ssl:
+            model.sections.web.section = .ssl
+            model.page = .web
         case .settings: model.showSettings = true
         case .connect(let server, let encrypted): model.request(server, encrypted: encrypted)
         case .newTab: model.newTab()

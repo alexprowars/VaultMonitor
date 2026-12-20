@@ -8,6 +8,7 @@ struct ServersView: View {
     @Query private var keys: [SSHKey]
     @Bindable var vm: ServersViewModel
     @State private var deletion: SavedServer?
+    @State private var showKeys = false
 
     var body: some View {
         let saved = vm.filtered(servers)
@@ -16,7 +17,8 @@ struct ServersView: View {
             HStack(spacing: Spacing.row) {
                 SearchBox(query: $vm.query, hint: tr("Search by name or address")).frame(maxWidth: 350)
                 Spacer()
-                Button { model.showKeys = true } label: { Label(tr("SSH Keys"), systemImage: "key") }.buttonStyle(ActionStyle())
+                Button { showKeys = true } label: { Label(tr("SSH Keys"), systemImage: "key") }
+                    .buttonStyle(ActionStyle()).keyboardShortcut("k", modifiers: [.command, .shift])
                 Button { model.editor = Server() } label: { Label(tr("Add Server"), systemImage: "plus") }
                     .buttonStyle(ActionStyle(primary: true))
             }
@@ -32,6 +34,7 @@ struct ServersView: View {
                 }
             }
         }
+        .sheet(isPresented: $showKeys) { KeyLibrary() }
         .alert(tr("Delete the “\(deletion?.name ?? "")” profile?"), isPresented: .init(get: { deletion != nil },
                                                                                  set: { if !$0 { deletion = nil } })) {
             Button(tr("Cancel"), role: .cancel) {}

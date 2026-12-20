@@ -6,6 +6,14 @@ struct PanelTabs: View {
     var body: some View {
         Picker(tr("Category"), selection: $section) {
             ForEach(titles.indices, id: \.self) { Text(titles[$0]).tag($0) }
-        }.pickerStyle(.segmented).labelsHidden().fixedSize()
+        }.panelTabStyle().fixedSize()
+    }
+}
+
+extension View {
+    func panelTabStyle() -> some View {
+        // Keep the row aligned when the adjacent search field or actions disappear.
+        pickerStyle(.segmented).labelsHidden().controlSize(.large)
+            .frame(minHeight: LayoutMetrics.buttonHeight)
     }
 }

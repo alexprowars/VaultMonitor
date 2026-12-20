@@ -2,6 +2,8 @@ import SwiftUI
 
 struct AppearanceSettings: View {
     @AppStorage("appearance") private var theme: Appearance = .system
+    @AppStorage(Preferences.glassKey) private var glass = true
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         SettingsGroup(title: tr("Theme"), detail: tr("Choose the look of VaultMonitor or follow your Mac’s appearance.")) {
@@ -22,6 +24,13 @@ struct AppearanceSettings: View {
                         }
                     }.buttonStyle(.plain).accessibilityAddTraits(mode == theme ? .isSelected : [])
                 }
+            }
+            Divider()
+            Toggle(tr("Use Liquid Glass in the toolbar and search fields"), isOn: $glass)
+                .toggleStyle(.switch).controlSize(.small)
+            if glass && reduceTransparency {
+                Text(tr("Reduce Transparency is on in macOS."))
+                    .font(.detailText).foregroundStyle(Palette.muted)
             }
         }
     }

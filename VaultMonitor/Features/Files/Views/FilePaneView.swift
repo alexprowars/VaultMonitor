@@ -128,7 +128,8 @@ struct FilePaneView: View {
                                     Button { pane.close(item) } label: { Image(systemName: "xmark").font(.caption2) }
                                 }
                             }.buttonStyle(.plain).padding(.horizontal, 9).frame(height: 26)
-                            .background(item === tab ? Palette.accent.opacity(0.16) : Palette.field, in: RoundedRectangle(cornerRadius: 6))
+                            .foregroundStyle(item === tab ? Palette.text : Palette.muted)
+                            .background(item === tab ? Palette.selection : .clear, in: .rect(cornerRadius: 7))
                             .id(item.id)
                         }
                     }

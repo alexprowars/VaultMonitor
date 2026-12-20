@@ -22,19 +22,21 @@ VaultMonitor is a native macOS app for monitoring and managing Debian and Ubuntu
 - **Manage web projects** with Nginx, PHP-FPM, and Certbot. Create a site with an optional PHP pool, HTTPS certificate and database. Switch individual sites between running pools. Check traffic and HTTP errors, edit CLI and FPM settings separately, and inspect or reset the live FPM OPcache.
 - **Restore configuration versions** from Change History. Compare revisions against the live file and validate the selected version during restoration.
 - **Manage databases** and create or restore dumps for MySQL, MariaDB, PostgreSQL, and Redis.
-- **Manage system users and groups**, APT packages, and repositories. Match listening ports to processes, review SSH sign-ins and Fail2Ban activity, and manage UFW rules.
+- **Manage system users and groups**, APT packages, and repositories. Match listening ports to processes, review SSH sign-ins and Fail2Ban activity, and manage UFW rules in **Network → Firewall**.
 
 Commands run with your SSH account’s permissions and use the tools installed on the server. File transfers require SFTP. Archive handling, Samba management, web projects, Compose editing and configuration history use Python 3 on the server.
 
 ## Screenshots
+
+View the dashboard in [light mode](docs/screenshots/overview-light.png) or [dark mode](docs/screenshots/overview-dark.png). All screenshots show the English interface with sample data from a local test server.
 
 | Services and docked SSH terminal | Docker containers and live resource charts |
 | --- | --- |
 | [![MySQL service details, recent journal entries and an SSH terminal](docs/screenshots/services.png)](docs/screenshots/services.png) | [![Docker containers with CPU and RAM charts and an open Nginx inspector](docs/screenshots/docker.png)](docs/screenshots/docker.png) |
 | **Local and remote files** | **Samba shares and Time Machine** |
 | [![Local project and remote deployment directories in two tabbed file panes](docs/screenshots/files.png)](docs/screenshots/files.png) | [![Samba shared directories, access modes and Finder controls](docs/screenshots/samba.png)](docs/screenshots/samba.png) |
-
-The screenshots use sample data from a local test server. Select an image to view it at full size.
+| **Web Servers → SSL** | **Network → Firewall** |
+| [![Certbot certificates with domain names, expiration dates and days remaining](docs/screenshots/ssl.png)](docs/screenshots/ssl.png) | [![Active UFW rules showing source addresses, ports and actions](docs/screenshots/firewall.png)](docs/screenshots/firewall.png) |
 
 ## Build from source
 
@@ -64,7 +66,7 @@ VaultMonitor requires **SSH key authentication**. If you already use `ssh vault`
 
 The **Overview** dashboard opens after login. CPU usage, disk I/O, and network rates appear after the second sample.
 
-By default, **macOS SSH** uses `~/.ssh/config`, local identity files, and `ssh-agent`. You can also import a private key through **SSH Keys** (⇧⌘K) and select it in a server profile. VaultMonitor stores imported keys in macOS Keychain. For encrypted keys, it asks for the passphrase on each new connection.
+By default, **macOS SSH** uses `~/.ssh/config`, local identity files, and `ssh-agent`. To import a private key, open **Servers** and choose **SSH Keys** (⇧⌘K), then select the key in a server profile. VaultMonitor stores imported keys in macOS Keychain. For encrypted keys, it asks for the passphrase on each new connection.
 
 ## Install optional services
 
@@ -80,6 +82,7 @@ Press **⌘K** to open the command palette. On a server running Nginx, try `logs
 
 | Shortcut | Action |
 | --- | --- |
+| ⌃⌘S | Show or hide the sidebar |
 | ⌘I | Toggle the inspector |
 | ⌘J | Show or hide the terminal below the current section |
 | ⌘T | Open an SSH tab |
@@ -98,7 +101,7 @@ Search for any part of a configuration path or link name. Use **⋮ → Project*
 
 **⋮ → Delete site…** shows the paths for confirmation. VaultMonitor checks for concurrent edits, backs up the whole configuration in **Change History**, removes the file and its enabled link, and runs `nginx -t`. For enabled sites it reloads Nginx, applying all pending changes. A failed check or reload triggers a rollback. Site files, databases, certificates and PHP-FPM pools are preserved. After restoring a deleted configuration, enable the site separately.
 
-In **SSL**, open a certificate’s **⋮** menu to test renewal, renew it or delete it. Before deleting, replace all references and reload affected services. VaultMonitor checks the certificate identity and looks for references in the Nginx configuration and common Apache, Postfix, Dovecot and HAProxy locations. Check custom configurations separately. Confirmation runs `certbot delete`, which removes the local certificate, private key and renewal configuration without revoking the certificate.
+In **Web Servers → SSL**, open a certificate’s **⋮** menu to test renewal, renew it or delete it. Before deleting, replace all references and reload affected services. VaultMonitor checks the certificate identity and looks for references in the Nginx configuration and common Apache, Postfix, Dovecot and HAProxy locations. Check custom configurations separately. Confirmation runs `certbot delete`, which removes the local certificate, private key and renewal configuration without revoking the certificate.
 
 **PHP-FPM → OPcache** uses `cgi-fcgi` from `libfcgi-bin` and a temporary script in `/run` outside the document root. The SSH account needs write access to that directory and access to the selected local FPM endpoint. A reset affects all pools sharing that FPM instance.
 
