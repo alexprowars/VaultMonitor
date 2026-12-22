@@ -16,11 +16,14 @@ enum RemoteTool {
         case repository = "RepositoryTool"
         case samba = "SambaTool"
         case sambaStatus = "SambaStatus"
+        case supervisor = "SupervisorTool"
 
         var resources: [String] {
             switch self {
-            case .web: ["ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDatabase", rawValue]
+            case .certificate: ["Certbot", rawValue]
+            case .web: ["ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", rawValue]
             case .opcache: ["PHPRuntime", rawValue]
+            case .supervisor: ["ConfigStore", "SupervisorRuntime", rawValue]
             case .config: ["ConfigStore", "ConfigFiles", rawValue]
             case .fpm, .samba: ["ConfigStore", rawValue]
             case .container, .docker: ["DockerEngine", rawValue]
@@ -33,13 +36,43 @@ enum RemoteTool {
         "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
-    static func python(_ script: Script) throws -> String {
+    /// Keep ControlMaster requests small. The program and its JSON request share
+    /// stdin. Reading the exact UTF-8 byte count leaves JSON in the same buffer.
+    struct Python: Sendable {
+        let command: String
+        let source: Data
+
+        fileprivate init(_ script: Script, code: String) {
+            source = Data(code.utf8)
+            let loader = """
+            import sys
+            size = int(sys.argv[2])
+            source = sys.stdin.buffer.read(size)
+            if len(source) != size:
+                sys.exit("Incomplete script")
+            exec(compile(source, sys.argv[1], "exec"))
+            """
+            command = "python3 -I -c " + quoted(loader) + " " + script.rawValue + " " + String(source.count)
+        }
+
+        func input(_ request: Data) -> Data {
+            source + request
+        }
+    }
+
+    static func python(_ script: Script) throws -> Python {
         let sources = try script.resources.map { name in
             guard let file = Bundle.main.url(forResource: name, withExtension: "py") else {
                 throw Failure(tr("Missing script in the app bundle.") + " " + name + ".py")
             }
             return try String(contentsOf: file, encoding: .utf8)
         }
-        return "python3 -I -c " + quoted(sources.joined(separator: "\n"))
+        return Python(script, code: sources.joined(separator: "\n"))
+    }
+}
+
+extension SSHSession {
+    func execute(_ tool: RemoteTool.Python, timeout: TimeInterval = 20, input: Data) async throws -> String {
+        try await execute(tool.command, timeout: timeout, input: tool.input(input))
     }
 }

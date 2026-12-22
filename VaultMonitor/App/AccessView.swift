@@ -1,6 +1,8 @@
 import SwiftUI
+import SwiftData
 
 struct AccessView: View {
+    @Environment(\.modelContext) private var context
     @Environment(Workspace.self) private var model
     private let events = NSWorkspace.shared.notificationCenter
 
@@ -17,7 +19,13 @@ struct AccessView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity).foregroundStyle(Palette.text)
                 .background(Palette.canvas).background(WindowToolbar()).ignoresSafeArea()
             } else {
-                RootView()
+                RootView().onAppear {
+                    // A hosted test run must never open the user's saved connection.
+                    if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+                       NSClassFromString("XCTestCase") == nil {
+                        model.connectAtLaunch(in: context)
+                    }
+                }
             }
         }
         .onReceive(events.publisher(for: NSWorkspace.willSleepNotification)) { _ in model.lock() }

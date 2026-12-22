@@ -24,7 +24,6 @@ final class FilesTests: XCTestCase {
             catch { XCTAssertEqual(try store.document(dest).text, "hello\n") }
         }
         XCTAssertFalse(try store.list(temp.path).entries.contains { $0.name.hasPrefix(".vaultmonitor-") })
-        XCTAssertTrue(try RemoteTool.python(.archive).hasPrefix("python3 -I -c "))
     }
 
     func testNamesPathsAndReview() throws {

@@ -3,6 +3,8 @@ import Observation
 
 @MainActor @Observable
 final class ServicesViewModel {
+    var section = 0
+    let supervisor = SupervisorViewModel()
     let records = Feed<[ServiceRow]>()
     var query = ""
     let summary: Bool
@@ -31,7 +33,7 @@ final class ServicesViewModel {
             let command = try action.command(for: target.id)
             let change = RemoteChange(title: action.label, detail: target.name, command: command, timeout: 60)
             busy = target.id
-            workspace.apply(change, on: connection) { [weak self] in self?.busy = nil }
+            workspace.apply(change, on: connection, completion: { [weak self] in self?.busy = nil })
         } catch { workspace.error = error.localizedDescription }
     }
 }

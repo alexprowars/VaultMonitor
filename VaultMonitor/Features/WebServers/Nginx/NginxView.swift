@@ -5,7 +5,6 @@ struct NginxView: View {
     @Environment(Workspace.self) private var model
     @Bindable var vm: NginxViewModel
     @State private var wizard = false
-    @State private var details: SiteDetailsModel?
 
     var body: some View {
         VStack(spacing: Spacing.row) {
@@ -30,13 +29,8 @@ struct NginxView: View {
             if vm.creating {
                 HStack {
                     if !vm.folders.isEmpty || !vm.folder.isEmpty {
-                        Picker(tr("Site directory"), selection: $vm.folder) {
-                            Text("sites-available/").tag("")
-                            if !vm.folder.isEmpty && !vm.folders.contains(vm.folder) {
-                                Text(vm.folder).tag(vm.folder).disabled(true)
-                            }
-                            ForEach(vm.folders, id: \.self) { Text($0 + "/").tag($0) }
-                        }.labelsHidden().frame(maxWidth: 228).help(tr("Site directory"))
+                        SiteDirectoryPicker(folders: vm.folders, selection: $vm.folder)
+                            .frame(maxWidth: 228)
                     }
                     TextField("example.org", text: $vm.domain).formField()
                     Button(tr("Create disabled site")) {
@@ -76,7 +70,6 @@ struct NginxView: View {
             }.id(vm.query)
         }
         .sheet(isPresented: $wizard) { SiteWizard(connection: connection, folders: vm.folders) }
-        .sheet(item: $details) { SiteDetails(connection: connection, vm: $0) }
         .task(id: model.refreshID) {
             await vm.load(on: connection, revision: model.refreshID)
         }
@@ -85,7 +78,7 @@ struct NginxView: View {
     private func actions(for item: NginxSite) -> some View {
         MoreMenu(subject: item.id) {
             Button(tr("Project"), systemImage: "globe") {
-                details = SiteDetailsModel(item)
+                model.sections.web.open(item)
             }.disabled(item.issue != nil)
             Button(tr("Edit"), systemImage: "square.and.pencil") {
                 vm.open(item, on: connection, workspace: model)
@@ -95,7 +88,7 @@ struct NginxView: View {
             }.disabled(item.issue != nil)
             Divider()
             Button(tr("Delete site…"), systemImage: "trash", role: .destructive) {
-                vm.requestDeletion(of: item, on: connection, workspace: model)
+                model.sections.web.deletingSite = item
             }.disabled(item.issue != nil)
         }
     }

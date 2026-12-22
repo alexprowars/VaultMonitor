@@ -1,46 +1,163 @@
 import SwiftUI
 
+private extension SiteDetailsModel.Tab {
+    var label: (String, String) {
+        switch self {
+        case .overview: (tr("Overview"), "chart.xyaxis.line")
+        case .settings: (tr("Settings"), "slider.horizontal.3")
+        case .php: ("PHP", "gearshape.2")
+        case .ssl: ("SSL", "lock.shield")
+        case .databases: (tr("Databases"), "cylinder")
+        case .files: (tr("Files"), "folder")
+        case .logs: (tr("Logs"), "doc.text")
+        case .backups: (tr("Backups"), "externaldrive")
+        case .deploy: (tr("Deployment"), "arrow.up.circle")
+        }
+    }
+}
+
 struct SiteDetails: View {
     let connection: SSHSession
     @Bindable var vm: SiteDetailsModel
     @Environment(Workspace.self) private var model
-    @Environment(\.dismiss) private var dismiss
+    private var web: WebServersViewModel { model.sections.web }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.panel) {
-            HStack {
-                Glyph(name: "globe", size: 37)
+        let events = vm.tab == .logs
+        let releases = vm.tab == .deploy
+        VStack(alignment: .leading, spacing: Spacing.row) {
+            HStack(spacing: Spacing.control) {
+                IconButton("chevron.left", web.sites.back.title) { web.closeProject() }.barControl()
                 VStack(alignment: .leading, spacing: 2) {
                     Text(vm.report.value?.domains.first ?? vm.site.id).font(.dialogTitle)
-                    Text(vm.site.path).font(.codeText).foregroundStyle(Palette.muted).textSelection(.enabled)
+                    Text(vm.site.path).font(.codeDetail).foregroundStyle(Palette.muted).textSelection(.enabled)
                 }.lineLimit(1).truncationMode(.middle)
                 Spacer()
-                StateLabel(text: vm.site.enabled ? tr("Enabled") : tr("Disabled"),
-                           color: vm.site.enabled ? Palette.green : Palette.muted)
+                if vm.report.loading { ProgressView().controlSize(.small) }
+                if let data = vm.report.value, let info = data.summary, vm.report.error == nil {
+                    SiteStatus(row: SiteRow(site: vm.site, snapshot: SiteSnapshot(summary: info, statistics: data.statistics)))
+                    if let url = info.url {
+                        Link(destination: url) { Image(systemName: "arrow.up.right.square") }
+                            .help(url.absoluteString).accessibilityLabel(url.absoluteString)
+                    }
+                }
+                SiteProbeToggle(vm: web.sites)
+                IconButton("trash", tr("Delete site…")) { web.deletingSite = vm.site }
+                    .disabled(vm.site.issue != nil || model.changing || web.nginx.busy)
             }
-            if let error = vm.report.error { Notice(text: error) }
-            else if let data = vm.report.value {
-                if let root = data.root { Label(root, systemImage: "folder").textSelection(.enabled) }
-                php(data)
-                statistics(data)
-            } else { ProgressView().frame(maxWidth: .infinity, minHeight: 190) }
-            if let issue = vm.issue { Notice(text: issue) }
-            HStack {
-                Text(tr("Updated every 30 seconds")).font(.caption).foregroundStyle(Palette.muted)
-                Spacer()
-                Button(tr("Done")) { dismiss() }.buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.cancelAction)
+            HStack(alignment: .top, spacing: Spacing.row) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(SiteDetailsModel.Tab.allCases, id: \.self) { tab in
+                            let (name, symbol) = tab.label
+                            Button {
+                                vm.tab = tab
+                            } label: {
+                                HStack(spacing: 7) {
+                                    Image(systemName: symbol).frame(width: 19)
+                                    Text(name).lineLimit(1)
+                                }.font(.controlLabel).padding(.horizontal, Spacing.compact)
+                                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                                    .foregroundStyle(vm.tab == tab ? Palette.accent : Palette.text)
+                                    .background(vm.tab == tab ? Palette.accent.opacity(0.13) : Color.clear,
+                                                in: RoundedRectangle(cornerRadius: 7))
+                                    .contentShape(Rectangle())
+                            }.buttonStyle(.plain).accessibilityAddTraits(vm.tab == tab ? .isSelected : [])
+                        }
+                    }.padding(Spacing.small)
+                }.frame(width: 145).panel()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Spacing.control) {
+                        if let issue = vm.site.issue { Notice(text: issue) }
+                        if let error = vm.report.error { Notice(text: error) }
+                        else if let data = vm.report.value {
+                            switch vm.tab {
+                            case .overview:
+                                overview(data)
+                                statistics(data)
+                            case .php:
+                                php(data)
+                                phpActions(data)
+                            case .logs:
+                                if data.statistics.explanation != nil { statistics(data) }
+                                SiteLogView(stats: data.statistics)
+                            default:
+                                SiteActions(connection: connection, vm: vm, data: data)
+                            }
+                        } else { ProgressView().frame(maxWidth: .infinity, minHeight: 190) }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(1)
+                }.id(vm.tab)
             }
+            Text(tr("Updated every 30 seconds")).font(.caption).foregroundStyle(Palette.muted)
         }
-        .sheetBody(width: 656)
-        .task { await vm.load(on: connection) }
-        .modifier(ConfirmSheetAction(action: $vm.pending, connection: connection))
+        .task(id: "\(model.refreshID)-\(web.sites.checks)-\(events)-\(releases)") {
+            await vm.load(on: connection, checks: web.sites.checks, events: events, releases: releases)
+        }
+    }
+
+    private func overview(_ data: SiteReport) -> some View {
+        let info = data.summary
+        return VStack(alignment: .leading, spacing: Spacing.control) {
+            if !data.domains.isEmpty {
+                Label(data.domains.joined(separator: " · "), systemImage: "globe")
+                    .font(.itemLabel).textSelection(.enabled)
+            }
+            if let root = data.root {
+                Label(root, systemImage: "folder").font(.codeText).textSelection(.enabled)
+            }
+            if let container = info?.container {
+                Button("Docker · " + container) {
+                    model.sections.docker.section = .containers
+                    model.sections.docker.query = container
+                    model.page = .docker
+                }.buttonStyle(ActionStyle())
+            }
+            HStack {
+                metric(tr("Runtime"), info?.runtimeName ?? "—")
+                metric("SSL", info?.certificateStatus ?? "—")
+                metric(tr("Response"), info?.response ?? "—")
+                metric(tr("Req/min"), data.statistics.rate)
+            }
+            if let pool = info?.pool, pool.live == false {
+                Notice(text: pool.title + " · " + tr("Stopped"))
+            }
+            if let values = data.statistics.minutes, !values.isEmpty {
+                Divider()
+                HStack {
+                    Text(tr("Requests per minute · last 15 minutes"))
+                    Spacer()
+                    Text(tr("Peak") + " · " + String(values.max() ?? 0)).monospacedDigit()
+                }.font(.caption).foregroundStyle(Palette.muted)
+                Sparkline(values: values.map(Double.init), cpu: false).frame(height: 52)
+                    .accessibilityElement(children: .ignore).accessibilityLabel(values.map(String.init).joined(separator: ", "))
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(Spacing.row).panel()
+    }
+
+    private func phpActions(_ data: SiteReport) -> some View {
+        HStack {
+            Button(tr("Pools")) { showPHP(data.summary?.pool, section: 0) }
+            Button(tr("FPM extensions")) { showPHP(data.summary?.pool, section: 1) }
+            Button("OPcache") { showPHP(data.summary?.pool, section: 2) }
+        }.buttonStyle(ActionStyle())
+    }
+
+    private func showPHP(_ pool: PHPDestination?, section: Int) {
+        if let pool {
+            web.php.selected = pool.version
+            if section == 2 { web.php.opcache.select(pool) }
+        }
+        web.php.poolQuery = pool?.name ?? ""
+        web.php.query = ""
+        web.php.section = section
+        web.section = .php
     }
 
     private func php(_ data: SiteReport) -> some View {
         VStack(alignment: .leading, spacing: Spacing.control) {
             HStack {
                 Text("PHP-FPM").font(.headline)
-                if let current = data.targets.first(where: { $0.endpoint == data.endpoint }) {
+                if let current = data.summary?.pool {
                     Text(current.title).fontWeight(.medium).foregroundStyle(Palette.accent)
                 }
                 Spacer()
@@ -55,8 +172,8 @@ struct SiteDetails: View {
                                 .tag(pool.id).disabled(pool.live == false || pool.endpoint == endpoint)
                         }
                     }.labelsHidden()
-                    Button(tr("Switch PHP")) { vm.propose(data, changePHP: true) }
-                        .buttonStyle(ActionStyle()).disabled(model.changing || !data.targets.contains {
+                    Button(tr("Switch PHP")) { model.propose { try vm.change(data, changePHP: true) } }
+                        .buttonStyle(ActionStyle()).disabled(vm.site.issue != nil || model.changing || !data.targets.contains {
                             $0.id == vm.selected && $0.endpoint != endpoint && $0.live != false
                         })
                 }
@@ -77,8 +194,8 @@ struct SiteDetails: View {
             }
             if let explanation = stats.explanation {
                 Text(explanation).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-                if data.canLog {
-                    Button(tr("Enable site statistics")) { vm.propose(data, changePHP: false) }
+                if data.canLog, vm.site.issue == nil {
+                    Button(tr("Enable site statistics")) { model.propose { try vm.change(data, changePHP: false) } }
                         .buttonStyle(ActionStyle()).disabled(model.changing)
                 }
             } else if let counts = stats.counts, counts.count == 5 {

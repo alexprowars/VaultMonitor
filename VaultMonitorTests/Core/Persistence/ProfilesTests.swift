@@ -4,23 +4,38 @@ import SwiftData
 
 final class ProfilesTests: XCTestCase {
     @MainActor
-    func testServerProfileCRUDInMemory() throws {
-        let schema = Schema([SavedServer.self, SSHKey.self])
-        let container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    func testSaveSearchAndRemoveProfile() throws {
+        let container = try ModelContainer(for: SavedServer.self, SSHKey.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = container.mainContext
-        var server = Server(name: "Test", host: "127.0.0.1", user: "test")
-        let record = SavedServer(server)
-        context.insert(record)
-        try context.save()
-        let query = FetchDescriptor<SavedServer>()
-        XCTAssertEqual(try context.fetch(query).first?.value, server)
-        server.port = 2200
-        server.keyID = UUID()
-        record.update(server)
-        try context.save()
-        XCTAssertEqual(try context.fetch(query).first?.value, server)
-        context.delete(record)
-        try context.save()
-        XCTAssertTrue(try context.fetch(query).isEmpty)
+        let profiles = FetchDescriptor<SavedServer>()
+        let vm = ServersViewModel()
+        let server = Server(name: "Manual", host: "debian-test")
+        _ = try vm.save(server, port: "", imported: false, profiles: [], in: context)
+        let saved = try context.fetch(profiles)
+        XCTAssertEqual(saved.map(\.value), [server])
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<SSHKey>()), 0)
+
+        var draft = server
+        draft.user = "ops"
+        draft.keyID = UUID()
+        _ = try vm.save(draft, port: "2200", imported: true, profiles: saved, in: context)
+        draft.port = 2200
+        let updated = try context.fetch(profiles)
+        XCTAssertEqual(updated.map(\.value), [draft])
+        vm.query = "OPS@debian-test:2200"
+        XCTAssertEqual(vm.filtered(updated).map(\.id), [server.id])
+        vm.query = "debian-test:2222"
+        XCTAssertTrue(vm.filtered(updated).isEmpty)
+        let name = "StartupTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(server.id.uuidString, forKey: Preferences.startupServerKey)
+        let model = Workspace(access: AppLock(defaults: defaults), preferences: defaults)
+        model.connectAtLaunch(in: context)
+        XCTAssertEqual(model.error, tr("Key unavailable"))
+        XCTAssertNil(model.connector.connecting)
+        try vm.remove(XCTUnwrap(updated.first), from: context, preferences: defaults)
+        XCTAssertNil(defaults.string(forKey: Preferences.startupServerKey))
+        XCTAssertTrue(try context.fetch(profiles).isEmpty)
     }
 }

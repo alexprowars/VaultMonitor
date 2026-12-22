@@ -84,9 +84,10 @@ final class DockerTests: XCTestCase {
         let action = try DockerTools.cleanup([row])
         XCTAssertTrue(action.destructive)
         XCTAssertTrue(action.detail.contains("backup"))
-        XCTAssertTrue(action.command.contains("class Engine"))
-        XCTAssertFalse(action.command.contains("system prune"))
-        let data = String(decoding: try XCTUnwrap(action.input), as: UTF8.self)
+        let script = String(decoding: try RemoteTool.python(.docker).source, as: UTF8.self)
+        XCTAssertTrue(script.contains("class Engine"))
+        XCTAssertFalse(script.contains("system prune"))
+        let data = String(decoding: try action.pythonRequest(.docker), as: UTF8.self)
         XCTAssertTrue(data.contains("\"action\":\"cleanup\""))
         XCTAssertTrue(data.contains("\"stamp\":\"123\""))
     }

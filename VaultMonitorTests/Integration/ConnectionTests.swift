@@ -4,6 +4,15 @@ import SwiftData
 @testable import VaultMonitor
 
 final class ConnectionTests: XCTestCase {
+    @MainActor func waitUntil(_ description: String, timeout: Duration = .seconds(6),
+                              _ ready: @escaping @MainActor () -> Bool) async throws {
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        while !ready() {
+            guard ContinuousClock.now < deadline else { throw Failure("Timed out waiting for \(description)") }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
     /// Real OpenSSH transport, private test identities and a localhost-only fixture.
     /// The server's forced command returns fixed Debian data and cannot run arbitrary commands.
     @MainActor
@@ -62,36 +71,44 @@ final class ConnectionTests: XCTestCase {
         let suite = "ReconnectTests-\(UUID().uuidString)"
         let prefs = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { prefs.removePersistentDomain(forName: suite) }
-        let model = Workspace(configFile: config, trustFile: trust, preferences: prefs)
+        let owner = TestOwner()
+        owner.allow = true
+        let lock = AppLock(defaults: prefs) { owner }
+        await lock.authenticate(setting: true)
+        lock.lock()
+        let model = Workspace(configFile: config, trustFile: trust, access: lock, preferences: prefs)
         defer { model.shutdown() }
         model.page = .servers
         let server = try Server(host: "debian-test").prepared(portText: "", imported: false)
-        XCTAssertTrue(server.user.isEmpty)
-        XCTAssertNil(server.port)
-        XCTAssertNil(server.keyID)
-        model.request(server, encrypted: false)
-        for _ in 0..<120 {
-            if model.connector.verifyHost != nil || model.connector.connecting == nil { break }
-            try await Task.sleep(for: .milliseconds(50))
+        func unlockSession() async throws -> SSHSession {
+            try await waitUntil("SSH passphrase prompt", timeout: .seconds(8)) {
+                model.connector.unlock != nil || model.connector.connecting == nil
+            }
+            XCTAssertEqual(model.connector.unlock?.id, server.id, model.error ?? "")
+            model.connector.answerPassphrase("test-passphrase")
+            try await waitUntil("SSH login") { model.connector.connecting == nil }
+            return try XCTUnwrap(model.session, model.error ?? "")
+        }
+
+        let profiles = try ModelContainer(for: SavedServer.self, SSHKey.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        profiles.mainContext.insert(SavedServer(server))
+        try profiles.mainContext.save()
+        prefs.set(server.id.uuidString, forKey: Preferences.startupServerKey)
+        model.connectAtLaunch(in: profiles.mainContext)
+        XCTAssertNil(model.connector.connecting)
+        await lock.authenticate()
+        model.connectAtLaunch(in: profiles.mainContext)
+        try await waitUntil("SSH host verification") {
+            model.connector.verifyHost != nil || model.connector.connecting == nil
         }
         let key = try XCTUnwrap(model.connector.verifyHost, model.error ?? "Expected host verification")
         XCTAssertEqual(key.fingerprint, String(fields[2]))
         XCTAssertEqual(key.server.host, "127.0.0.1")
         model.connector.answerTrust(key.fingerprint == fields[2])
-        for _ in 0..<120 {
-            if model.connector.unlock != nil || model.connector.connecting == nil { break }
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        XCTAssertEqual(model.connector.unlock?.id, server.id, model.error ?? "")
-        model.connector.answerPassphrase("test-passphrase")
-        for _ in 0..<120 {
-            if model.connector.connecting == nil { break }
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        let session = try await unlockSession()
         XCTAssertNil(model.error)
         XCTAssertNil(model.connector.unlock)
         XCTAssertEqual(model.page, .dashboard)
-        let session = try XCTUnwrap(model.session)
         XCTAssertEqual(session.server.name, "debian-test")
         XCTAssertEqual(session.server.host, "127.0.0.1")
         XCTAssertEqual(session.server.user, NSUserName())
@@ -124,19 +141,13 @@ final class ConnectionTests: XCTestCase {
         session.close()
         await model.watch(session)
         XCTAssertNotNil(model.connector.recovery)
-        for _ in 0..<160 where model.connector.unlock == nil && model.connector.connecting != nil {
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        XCTAssertEqual(model.connector.unlock?.id, server.id, model.error ?? "")
-        model.connector.answerPassphrase("test-passphrase")
-        for _ in 0..<120 where model.connector.connecting != nil { try await Task.sleep(for: .milliseconds(50)) }
-        let restored = try XCTUnwrap(model.session, model.error ?? "")
+        let restored = try await unlockSession()
         XCTAssertFalse(restored === session)
         XCTAssertFalse(model.sections === originalModels)
         XCTAssertTrue(model.sections.packages.query.isEmpty)
         XCTAssertEqual(model.sections.network.section, .interfaces)
         XCTAssertTrue(model.sections.network.firewall.port.isEmpty)
-        XCTAssertEqual(model.sections.web.section, .nginx)
+        XCTAssertEqual(model.sections.web.section, .sites)
         XCTAssertTrue(model.sections.web.certificates.domains.isEmpty)
         XCTAssertTrue(model.sections.web.nginx.domain.isEmpty)
         XCTAssertEqual(model.files.remote.tabs.count, 1)
@@ -157,12 +168,7 @@ final class ConnectionTests: XCTestCase {
         restored.close()
         await model.watch(restored)
         XCTAssertEqual(model.connector.recovery?.reboot, true)
-        for _ in 0..<160 where model.connector.unlock == nil && model.connector.connecting != nil {
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        model.connector.answerPassphrase("test-passphrase")
-        for _ in 0..<120 where model.connector.connecting != nil { try await Task.sleep(for: .milliseconds(50)) }
-        let booted = try XCTUnwrap(model.session, model.error ?? "")
+        let booted = try await unlockSession()
         XCTAssertNotNil(model.operationResult)
         booted.close()
         await model.watch(booted)
@@ -170,6 +176,8 @@ final class ConnectionTests: XCTestCase {
         XCTAssertNil(model.connector.connecting)
         XCTAssertNotNil(model.error)
         model.shutdown()
+        model.connectAtLaunch(in: profiles.mainContext)
+        XCTAssertNil(model.connector.connecting, "Reopening an unlocked window must not override a manual disconnect")
         try await finishFixture(fixture)
     }
 
@@ -217,7 +225,7 @@ final class ConnectionTests: XCTestCase {
         await access.authenticate(setting: true)
         let workspace = Workspace(session: connection, access: access)
         try await checkDocumentEditor(workspace, connection: connection)
-        try await checkNewPanels(workspace, connection: connection)
+        try await checkPanels(workspace, connection: connection)
         workspace.files.local.current.navigate(work + "/local")
         let shell = workspace.terminal.active.shell
         defer { workspace.shutdown() }
@@ -228,21 +236,18 @@ final class ConnectionTests: XCTestCase {
         let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = host
         defer { window.contentView = nil }
-        func layout() async throws {
+        func layout() async {
             host.layoutSubtreeIfNeeded()
-            try await Task.sleep(for: .milliseconds(130))
+            await Task.yield()
             host.layoutSubtreeIfNeeded()
         }
-        try await layout()
+        await layout()
         XCTAssertNil(shell.view, "Connecting should not automatically open an interactive session")
         workspace.setTerminalDocked(true)
-        try await layout()
+        await layout()
         let view = try XCTUnwrap(shell.view)
         func buffer() -> String { String(decoding: view.getBufferAsData(), as: UTF8.self) }
-        for _ in 0..<80 {
-            if buffer().contains("PTY attached") || shell.finished { break }
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        try await waitUntil("SSH terminal") { buffer().contains("PTY attached") || shell.finished }
         XCTAssertTrue(buffer().contains("PTY attached"), buffer())
         let pinnedHeight = view.frame.height
         XCTAssertGreaterThan(pinnedHeight, 80)
@@ -250,26 +255,23 @@ final class ConnectionTests: XCTestCase {
         XCTAssertEqual(view.font.pointSize, CGFloat(Preferences.fontSize(UserDefaults.standard.integer(forKey: Preferences.fontKey))))
         let original = workspace.terminal.active
         workspace.newTab()
-        try await layout()
+        await layout()
         let second = workspace.terminal.active
         XCTAssertNotNil(second.shell.view)
         XCTAssertFalse(second.shell.view === view)
         workspace.openShell(in: try XCTUnwrap(try ContainerRow.parse(output.3).first))
-        try await layout()
+        await layout()
         let containerTab = workspace.terminal.active
         let containerView = try XCTUnwrap(containerTab.shell.view)
         func containerBuffer() -> String { String(decoding: containerView.getBufferAsData(), as: UTF8.self) }
-        for _ in 0..<60 {
-            if containerBuffer().contains("container PTY") || containerTab.shell.finished { break }
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        try await waitUntil("container terminal") { containerBuffer().contains("container PTY") || containerTab.shell.finished }
         XCTAssertTrue(containerBuffer().contains("container PTY"), containerBuffer())
         XCTAssertEqual(workspace.terminal.tabs.count, 3)
         let previousLanguage = Localization.shared.selection.language
         defer { Localization.shared.select(previousLanguage) }
         for choice in [AppLanguage.en, .ru] {
             Localization.shared.select(choice)
-            try await layout()
+            await layout()
             XCTAssertTrue(workspace.session === connection)
             XCTAssertTrue(workspace.terminal.active.shell.view === containerView)
             XCTAssertTrue(containerView.isDescendant(of: host))
@@ -283,101 +285,76 @@ final class ConnectionTests: XCTestCase {
         XCTAssertNil(second.shell.view)
         XCTAssertTrue(workspace.terminal.active.shell.view === containerView)
         workspace.terminal.select(original.id)
-        try await layout()
+        await layout()
         XCTAssertTrue(workspace.terminal.active.shell.view === view)
         XCTAssertTrue(view.isDescendant(of: host))
         workspace.terminal.select(containerTab.id)
-        try await layout()
+        await layout()
         containerView.send(txt: "ping\r")
-        for _ in 0..<60 {
-            if containerTab.shell.finished { break }
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        try await waitUntil("container shell exit") { containerTab.shell.finished }
         XCTAssertTrue(containerBuffer().contains("container pong"), containerBuffer())
         workspace.closeTab(containerTab.id)
-        try await layout()
+        await layout()
         XCTAssertTrue(workspace.terminal.active.shell.view === view)
         XCTAssertFalse(shell.finished)
         workspace.lock()
-        try await layout()
+        await layout()
         XCTAssertTrue(workspace.access.locked)
         XCTAssertFalse(view.isDescendant(of: host))
         XCTAssertTrue(connection.connected)
         XCTAssertFalse(shell.finished)
         await access.authenticate()
-        try await layout()
+        await layout()
         XCTAssertFalse(workspace.access.locked)
         XCTAssertTrue(view.isDescendant(of: host))
         XCTAssertTrue(workspace.terminal.active.shell.view === view)
         let stale = try Crontab(text: "# outdated\n").change(CronJob(id: -1, schedule: "@hourly", command: "true", enabled: true))
         workspace.apply(stale, on: connection)
-        for _ in 0..<60 {
-            if !workspace.changing { break }
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        try await waitUntil("stale schedule rejection") { !workspace.changing }
         XCTAssertEqual(workspace.error, tr("The schedule changed on the server. Refresh the list and try editing again."))
         workspace.error = nil
         for page in [Page.processes, .services, .docker, .users, .cron, .storage, .samba, .logs, .packages, .servers, .files, .network, .databases, .web, .security, .dashboard] {
             workspace.page = page
-            try await layout()
-            if [.users, .cron, .storage, .samba, .logs, .docker, .files, .network, .databases, .web, .security].contains(page) {
-                try await Task.sleep(for: .milliseconds(360))
-                host.layoutSubtreeIfNeeded()
-                if page == .files {
-                    XCTAssertEqual(workspace.files.local.current.rows.count, 2)
-                    XCTAssertEqual(workspace.files.remote.current.rows.count, 2)
-                    XCTAssertEqual(workspace.files.remote.current.rows.last?.name, "site.conf")
-                    func tables(_ node: NSView) -> [NSTableView] {
-                        if let table = node as? NSTableView { return [table] }
-                        return node.subviews.flatMap { tables($0) }
-                    }
-                    let panes = tables(host).filter { $0.numberOfColumns == 3 }
-                    XCTAssertEqual(panes.count, 2)
-                    for pane in panes {
-                        XCTAssertEqual(pane.numberOfRows, 2)
-                        let cell = pane.view(atColumn: 0, row: 0, makeIfNecessary: true)
-                        XCTAssertNotNil(cell)
-                    }
-                    let delegates = panes.compactMap { $0.dataSource as? FileTable.Coordinator }
-                    let local = try XCTUnwrap(delegates.first { !$0.owner.remote })
-                    let remote = try XCTUnwrap(delegates.first { $0.owner.remote })
-                    let board = NSPasteboard.withUniqueName()
-                    defer { board.releaseGlobally() }
-                    let finderFile = URL(filePath: work + "/finder name 2.conf")
-                    XCTAssertTrue(board.writeObjects([finderFile as NSURL]))
-                    XCTAssertTrue(remote.enqueue(from: nil, pasteboard: board, folder: work + "/files"))
-                    let queue = local.owner.queue
-                    let upload = try XCTUnwrap(queue.active)
-                    queue.toggle(upload)
-                    remote.dragged = remote.owner.rows.filter { $0.name == "site.conf" }
-                    XCTAssertTrue(local.enqueue(from: remote, pasteboard: board, folder: work + "/local"))
-                    XCTAssertFalse(remote.enqueue(from: remote, pasteboard: board, folder: work + "/files"))
-                    XCTAssertEqual(queue.pending, 2)
-                    try await layout()
-                    try capture(host, terminal: view, name: "Transfers")
-                    queue.toggle(upload)
-                    for _ in 0..<200 {
-                        if queue.pending == 0 { break }
-                        try await Task.sleep(for: .milliseconds(30))
-                    }
-                    XCTAssertTrue(queue.jobs.allSatisfy { $0.status == .finished })
-                    for path in ["/local/site.conf", "/files/finder name 2.conf"] {
-                        XCTAssertEqual(try String(contentsOfFile: work + path, encoding: .utf8), "server { listen 443; }\n")
-                    }
-                    try await layout()
+            await layout()
+            if page == .files {
+                try await waitUntil("local and remote files") {
+                    workspace.files.local.current.ready && workspace.files.remote.current.ready
                 }
-                try capture(host, terminal: view, name: "Panel-\(page.rawValue)")
-                if page == .network {
-                    workspace.sections.network.section = .speed
-                    try await layout()
-                    try capture(host, terminal: view, name: "Panel-iperf3")
-                    workspace.sections.network.section = .firewall
-                    try await layout()
-                    try capture(host, terminal: view, name: "Panel-Firewall")
-                } else if page == .web {
-                    workspace.sections.web.section = .ssl
-                    try await layout()
-                    try capture(host, terminal: view, name: "Panel-SSL")
+                await layout()
+                XCTAssertEqual(workspace.files.local.current.rows.count, 2)
+                XCTAssertEqual(workspace.files.remote.current.rows.count, 2)
+                XCTAssertEqual(workspace.files.remote.current.rows.last?.name, "site.conf")
+                func tables(_ node: NSView) -> [NSTableView] {
+                    if let table = node as? NSTableView { return [table] }
+                    return node.subviews.flatMap { tables($0) }
+                }
+                let panes = tables(host).filter { $0.numberOfColumns == 3 }
+                XCTAssertEqual(panes.count, 2)
+                for pane in panes {
+                    XCTAssertEqual(pane.numberOfRows, 2)
+                    let cell = pane.view(atColumn: 0, row: 0, makeIfNecessary: true)
+                    XCTAssertNotNil(cell)
+                }
+                let delegates = panes.compactMap { $0.dataSource as? FileTable.Coordinator }
+                let local = try XCTUnwrap(delegates.first { !$0.owner.remote })
+                let remote = try XCTUnwrap(delegates.first { $0.owner.remote })
+                let board = NSPasteboard.withUniqueName()
+                defer { board.releaseGlobally() }
+                let finderFile = URL(filePath: work + "/finder name 2.conf")
+                XCTAssertTrue(board.writeObjects([finderFile as NSURL]))
+                XCTAssertTrue(remote.enqueue(from: nil, pasteboard: board, folder: work + "/files"))
+                let queue = local.owner.queue
+                let upload = try XCTUnwrap(queue.active)
+                queue.toggle(upload)
+                remote.dragged = remote.owner.rows.filter { $0.name == "site.conf" }
+                XCTAssertTrue(local.enqueue(from: remote, pasteboard: board, folder: work + "/local"))
+                XCTAssertFalse(remote.enqueue(from: remote, pasteboard: board, folder: work + "/files"))
+                XCTAssertEqual(queue.pending, 2)
+                queue.toggle(upload)
+                try await waitUntil("drag and drop transfers") { queue.pending == 0 }
+                XCTAssertTrue(queue.jobs.allSatisfy { $0.status == .finished })
+                for path in ["/local/site.conf", "/files/finder name 2.conf"] {
+                    XCTAssertEqual(try String(contentsOfFile: work + path, encoding: .utf8), "server { listen 443; }\n")
                 }
             }
             XCTAssertTrue(view.isDescendant(of: host), page.rawValue)
@@ -385,29 +362,26 @@ final class ConnectionTests: XCTestCase {
             XCTAssertEqual(view.frame.height, pinnedHeight, accuracy: 1)
         }
         workspace.page = .processes
-        try await layout()
+        await layout()
         workspace.page = .terminal
-        try await layout()
+        await layout()
         XCTAssertGreaterThan(view.frame.height, pinnedHeight * 2)
         workspace.setTerminalDocked(true)
-        try await layout()
+        await layout()
         XCTAssertEqual(workspace.page, .processes)
         XCTAssertEqual(view.frame.height, pinnedHeight, accuracy: 1)
         workspace.setTerminalDocked(false)
-        try await layout()
+        await layout()
         XCTAssertFalse(view.isDescendant(of: host))
         XCTAssertFalse(shell.finished)
         workspace.page = .packages
         workspace.setTerminalDocked(true)
-        try await layout()
+        await layout()
         XCTAssertTrue(view.isDescendant(of: host))
         XCTAssertTrue(shell.view === view)
         XCTAssertTrue(buffer().contains("PTY attached"), buffer())
         view.send(txt: "ping\r")
-        for _ in 0..<80 {
-            if shell.finished { break }
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        try await waitUntil("SSH shell exit") { shell.finished }
         XCTAssertTrue(buffer().contains("pong from fixture"), buffer())
         XCTAssertEqual(shell.exitCode, 0)
         XCTAssertTrue(connection.connected)

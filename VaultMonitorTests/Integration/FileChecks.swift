@@ -22,16 +22,15 @@ extension ConnectionTests {
         window.contentView = host
         defer { window.contentView = nil; workspace.files.editor = nil }
         host.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(150))
         func findEditor(_ view: NSView) -> NSTextView? {
             if let editor = view as? NSTextView { return editor }
             for child in view.subviews { if let editor = findEditor(child) { return editor } }
             return nil
         }
+        try await waitUntil("document editor") { findEditor(host) != nil }
         let editor = try XCTUnwrap(findEditor(host))
         XCTAssertEqual(editor.string, text)
         XCTAssertNotNil(editor.textLayoutManager?.renderingAttributesValidator)
-        try capture(host, name: "CodeEditor")
         let updated = text.replacingOccurrences(of: "listen 80;", with: "listen 8080;")
         editor.string = updated
         editor.didChangeText()
@@ -42,9 +41,9 @@ extension ConnectionTests {
         XCTAssertTrue(workspace.files.editor === draft)
         XCTAssertEqual(workspace.files.editor?.text, updated)
         draft.reviewChanges()
-        try await Task.sleep(for: .milliseconds(150))
-        host.layoutSubtreeIfNeeded()
-        try capture(host, name: "CodeReview")
+        let lines = try XCTUnwrap(draft.review)
+        XCTAssertEqual(lines.filter { $0.after == nil }.map(\.text), ["    listen 80;"])
+        XCTAssertEqual(lines.filter { $0.before == nil }.map(\.text), ["    listen 8080;"])
     }
 
     @MainActor func checkFiles(_ connection: SSHSession, work: String) async throws {
@@ -116,20 +115,13 @@ extension ConnectionTests {
         try await Task.sleep(for: .milliseconds(1650))
         XCTAssertEqual(try Data(contentsOf: URL(filePath: path)), doc.original)
         await lock.authenticate()
-        for _ in 0..<90 {
-            if edit.lastSent != nil || edit.error != nil { break }
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        try await waitUntil("external editor upload") { edit.lastSent != nil || edit.error != nil }
         XCTAssertNotNil(edit.lastSent, edit.error ?? "")
         XCTAssertEqual(try Data(contentsOf: URL(filePath: path)), bytes)
         let conflict = Data("edit on server".utf8)
         try conflict.write(to: URL(filePath: path))
         try Data("local edit".utf8).write(to: edit.url, options: .atomic)
-        for _ in 0..<90 {
-            if edit.error != nil { break }
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        XCTAssertNotNil(edit.error)
+        try await waitUntil("external editor conflict") { edit.error != nil }
         XCTAssertFalse(edit.stop())
         XCTAssertEqual(try Data(contentsOf: URL(filePath: path)), conflict)
         XCTAssertEqual(try Data(contentsOf: edit.url), Data("local edit".utf8))
@@ -163,11 +155,7 @@ extension ConnectionTests {
         try await Task.sleep(for: .milliseconds(80))
         XCTAssertEqual(queue.jobs.last?.status, .queued)
         queue.toggle(first)
-        for _ in 0..<200 {
-            if queue.pending == 0 { break }
-            try await Task.sleep(for: .milliseconds(30))
-        }
-        XCTAssertEqual(queue.pending, 0)
+        try await waitUntil("queued transfers") { queue.pending == 0 }
         XCTAssertTrue(queue.jobs.allSatisfy { $0.status == .finished && $0.total == $0.completed })
         XCTAssertEqual(try String(contentsOfFile: work + "/roundtrip/nginx.conf", encoding: .utf8), "server { listen 443; }\n")
         try await FileStore.perform(connection) { store in

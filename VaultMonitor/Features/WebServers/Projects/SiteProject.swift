@@ -5,8 +5,20 @@ struct SiteStatistics: Decodable, Sendable {
     let counts: [Int]?
     let bytes, skipped: Int?
     let limited, hasExclusions: Bool?
+    let minutes: [Int]?
+    let partialMinute: Bool?
+    struct Event: Decodable, Sendable {
+        let time: TimeInterval?
+        let status: Int
+        let request: String
+    }
+    let events: [Event]?
 
     var count: Int { counts?.reduce(0, +) ?? 0 }
+    var rate: String {
+        guard let last = minutes?.last else { return "—" }
+        return (partialMinute == true ? "≥" : "") + String(last)
+    }
     var explanation: String? {
         switch issue {
         case nil: nil
@@ -26,11 +38,25 @@ struct SiteReport: Decodable, Sendable {
     let canLog: Bool
     let statistics: SiteStatistics
     let targets: [PHPDestination]
+    let summary: SiteIdentity?
+    let database: SiteDatabaseLink?
+    let metadataError: Bool?
+    let releases: SiteReleases?
 }
 
-struct SiteDeletionPreview: Decodable, Sendable {
-    let revision: String
-    let domains: [String]
+struct SiteReleases: Decodable, Sendable {
+    struct Release: Codable, Equatable, Sendable {
+        let name, revision: String
+    }
+    let link, active, revision: String
+    let choices: [Release]
+}
+
+struct SiteDatabaseLink: Codable, Sendable {
+    let engine, name: String
+    var user, revision: String?
+    var postgres: Bool { engine == "postgres" }
+    var dump: DumpTarget { DumpTarget(engine: postgres ? .postgres : .mysql, target: name) }
 }
 
 struct WebRequest: Encodable, Sendable {
@@ -42,19 +68,33 @@ struct WebRequest: Encodable, Sendable {
     var domain, root: String?
     var tls, terms: Bool?
     struct DatabaseLogin: Encodable, Sendable {
-        let name, password: String
+        let name: String
+        let password: String?
     }
 
     var email, database, dbName: String?
     var dbLogin: DatabaseLogin?
+    var paths: [String]?
+    var probe, events, linkDatabase: Bool?
+    var binding: SiteDatabaseLink?
+    var linkRevision: String?
+    var releases: Bool?
+    var release: SiteReleases.Release?
+    var options: SiteOptions?
+    var certificate: String?
+    var domains: [String]?
+    var previewRevision, basicPassword, wpPassword: String?
+
+    var cleanup: [String:String]?
+    var confirmation: String?
 
     func read<T: Decodable & Sendable>(_ type: T.Type, on connection: SSHSession) async throws -> T {
-        let response = try await connection.execute(RemoteTool.python(.web), timeout: 30, input: JSONEncoder().encode(self))
+        let response = try await connection.execute(RemoteTool.python(.web), timeout: action == "prepareDelete" ? 140 : 30, input: JSONEncoder().encode(self))
         return try JSONDecoder().decode(type, from: Data(response.utf8))
     }
 
     func change(title: String, detail: String, success: String) throws -> RemoteChange {
         try RemoteChange(title: title, detail: detail, command: RemoteTool.python(.web), destructive: action == "delete",
-                         input: JSONEncoder().encode(self), success: success, timeout: action == "create" ? 600 : 150)
+                         input: JSONEncoder().encode(self), success: success, timeout: action == "create" ? 1200 : action == "delete" ? 900 : 150)
     }
 }

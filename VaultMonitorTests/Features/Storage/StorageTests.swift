@@ -24,7 +24,7 @@ final class StorageTests: XCTestCase {
             XCTAssertTrue(change.destructive)
             XCTAssertTrue(change.detail.contains(action.id))
             XCTAssertTrue(change.detail.contains("/dev/sdb1"))
-            let input = try XCTUnwrap(change.input)
+            let input = try change.pythonRequest(.partition)
             let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: input) as? [String:Any])
             XCTAssertEqual(body["unmount"] as? Bool, true)
             XCTAssertEqual(body["path"] as? String, action.id)
@@ -41,7 +41,7 @@ final class StorageTests: XCTestCase {
         let mounted = partition(["/mnt/media"])
         vm.units.value = [unit("mount", status: "inactive"), unit("automount")]
         let start = try XCTUnwrap(vm.partitionActions(for: partition([])).first)
-        let input = try XCTUnwrap(start.change().input)
+        let input = try start.change().pythonRequest(.partition)
         let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: input) as? [String:Any])
         XCTAssertEqual(body["operation"] as? String, "start")
         XCTAssertEqual((body["unit"] as? [String:Any])?["name"] as? String, "mnt-media.mount")
@@ -98,13 +98,13 @@ final class StorageTests: XCTestCase {
         let raw = #"{"name":"mnt-data.automount","what":"","where":"/mnt/data","device":"","boot":"disabled","loaded":true,"status":"inactive","file":"/etc/systemd/system/mnt-data.automount"}"#
         let row = try JSONDecoder().decode(MountUnit.self,from:Data(raw.utf8))
         for (boot,operation) in [(true,"enable"),(false,"start")] {
-            let input = try XCTUnwrap(row.change(autostart:boot).input)
+            let input = try row.change(autostart:boot).pythonRequest(.partition)
             let json = try XCTUnwrap(JSONSerialization.jsonObject(with: input) as? [String:Any])
             XCTAssertEqual(json["operation"] as? String,operation)
             XCTAssertEqual((json["unit"] as? [String:Any])?["where"] as? String,"/mnt/data")
         }
         let request = PartitionRequest(device:"sdc1",uuid:"a1-b2",filesystem:"ext4",path:"/mnt/data",unmount:false,readOnly:true,method:"automount")
-        let input = try XCTUnwrap(request.change().input)
+        let input = try request.change().pythonRequest(.partition)
         XCTAssertTrue(String(decoding:input,as:UTF8.self).contains("automount"))
     }
 }

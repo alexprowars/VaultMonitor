@@ -74,8 +74,8 @@ struct VaultMonitorApp: App {
         )) {
             if let server = model.session?.server, !model.access.locked {
                 Text(server.name)
-                Text("CPU  \(Format.percent(model.history.latest?.cpu))")
-                Text("RAM  \(model.history.latest.map { Format.capacity($0.memoryUsed, $0.memoryTotal) } ?? "—")")
+                Label(Format.percent(model.history.latest?.cpu), systemImage: "cpu")
+                Label(model.history.latest.map { Format.capacity($0.memoryUsed, $0.memoryTotal) } ?? "—", systemImage: "memorychip")
                 Divider()
                 Button(tr("Open VaultMonitor")) {
                     NSApp.activate()
@@ -84,8 +84,12 @@ struct VaultMonitorApp: App {
                 Button(tr("Refresh")) { model.refreshID = UUID() }
             }
         } label: {
-            Text(verbatim: MenuMetrics.title(model.history.latest, locked: model.access.locked))
-                .monospacedDigit()
+            let title = MenuMetrics.title(model.history.latest, locked: model.access.locked)
+            if metricsVisible, let image = MenuMetrics.icon(model.history.latest) {
+                Image(nsImage: image).accessibilityLabel(Text(verbatim: title))
+            } else {
+                Text(verbatim: title)
+            }
         }
     }
 }

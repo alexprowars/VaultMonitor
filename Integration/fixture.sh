@@ -1,24 +1,58 @@
 #!/bin/sh
 # ForceCommand for the offline UI integration test. Never evaluate client input.
+# Consume the script as opaque bytes, then match the JSON body.
+case "$SSH_ORIGINAL_COMMAND" in
+  'python3 -I -c '*)
+    bytes=${SSH_ORIGINAL_COMMAND##* }
+    case "$bytes" in ''|*[!0-9]*) exit 126 ;; esac
+    request=$(tail -c "+$((bytes + 1))") || exit 126
+    ;;
+esac
 case "$SSH_ORIGINAL_COMMAND" in
   *'VM_SOFTWARE_V1'*)
     printf '%s\n' 'ID=ubuntu' 'VERSION_ID="24.04"' 'pkg=nginx' 'pkg=certbot' 'pkg=python3-certbot-nginx' 'pkg=docker.io' 'pkg=docker-compose-v2' 'pkg=samba' 'pkg=samba-common-bin' 'pkg=samba-vfs-modules' 'pkg=acl' 'pkg=fail2ban' 'pkg=ufw' 'pkg=smartmontools' 'pkg=mariadb-server' 'pkg=redis-server' 'pkg=postgresql' 'pkg=cron' 'pkg=iperf3' 'pkg=python3' 'pkg=php8.4-fpm' 'pkg=libfcgi-bin' 'pkg=iproute2' 'pkg=dmidecode' 'VM_SOFTWARE_END' ;;
-  'python3 -I -c '*'def web_project('*)
+  'python3 -I -c '*' SupervisorTool '*)
+    case "$request" in
+      *'"action":"list"'*) printf '%s\n' '[{"id":"vaultmonitor-shop.example.org:vaultmonitor-shop.example.org-queue","state":"RUNNING","pid":2351,"detail":"0:02:45"},{"id":"vaultmonitor-shop.example.org:vaultmonitor-shop.example.org-scheduler","state":"RUNNING","pid":2352,"detail":"0:02:46"},{"id":"mailer","state":"STOPPED","detail":"Dec 22 09:14 AM"},{"id":"reports:worker_01","state":"FATAL","detail":"Exited too quickly"}]' ;;
+      *'"action":"logs"'*) printf '%s\n' '"Queue ready"' ;;
+      *) exit 126 ;;
+    esac ;;
+  'python3 -I -c '*' WebTool '*)
     targets='[{"version":"8.4","name":"shop","endpoint":"unix:/run/php/shop.sock","live":true},{"version":"8.3","name":"www","endpoint":"unix:/run/php/php8.3-fpm.sock","live":true}]'
-    case "$(cat)" in
+    case "$request" in
+        *'"action":"catalog"'*) printf '{"targets":%s,"versions":["8.4","8.3"],"certificates":["example.org"],"ports":[{"name":"api","port":8080}],"http2":true,"http3":false,"wordpress":false,"node":true,"composer":false,"supervisor":false}\n' "$targets" ;;
+        *'"action":"certificate"'*'www.shop.example.org'*|*'www.shop.example.org'*'"action":"certificate"'*)
+            printf '%s\n' '{"names":["*.example.org"],"uncovered":["www.shop.example.org"]}' ;;
+        *'"action":"certificate"'*) printf '%s\n' '{"names":["*.example.org"],"uncovered":[]}' ;;
+        *'"action":"preview"'*) printf '%s\n' '{"revision":"preview-v1","files":[{"path":"/etc/nginx/sites-available/shop.example.org.conf","text":"server { server_name shop.example.org; }"}]}' ;;
         *'"action":"targets"'*) printf '%s\n' "$targets" ;;
-        *'"action":"prepareDelete"'*) printf '%s\n' '{"revision":"file/link","domains":["shop.example.org"]}' ;;
-        *'"action":"report"'*) printf '{"revision":"v1","domains":["shop.example.org"],"root":"/srv/shop/public","endpoint":"unix:/run/php/shop.sock","canLog":false,"statistics":{"path":"/var/log/nginx/shop.access.log","counts":[0,8321,170,60,8],"bytes":141563002,"skipped":0,"limited":false,"hasExclusions":true},"targets":%s}\n' "$targets" ;;
+        *'"action":"prepareDelete"'*) printf '%s\n' '{"revision":"file/link","domains":["shop.example.org"],"unlink":true,"items":[{"id":"database","target":"MySQL · shop","revision":"mysql1"},{"id":"dbUser","target":"MySQL · shop_user@localhost","revision":"login1"},{"id":"certificate","target":"/etc/letsencrypt/live/example.org/fullchain.pem","reason":"shared"},{"id":"pool","target":"PHP 8.5 · shop","revision":"fpm1"},{"id":"supervisor","target":"vaultmonitor-shop.example.org · queue, scheduler","revision":"sup1"},{"id":"files","target":"/home/dev/www/shop","revision":"folder1"}]}' ;;
+        *'"action":"sites"'*) cat <<'JSON'
+{
+"/etc/nginx/sites-available/default":{"summary":{"domains":[],"runtime":"static","root":"/var/www/html","tls":false},"statistics":{"issue":"shared"}},
+"/etc/nginx/sites-available/dev/shop/api.conf":{"summary":{"domains":["api.example.org"],"runtime":"proxy","port":80,"tls":false},"statistics":{"issue":"off"}},
+"/etc/nginx/sites-available/dev/site.conf":{"summary":{"domains":["dev.example.org"],"runtime":"php","tls":false,"port":80,"status":502,"milliseconds":12},"statistics":{"counts":[0,301,4,0,10],"bytes":943212,"minutes":[16]}},
+"/etc/nginx/sites-available/example.org":{"summary":{"domains":["example.org"],"runtime":"static","tls":false},"statistics":{"issue":"inherited"}},
+"/etc/nginx/sites-available/prod/site.conf":{"summary":{"domains":["shop.example.org","www.shop.example.org"],"runtime":"php","pool":{"version":"8.4","name":"shop","endpoint":"unix:/run/php/shop.sock","live":true},"tls":true,"certificate":"shop.example.org","expires":1811113661,"status":200,"milliseconds":42,"port":443},"statistics":{"counts":[0,8321,170,60,8],"minutes":[211],"bytes":141563002}}
+}
+JSON
+            ;;
+        *'"action":"report"'*)
+            events=null
+            releases=null
+            case "$request" in *'"events":true'*) events='[{"time":1797713661,"status":200,"request":"GET /shop"}]' ;; esac
+            case "$request" in *'"releases":true'*) releases='{"link":"/srv/shop/current","active":"v2","revision":"release","choices":[{"name":"v2","revision":"second"},{"name":"v1","revision":"first"}]}' ;; esac
+            printf '{"revision":"v1","domains":["shop.example.org"],"root":"/srv/shop/current/public","endpoint":"unix:/run/php/shop.sock","canLog":false,"summary":{"domains":["shop.example.org"],"root":"/srv/shop/current/public","runtime":"php","pool":{"version":"8.4","name":"shop","endpoint":"unix:/run/php/shop.sock","live":true},"port":443,"tls":true,"status":200,"milliseconds":42,"certificate":"shop.example.org","expires":1811113661},"database":{"engine":"mysql","name":"shop","user":"shop_user","revision":"r1"},"releases":%s,"statistics":{"path":"/var/log/nginx/shop.access.log","counts":[0,8321,170,60,8],"minutes":[90,110,98,118,180,210,160,119,145,111,131,145,185,170,211],"bytes":141563002,"skipped":0,"limited":false,"hasExclusions":true,"events":%s},"targets":%s}\n' "$releases" "$events" "$targets" ;;
         *) exit 1 ;;
     esac ;;
-  'python3 -I -c '*'def cache_request('*)
-    case "$(cat)" in
+  'python3 -I -c '*' OPcacheTool '*)
+    case "$request" in
         *'"action":"targets"'*) printf '%s\n' '[{"version":"8.4","name":"www","endpoint":"unix:/run/php/php8.4-fpm.sock","live":true}]' ;;
         *'"action":"status"'*) printf '%s\n' '{"enabled":true,"used":30000000,"free":77000000,"wasted":41000,"scripts":823,"keys":901,"capacity":16229,"hits":72111,"misses":882,"ratio":98.79,"full":false,"pending":false}' ;;
         *) exit 1 ;;
     esac ;;
-  'python3 -I -c '*'def configuration_request('*)
-    case "$(cat)" in
+  'python3 -I -c '*' ConfigTool '*)
+    case "$request" in
         *'"action":"list"'*) printf '%s\n' '[{"id":"abc","path":"/etc/nginx/sites-available/dev/shop.example.org.conf","kind":"nginx","size":941,"time":1797713661},{"id":"def","path":"/srv/demo/compose.yaml","kind":"compose","size":390,"time":1797713234}]' ;;
         *'"action":"projects"'*) printf '%s\n' '[{"name":"demo","directory":"/srv/demo","files":["/srv/demo/compose.yaml"]}]' ;;
         *) exit 1 ;;
@@ -38,27 +72,23 @@ case "$SSH_ORIGINAL_COMMAND" in
   'systemctl --no-ask-password --no-block poweroff') exit 0 ;;
   *'VM_HARDWARE'*)
     printf '%s\n' '{"board":"ASRock Rack · X570D4U","bios":"AMI · 3.40 · 04/12/2026","cpu":"AMD Ryzen 7 5700G","cpus":16,"architecture":"x86_64","memory":"33554432000","modules":["DIMM_A2 · 16 GB · DDR4 · 3200 MT/s · Micron","DIMM_B2 · 16 GB · DDR4 · 3200 MT/s · Micron"]}' ;;
-  'python3 -I -c '*'def mount_units('*)
-    cat >/dev/null
+  'python3 -I -c '*' PartitionTool '*)
     printf '%s\n' '[{"name":"mnt-media.mount","what":"/dev/disk/by-uuid/2f74-9a65","device":"/dev/sdb1","where":"/mnt/media","boot":"enabled","loaded":true,"status":"active","file":"/etc/systemd/system/mnt-media.mount"},{"name":"srv-archive.automount","what":"","where":"/srv/archive","device":"","boot":"enabled","loaded":true,"status":"active","file":"/etc/systemd/system/srv-archive.automount"},{"name":"srv-archive.mount","what":"/dev/disk/by-uuid/be22-59c4","device":"/dev/sdc1","where":"/srv/archive","boot":"disabled","loaded":true,"status":"inactive","file":"/etc/systemd/system/srv-archive.mount"}]' ;;
-  'python3 -I -c '*'def repositories('*)
-    cat >/dev/null
+  'python3 -I -c '*' RepositoryTool '*)
     printf '%s\n' '[{"path":"/etc/apt/sources.list.d/debian.sources","revision":"r1","text":"Types: deb\nURIs: https://deb.debian.org/debian\nSuites: trixie trixie-updates\nComponents: main non-free-firmware","line":0,"enabled":true},{"path":"/etc/apt/sources.list.d/debian.sources","revision":"r1","text":"Types: deb\nURIs: https://deb.debian.org/debian-security\nSuites: trixie-security\nComponents: main","line":6,"enabled":true},{"path":"/etc/apt/sources.list.d/docker.list","revision":"r2","text":"# deb https://download.docker.com/linux/debian trixie stable","line":0,"enabled":false}]' ;;
   'redis-cli -e --raw INFO memory') printf 'used_memory:31899100\r\nused_memory_rss:40000241\r\nused_memory_peak:51000100\r\nmem_fragmentation_ratio:1.26\r\n' ;;
-  'python3 -I -c '*'def fpm_pools('*)
-    case "$(cat)" in
+  'python3 -I -c '*' FPMTool '*)
+    case "$request" in
       *'"version":"8.3"'*) printf '%s\n' '{"version":"8.3","pools":[],"users":["www-data"],"groups":["www-data"]}'; exit 0 ;;
     esac
     printf '%s\n' '{"version":"8.4","pools":[{"file":"www.conf","line":4,"name":"www","revision":"r1","editable":true,"shared":false,"fields":{"user":"www-data","group":"www-data","listen":"/run/php/php8.4-fpm.sock","listen.owner":"www-data","listen.group":"www-data","pm":"dynamic","pm.max_children":"5","pm.min_spare_servers":"1","pm.start_servers":"2","pm.max_spare_servers":"3"}},{"file":"api.conf","name":"api","line":1,"revision":"r2","editable":true,"shared":false,"fields":{"user":"api","group":"web","listen":"127.0.0.1:9065","pm":"ondemand","pm.max_children":"12","pm.process_idle_timeout":"10s","php_admin_value[memory_limit]":"256M"}}],"users":["api","www-data"],"groups":["web","www-data"]}' ;;
   *'for dir in /etc/php/'*)
     printf 'version 8.3 1 0 1 0 0\nmodule pdo 1\nversion 8.4 1 1 1 1 1\npool www.conf\npool api.conf\nmodule curl 1\nmodule intl 0\nmodule mbstring 1\nmodule opcache 1\n'
     ;;
-  'python3 -I -c '*'def smb_connections('*)
-    cat >/dev/null
+  'python3 -I -c '*' SambaStatus '*)
     printf '%s\n' '[{"id":"a","session":"317","tree":"415","pid":"3028","client":"MacBook-Pro","address":"192.0.2.17","user":"alex","group":"staff","share":"Media","since":"2026-12-19T13:07:00.123456+00:00","dialect":"SMB3_11","encryption":{"degree":"full","cipher":"AES-128-GCM"},"signing":{"degree":"full","cipher":"AES-128-GMAC"},"files":["Photos/IMG_0421.heic · R"],"locks":[],"incomplete":false,"canDisconnect":true},{"id":"b","session":"533","tree":"942","pid":"3075","client":"Mac-mini","address":"192.0.2.21","user":"anna","group":"design","share":"Design","since":"2026-12-19T13:07:00.123456+00:00","dialect":"SMB3_11","encryption":{"degree":"none","cipher":"-"},"signing":{"degree":"full","cipher":"AES-128-GMAC"},"files":["Vault.sketch · RW"],"locks":["Vault.sketch · W · 0 + 1"],"incomplete":false,"canDisconnect":true}]' ;;
-  'python3 -I -c '*'def samba_inventory('*)
-    input=$(cat)
-    case "$input" in
+  'python3 -I -c '*' SambaTool '*)
+    case "$request" in
       *'"action":"inventory"'*) printf '%s\n' '{"revision":"v1","serverOptions":{"ea support":"yes","server smb encrypt":"if_required","fruit:aapl":"yes","fruit:resource":"file","fruit:veto_appledouble":"no","vfs objects":"catia fruit streams_xattr","delete veto files":"yes","veto files":"/.AppleDB/.AppleDouble/.AppleDesktop/._*/.DS_Store/Thumbs.db/.@__thumb/","valid users":"@smbgroup"},"settingsEditable":true,"admin":true,"guest":"nobody","mdns":true,"running":true,"system":["anna","alex","build"],"groups":["staff","media","design","smbgroup"],"users":[{"name":"alex","uid":1000,"locked":false,"groups":["media","design"]},{"name":"anna","uid":1001,"locked":false,"groups":["media"]},{"name":"build","uid":1002,"locked":true,"groups":[]}],"shares":[{"name":"Media","editable":true,"days":30,"overrides":["valid users","force user","force group"],"options":{"force user":"alex","force group":"+media","path":"/srv/media","available":"yes","browseable":"yes","guest ok":"no","read only":"no","vfs objects":"fruit streams_xattr recycle","valid users":"@media","fruit:time machine":"no","fruit:time machine max size":"","fruit:metadata":"stream","recycle:repository":".recycle/%U","recycle:keeptree":"yes","recycle:touch_mtime":"yes"}},{"name":"Design","editable":true,"days":0,"options":{"path":"/srv/design","available":"yes","browseable":"yes","guest ok":"no","read only":"no","vfs objects":"fruit streams_xattr","valid users":"@design","fruit:time machine":"no","fruit:time machine max size":"","fruit:metadata":"stream","recycle:repository":"","recycle:keeptree":"no","recycle:touch_mtime":"no"}},{"name":"Time Machine","editable":true,"days":0,"options":{"path":"/srv/time-machine","available":"yes","browseable":"yes","guest ok":"no","read only":"no","vfs objects":"fruit streams_xattr","valid users":"alex","fruit:time machine":"yes","fruit:time machine max size":"500G","fruit:metadata":"stream","recycle:repository":"","recycle:keeptree":"no","recycle:touch_mtime":"no"}},{"name":"Public","editable":true,"days":0,"options":{"path":"/srv/public","available":"yes","browseable":"yes","guest ok":"yes","read only":"yes","vfs objects":"","valid users":"","fruit:time machine":"no","fruit:time machine max size":"","fruit:metadata":"stream","recycle:repository":"","recycle:keeptree":"no","recycle:touch_mtime":"no"}},{"name":"Archive","editable":true,"days":0,"overrides":[],"options":{"path":"/mnt/archive","available":"no","browseable":"no","guest ok":"no","read only":"yes","vfs objects":"","valid users":"@smbgroup","fruit:time machine":"no","fruit:time machine max size":"","fruit:metadata":"stream","recycle:repository":"","recycle:keeptree":"no","recycle:touch_mtime":"no"}}]}' ;;
       *'"action":"check"'*) printf '%s\n' '{"user":{"name":"alex","uid":1000,"locked":false,"groups":["media","design"]},"identity":"alex","primaryGroup":"media","modes":5,"directory":true,"groups":["media","design"]}' ;;
       *'"action":"backups"'*) printf '%s\n' '[{"name":"MacBook Pro.sparsebundle","bytes":146022788000,"modified":1797539400},{"name":"Mac mini.backupbundle","bytes":61782301412,"modified":1797439422}]' ;;
@@ -67,9 +97,8 @@ case "$SSH_ORIGINAL_COMMAND" in
       *) exit 126 ;;
     esac
     ;;
-  'python3 -I -c '*'def list_items(report, singular)'*)
-    input=$(cat)
-    case "$input" in
+  'python3 -I -c '*' DockerTools '*)
+    case "$request" in
       *'"action":"resources"'*) printf '%s\n' '{"cpu":1500000000,"memory":1073741824,"swap":2147483648,"quota":0,"period":0,"health":"healthy","failures":0,"checks":[{"time":"2026-12-19T13:03:00.00123Z","exit":0},{"time":"2026-12-19T13:03:30.00123Z","exit":0}]}' ;;
       *'"action":"scan"'*) printf '%s\n' '[{"kind":"image","key":"sha256:0123","stamp":"7","name":"nginx:1.26","bytes":123410000},{"kind":"container","key":"a914","stamp":"6","name":"build-job","bytes":5222100},{"kind":"volume","key":"archive","stamp":"3","name":"archive","bytes":1687234567},{"kind":"network","key":"123","stamp":"1","name":"frontend-old","bytes":0}]' ;;
       *'"action":"list"'*) printf '%s\n' '[{"name":"etc","kind":"directory","mode":"755","size":4096},{"name":"bin","kind":"link","mode":"777","size":7},{"name":"usr","kind":"directory","mode":"755","size":4096},{"name":"docker-entrypoint.sh","kind":"file","mode":"755","size":12345}]' ;;
@@ -77,9 +106,8 @@ case "$SSH_ORIGINAL_COMMAND" in
       *) exit 126 ;;
     esac
     ;;
-  'python3 -I -c '*'def redis_acl(req)'*)
-    input=$(cat)
-    case "$input" in
+  'python3 -I -c '*' DatabaseTool '*)
+    case "$request" in
       *'"action":"metadata"'*) printf '%s\n' '[{"name":"app:settings","kind":"hash","ttl":-1,"bytes":4100},{"name":"cache:categories","kind":"string","ttl":234,"bytes":8400},{"name":"cache:articles","kind":"list","ttl":80,"bytes":158143}]' ;;
       *'"action":"accounts"'*) printf '%s\n' '[{"name":"web-app","commands":"-@all +get +ttl +set","enabled":true}]' ;;
       *'"action":"list"'*) printf '%s\n' '{"path":"/home/ops/.local/share/vaultmonitor/dumps","files":[{"name":"mysql-app_db-20261217-152200Z-290ac8a7.sql","stamp":"1.0","size":1815622,"modified":1797539400}]}' ;;

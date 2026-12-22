@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftData
 
 @MainActor @Observable
 final class Workspace {
@@ -81,7 +82,8 @@ final class Workspace {
         do { pendingChange = try make() } catch { self.error = error.localizedDescription }
     }
 
-    func apply(_ change: RemoteChange, on connection: SSHSession, completion: @escaping @MainActor () -> Void = {}) {
+    func apply(_ change: RemoteChange, on connection: SSHSession, onSuccess: (@MainActor (String) -> Void)? = nil,
+               completion: @escaping @MainActor () -> Void = {}) {
         guard session === connection, !changing, !access.locked else { return }
         changing = true
         pendingChange = nil
@@ -107,6 +109,7 @@ final class Workspace {
                     operationFinderURL = change.finderURL
                     operationResult = title + (change.showOutput && !output.isEmpty ? "\n\n" + String(output.suffix(2048)) : "")
                 }
+                onSuccess?(output)
                 if case .details = inspection { inspection = nil }
                 refreshID = UUID()
             } catch {
@@ -151,6 +154,7 @@ final class Workspace {
         }
     }
     private let preferences: UserDefaults
+    private var startupHandled = false
     private var afterDisconnect: Server?
     private var nextKeyEncrypted = false
 
@@ -166,6 +170,28 @@ final class Workspace {
         guard session != nil, !access.locked else { return }
         if page == .terminal { page = pageBeforeTerminal }
         terminalDocked = visible
+    }
+
+    func connectAtLaunch(in context: ModelContext) {
+        guard !startupHandled, !access.locked else { return }
+        startupHandled = true
+        guard session == nil, connector.connecting == nil,
+              let value = preferences.string(forKey: Preferences.startupServerKey),
+              let id = UUID(uuidString: value) else { return }
+        do {
+            guard let profile = try context.fetch(FetchDescriptor<SavedServer>(predicate: #Predicate { $0.id == id })).first else {
+                preferences.removeObject(forKey: Preferences.startupServerKey)
+                return
+            }
+            var encrypted = false
+            if let keyID = profile.keyID {
+                guard let key = try context.fetch(FetchDescriptor<SSHKey>(predicate: #Predicate { $0.id == keyID })).first else {
+                    throw Failure(tr("Key unavailable"))
+                }
+                encrypted = key.encrypted
+            }
+            request(profile.value, encrypted: encrypted)
+        } catch { self.error = error.localizedDescription }
     }
 
     func request(_ server: Server, encrypted: Bool) {

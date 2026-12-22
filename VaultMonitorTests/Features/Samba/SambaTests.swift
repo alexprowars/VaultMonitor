@@ -78,6 +78,6 @@ final class SambaTests: XCTestCase {
         let request = SambaRequest(action: "password", user: "alex", password: secret)
         let change = try request.change("Reset", "alex")
         XCTAssertFalse((change.command + change.detail + change.title).contains(secret))
-        XCTAssertTrue(String(decoding: try XCTUnwrap(change.input), as: UTF8.self).contains(secret))
+        XCTAssertTrue(String(decoding: try change.pythonRequest(.samba), as: UTF8.self).contains(secret))
     }
 }

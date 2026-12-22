@@ -9,6 +9,9 @@ struct PackagesView: View {
     @State private var installing = false
     @State private var action: Debian.PackageAction?
 
+    private var busy: Bool { model.changing || model.packageJob != nil }
+    private var upgradesDisabled: Bool { busy || vm.records.loading || vm.records.error != nil }
+
     var body: some View {
         VStack(spacing: 15) {
             HStack(spacing: Spacing.control) {
@@ -24,32 +27,56 @@ struct PackagesView: View {
                     .buttonStyle(ActionStyle())
                 Button { vm.packageName = ""; installing = true } label: { Label(tr("Install"), systemImage: "plus") }
                     .buttonStyle(ActionStyle(primary: true))
-            }
+            }.disabled(busy)
             HStack {
                 Picker(tr("Packages"), selection: $vm.updates) {
                     Text(tr("Installed · \(String(vm.records.value?.count ?? 0))")).tag(false)
-                    Text(tr("Updates · \(String(vm.records.value?.filter { $0.update != nil }.count ?? 0))")).tag(true)
+                    Text(tr("Updates · \(String(vm.updateCount))")).tag(true)
                 }.panelTabStyle().frame(width: 350)
-                Spacer()
+                Spacer(minLength: 0)
                 if vm.records.loading { ProgressView().controlSize(.small) }
-                Text(tr("From the local APT index")).foregroundStyle(Palette.muted).font(.callout)
+                ViewThatFits(in: .horizontal) {
+                    Text(tr("From the local APT index")).font(.callout).fixedSize()
+                    Image(systemName: "info.circle").help(tr("From the local APT index"))
+                }.foregroundStyle(Palette.muted)
+                if vm.updates {
+                    Button { action = vm.upgradeBatch } label: {
+                        Label(vm.upgradeLabel, systemImage: "arrow.up.circle")
+                    }.buttonStyle(ActionStyle(primary: true)).fixedSize()
+                        .disabled(busy || vm.upgradeBatch == nil)
+                }
             }
             if let error = vm.records.error { Notice(text: error) }
             Table(vm.filtered, selection: $vm.selection) {
-                TableColumn(tr("Package"), value: \.name).width(min: 124, ideal: 200)
-                TableColumn(tr("Version"), value: \.version)
+                TableColumn(tr("Package")) { row in
+                    HStack(spacing: Spacing.compact) {
+                        if vm.updates {
+                            Toggle(row.name, isOn: Binding(get: { vm.checked.contains(row.id) }, set: { selected in
+                                if selected { vm.checked.insert(row.id) } else { vm.checked.remove(row.id) }
+                            })).labelsHidden().toggleStyle(.checkbox).disabled(upgradesDisabled)
+                        }
+                        Text(verbatim: row.name).lineLimit(1).help(row.name)
+                    }
+                }.width(min: 124, ideal: 160)
+                TableColumn(tr("Version")) { row in
+                    Text(verbatim: row.version).lineLimit(1).truncationMode(.middle).help(row.version)
+                }.width(min: 72, ideal: 124)
                 TableColumn(tr("Architecture"), value: \.architecture).width(94)
                 TableColumn(tr("Update")) { row in
                     if let update = row.update {
                         Button { action = .upgrade(row.name) } label: {
-                            Label(update, systemImage: "arrow.up.circle").foregroundStyle(Palette.accent).lineLimit(1)
+                            Label(update, systemImage: "arrow.up.circle")
+                                .foregroundStyle(Palette.accent).lineLimit(1).truncationMode(.middle)
                         }.buttonStyle(.plain).help(tr("Upgrade to \(update)"))
+                            .accessibilityLabel(tr("Upgrade \(row.name)") + " · " + update)
+                            .disabled(upgradesDisabled)
                     } else { Text("—").foregroundStyle(Palette.muted) }
-                }
+                }.width(min: 78, ideal: 139)
                 TableColumn("") { row in
                     HStack(spacing: 0) {
                         IconButton("point.3.connected.trianglepath.dotted", tr("Dependencies")) { dependencies = row }
                         IconButton("trash", tr("Remove \(row.name)")) { action = .remove(row.name) }
+                            .disabled(busy)
                     }
                 }.width(69)
             }
@@ -79,15 +106,29 @@ struct PackagesView: View {
             Button(tr("Next")) { action = .install(vm.packageName.trimmingCharacters(in: .whitespaces)) }
                 .disabled(vm.packageName.isEmpty)
         } message: { Text(tr("Enter the exact package name from the APT repository.")) }
-        .alert((action?.title ?? "") + "?", isPresented: .init(get: { action != nil }, set: { if !$0 { action = nil } })) {
+        .alert((action?.title ?? "") + "?", isPresented: .init(get: { action != nil }, set: { if !$0 { action = nil } }),
+               presenting: action) { action in
             Button(tr("Cancel"), role: .cancel) {}
             Button(tr("Run")) {
-                guard let action else { return }
+                guard !busy else { return }
                 do { model.packageJob = try vm.job(action) }
                 catch { model.error = error.localizedDescription }
             }
-        } message: {
-            Text(tr("An APT terminal will open on \(connection.server.name). You may need to enter your sudo password."))
+        } message: { action in
+            Text(confirmation(for: action))
         }
+    }
+
+    private func confirmation(for action: Debian.PackageAction) -> String {
+        var lines = [tr("An APT terminal will open on \(connection.server.name). You may need to enter your sudo password.")]
+        if case .upgradeSelected(let names) = action, names.count > 1 {
+            lines.insert(names.prefix(8).joined(separator: ", ") + (names.count > 8 ? "…" : ""), at: 0)
+        }
+        switch action {
+        case .upgradeAll, .upgradeSelected:
+            lines.append(tr("APT will use the local index. Updates may install dependencies and restart services."))
+        default: break
+        }
+        return lines.joined(separator: "\n\n")
     }
 }

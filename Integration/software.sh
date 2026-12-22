@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 for image in ubuntu:26.04 ubuntu:24.04 debian:trixie-slim; do
     echo "Testing $image"
-    COPYFILE_DISABLE=1 tar --no-xattrs -cf - VaultMonitor/Features/Packages/ServerSoftware.swift VaultMonitor/Features/SSL/Scripts/CertificateTool.py Integration/SoftwareContainerTests.py |
+    COPYFILE_DISABLE=1 tar --no-xattrs -cf - VaultMonitor/Features/Packages/ServerSoftware.swift VaultMonitor/Features/SSL/Scripts/*.py Integration/CertificateFixture.py Integration/SoftwareContainerTests.py |
         docker run --rm --init -i -e VM_DISPOSABLE_SOFTWARE=1 "$image" sh -ec '
             cd /tmp
             tar -xf -

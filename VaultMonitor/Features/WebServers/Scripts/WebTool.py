@@ -5,19 +5,34 @@ import shutil
 os.environ["PATH"] = os.environ.get("PATH", "") + ":/snap/bin"
 
 WWW = (Path("/var/www"), Path("/srv"))
+HOMES = Path("/home")
 CERTS = Path("/etc/letsencrypt/live")
+
+
+def web_directory(path):
+    if any(path != base and path.is_relative_to(base) for base in WWW):
+        return True
+    if not path.is_relative_to(HOMES):
+        return False
+    parts = path.relative_to(HOMES).parts
+    # Never publish a whole home or create one for a mistyped username.
+    return (len(parts) >= 2 and parts[1] == "www"
+            and re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,254}", parts[0])
+            and all(re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,254}", p) for p in parts[2:])
+            and (HOMES / parts[0]).is_dir())
 
 
 def reload_web():
     checked(["systemctl", "--no-ask-password", "reload", "nginx"], "RELOAD")
 
 
-def verify_pool(target):
+def verify_pool(target, check=True):
     version = target["version"]
     config_require(PHP_VERSION.fullmatch(version), "POOL")
     matches = [p for p in php_targets(version) if p["name"] == target["name"] and p["endpoint"] == target["endpoint"]]
     config_require(len(matches) == 1 and matches[0]["live"] is not False, "POOL")
-    checked(["/usr/sbin/php-fpm" + version, "-t"], "POOL")
+    if check:
+        checked(["/usr/sbin/php-fpm" + version, "-t"], "POOL")
     return matches[0]["endpoint"]
 
 
@@ -58,176 +73,73 @@ def project_edit(req, path, data, st):
             raise
 
 
-def site_links(folder, site):
-    # Include custom names and nested links, without descending into directory
-    # symlinks. An unreadable directory must abort the check.
-    with os.scandir(folder) as entries:
-        for entry in entries:
-            candidate = Path(entry.path)
-            if entry.is_symlink():
-                if candidate.resolve() == site:
-                    yield candidate
-            elif entry.is_dir(follow_symlinks=False):
-                yield from site_links(candidate, site)
-
-
-def project_delete(req, path, data, st):
-    enabled = NGINX / "sites-enabled"
-    config_require(enabled.resolve() == enabled and enabled.is_dir(), "SITE_CHANGED")
-    links = list(site_links(enabled, path))
-    config_require(len(links) <= 1 and req.get("enabled") is bool(links), "SITE_CHANGED")
-    link = links[0] if links else None
-    config_require(req.get("link") == (str(link) if link else None), "SITE_CHANGED")
-    files = [(path, st)]
-    if link:
-        info = link.lstat()
-        config_require(stat.S_ISLNK(info.st_mode) and link.resolve() == path, "SITE_CHANGED")
-        files.insert(0, (link, info))
-    revision = "/".join(site_stamp(info) for _, info in files)
-    if req["action"] == "prepareDelete":
-        return dict(revision=revision, domains=site_layout(data.decode())["domains"])
-    config_require(req.get("revision") == revision, "SITE_CHANGED")
-
-    # Stage the original inodes outside both include directories. This retains
-    # ownership, ACLs and even the exact relative link if validation fails.
-    with configuration_backup(path, "nginx", data, st), tempfile.TemporaryDirectory(
-            dir=NGINX, prefix=".vaultmonitor-") as directory:
-        staged = []
-        reloading = False
-        try:
-            for source, info in files:
-                config_require(source.parent.resolve() == source.parent and
-                               site_stamp(source.lstat()) == site_stamp(info), "SITE_CHANGED")
-                saved = Path(directory) / str(len(staged))
-                source.rename(saved)
-                staged.append((saved, source))
-                config_require(os.path.samestat(saved.lstat(), info), "SITE_CHANGED")
-            checked(["/usr/sbin/nginx", "-t"], "NGINX")
-            if link:
-                reloading = True
-                reload_web()
-        except BaseException:
-            try:
-                for saved, source in reversed(staged):
-                    # Never replace a new file created by another administrator.
-                    os.link(saved, source, follow_symlinks=False)
-                if reloading:
-                    reload_web()
-            except BaseException:
-                config_require(False, "ROLLBACK")
-            raise
-
-
-def site_template(domain, root, endpoint=None, tls=False, challenge=False):
-    challenge_block = """
-    location ^~ /.well-known/acme-challenge/ { try_files $uri =404; }""" if challenge else ""
-    if tls:
-        cert = CERTS / domain
-        start = f"""server {{
-    listen 80;
-    server_name {domain};
-    root {root};
-    access_log {LOGS}/{domain}.access.log combined;{challenge_block}
-    location / {{ return 301 https://{domain}$request_uri; }}
-}}
-
-server {{
-    listen 443 ssl;
-    ssl_certificate {cert}/fullchain.pem;
-    ssl_certificate_key {cert}/privkey.pem;"""
-    else:
-        start = "server {\n    listen 80;"
-    php = r"""
-    location ~* \.php(?:/|$) { return 404; }"""
-    index, fallback = "index.html", "=404"
-    if endpoint:
-        index, fallback = "index.php index.html", "/index.php?$query_string"
-        php = rf"""
-    location ~ \.php$ {{
-        try_files $uri =404;
-        include fastcgi.conf;
-        fastcgi_pass {endpoint};
-    }}
-    location ~* \.php(?:/|$) {{ return 404; }}"""
-    if Path("/proc/net/if_inet6").exists():
-        start = start.replace("listen 80;", "listen 80;\n    listen [::]:80;").replace(
-            "listen 443 ssl;", "listen 443 ssl;\n    listen [::]:443 ssl;")
-    return (start + f"""
-    server_name {domain};
-    root {root};
-    index {index};
-    access_log {LOGS}/{domain}.access.log combined;
-    error_log {LOGS}/{domain}.error.log;{challenge_block if not tls else ""}
-    location / {{ try_files $uri $uri/ {fallback}; }}
-    location ~ /\\. {{ deny all; }}{php}
-}}
-""").encode()
-
-
-def request_certificate(domain, root, email):
-    checked_args = ["certbot", "certonly", "--webroot", "-w", str(root), "-d", domain, "--cert-name", domain,
-                    "--non-interactive", "--agree-tos", "-m", email, "--deploy-hook", "systemctl reload nginx"]
-    result = subprocess.run(checked_args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+def request_certificate(plan):
+    args = ["certbot", "certonly", "--webroot", "-w", str(plan.challenge), "--cert-name", plan.domain,
+            "--non-interactive", "--agree-tos", "-m", plan.req["email"], "--deploy-hook", "systemctl reload nginx"]
+    for name in plan.names:
+        args += ["-d", name]
+    result = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, timeout=300)
     config_require(result.returncode == 0, "CERT")
 
 
 def create_project(req, path):
-    domain = req["domain"]
-    config_require(HOST.fullmatch(domain) and len(domain) <= 200 and path.name == domain + ".conf", "SITE")
-    root = clean_path(req["root"])
-    config_require(any(root != base and root.is_relative_to(base) for base in WWW)
-                   and re.fullmatch(r"/[a-zA-Z0-9_./-]+", str(root)) and
-                   all(not p.startswith(".") for p in root.parts), "ROOT")
-    link = NGINX / "sites-enabled" / "-".join(path.relative_to(NGINX / "sites-available").parts)
-    config_require(link.parent.resolve() == link.parent and len(link.name.encode()) <= 255
-                   and not os.path.lexists(link) and not os.path.lexists(path), "EXISTS")
+    plan = SitePlan(req, path)
+    if req["action"] == "preview":
+        return plan.preview()
+    if "options" in req:
+        config_require(req.get("previewRevision") == plan.preview()["revision"], "SITE_CHANGED")
     dump = checked(["/usr/sbin/nginx", "-T"], "NGINX", capture=True)
     for _, key, args, _ in directives(dump.stdout.decode("utf8", "replace")):
         if key == "server_name":
-            config_require(all(m[0].strip("\"'").lower() != domain.lower() for m in args), "EXISTS")
-    config_require(not any((LOGS / (domain + suffix)).is_symlink() for suffix in (".access.log", ".error.log")), "SITE")
-    endpoint = verify_pool(req["target"]) if req.get("target") else None
+            config_require(all(m[0].strip("\"'").lower() not in plan.names for m in args), "EXISTS")
+    config_require(not any((LOGS / (plan.domain + suffix)).is_symlink() for suffix in (".access.log", ".error.log")), "SITE")
     config_require(req.get("database") or req.get("dbLogin") is None, "DB_USER")
     database = SiteDatabase(req) if req.get("database") else None
-    tls = req["tls"]
-    if tls:
-        config_require(req.get("terms") is True and re.fullmatch(r"[a-zA-Z0-9_+.][a-zA-Z0-9_+.-]*@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}", req["email"])
-                       and not os.path.lexists(CERTS / domain) and shutil.which("certbot"), "CERT")
-    created, installed, linked, reloading = [], None, False, False
+    setup = SiteSetup(plan)
+    installed, linked, reloading = None, False, False
     try:
-        for folder in [*reversed(root.parents), root]:
-            if folder.exists():
-                config_require(folder.is_dir() and folder.resolve() == folder, "ROOT")
-            else:
-                folder.mkdir(mode=0o755)
-                created.append(folder)
-        installed = publish(path, site_template(domain, root, endpoint, challenge=tls), None, None)
-        link.symlink_to(path)
+        setup.prepare()
+        if plan.kind == "wordpress":
+            setup.wordpress(database)
+        elif plan.laravel:
+            plan.laravel.install(setup, database)
+        setup.start_services()
+        first = render_site(plan, challenge_only=True) if plan.issue else plan.text
+        installed = publish(path, first.encode(), None, None)
+        plan.link.symlink_to(path)
         linked = True
         config_require(nginx_check(path), "SITE")
         reloading = True
         reload_web()
-        if tls:
-            request_certificate(domain, root, req["email"])
-            installed = publish(path, site_template(domain, root, endpoint, True, True), installed, None)
+        if plan.issue:
+            request_certificate(plan)
+            installed = publish(path, plan.text.encode(), installed, None)
             config_require(nginx_check(path), "SITE")
             reload_web()
-        # Provision the application login and database only after the site is live.
         if database:
-            database.create()
+            remember = req.get("linkDatabase") is True
+            if remember:
+                save_link(path, plan.names, dict(engine=database.engine, name=database.name,
+                                                user=(database.login or {}).get("name")), None)
+            if plan.kind != "wordpress" and not plan.laravel:
+                try:
+                    database.create()
+                except BaseException:
+                    if remember:
+                        site_record(path, plan.names).unlink()
+                    raise
+        setup.undo.pop_all()
     except BaseException:
         try:
-            if linked:
-                config_require(link.is_symlink() and os.readlink(link) == str(path), "CHANGED")
-                link.unlink()
-            if installed:
-                publish(path, None, installed, None)
-            if reloading:
-                reload_web()
-            for folder in reversed(created):
-                with contextlib.suppress(OSError):
-                    folder.rmdir()
+            with setup.undo:
+                if linked:
+                    config_require(plan.link.is_symlink() and os.readlink(plan.link) == str(path), "CHANGED")
+                    plan.link.unlink()
+                if installed:
+                    publish(path, None, installed, None)
+                if reloading:
+                    reload_web()
         except BaseException:
             config_require(False, "ROLLBACK_WEB")
         raise
@@ -235,14 +147,29 @@ def create_project(req, path):
 
 def web_project(req):
     action = req["action"]
+    if action == "catalog":
+        return wizard_catalog()
+    if action == "certificate":
+        validate_domains(req["domains"])
+        return check_certificate(req["certificate"], req["domains"], inspect=True)
     if action == "targets":
         return php_targets()
+    if action == "sites":
+        return site_dashboard(req)
     path = target(dict(kind="nginx", path=req["path"]))
+    if action == "preview":
+        return create_project(req, path)
     if action == "report":
         data, st = current_file(path)
         config_require(data is not None, "CHANGED")
-        return site_report(path, data, st)
-    config_require(action in ("create", "switch", "log", "prepareDelete", "delete"))
+        result = site_report(path, data, st, req.get("events") is True, req.get("probe") is True)
+        if req.get("releases") is True:
+            try:
+                result["releases"] = release_inventory(site_layout(data.decode()))
+            except (OSError, RuntimeError):
+                result["releases"] = None
+        return result
+    config_require(action in ("create", "switch", "log", "prepareDelete", "delete", "database", "release"))
     with contextlib.ExitStack() as stack:
         for directory in (NGINX, path.parent):
             lock = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
@@ -255,6 +182,11 @@ def web_project(req):
             config_require(data is not None, "SITE_CHANGED")
             return project_delete(req, path, data, st)
         config_require(data is not None, "CHANGED")
+        if action == "database":
+            config_require(site_stamp(st) == req["revision"], "CHANGED")
+            return save_link(path, site_layout(data.decode())["domains"], req.get("binding"), req.get("linkRevision"))
+        if action == "release":
+            return switch_release(req, path, data, st)
         return project_edit(req, path, data, st)
 
 

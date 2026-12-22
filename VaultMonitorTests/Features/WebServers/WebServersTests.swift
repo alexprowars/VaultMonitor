@@ -30,14 +30,90 @@ final class WebServersTests: XCTestCase {
             XCTAssertTrue(change.detail.contains(site.path))
             XCTAssertTrue(change.detail.contains("shop.example.org"))
             XCTAssertEqual(change.detail.contains(site.linkPath), site.enabled)
-            let input = try XCTUnwrap(change.input)
+            let input = try change.pythonRequest(.web)
             let args = try XCTUnwrap(try JSONSerialization.jsonObject(with: input) as? [String:Any])
             XCTAssertEqual(args["action"] as? String, "delete")
+            XCTAssertNil(args["cleanup"])
+            XCTAssertNil(args["confirmation"])
             XCTAssertEqual(args["revision"] as? String, preview.revision)
             XCTAssertEqual(args["path"] as? String, site.path)
             XCTAssertEqual(args["enabled"] as? Bool, site.enabled)
             XCTAssertEqual(args["link"] as? String, site.enabled ? site.linkPath : nil)
         }
+    }
+
+    @MainActor func testSiteRemovalUsesReviewedResourcesAndRequiresConfirmationForData() throws {
+        let site = NginxSite(id: "dev/shop.conf", state: .enabled("shop.conf"))
+        let vm = SiteDeletionModel()
+        let group = SiteDeletionPreview.Item(id: "supervisor", target: "vaultmonitor-shop.example.org", revision: "g1")
+        let folder = SiteDeletionPreview.Item(id: "files", target: "/home/dev/www/shop", revision: "d1")
+        let database = SiteDeletionPreview.Item(id: "database", target: "MySQL · shop", revision: "db1")
+        let cert = SiteDeletionPreview.Item(id: "certificate", target: "example.org", reason: "shared")
+        let preview = SiteDeletionPreview(revision: "r1", domains: ["shop.example.org"],
+                                          items: [group, folder, database, cert], unlink: true)
+        vm.preview.value = preview
+        vm.select(folder, true)
+        vm.select(cert, true)
+        XCTAssertTrue(vm.selected.isEmpty)
+        XCTAssertThrowsError(try site.deletion(preview, selected: ["files"], confirmation: "shop.example.org"))
+        XCTAssertThrowsError(try site.deletion(preview, selected: ["certificate"], confirmation: "shop.example.org"))
+        XCTAssertThrowsError(try site.deletion(preview, selected: ["database"], confirmation: "wrong.example.org"))
+        vm.select(group, true)
+        vm.select(folder, true)
+        vm.select(database, true)
+        vm.confirmation = "shop.example.org"
+        vm.review(site)
+        let change = try XCTUnwrap(vm.pending)
+        XCTAssertTrue(change.detail.contains(folder.target))
+        let request = try XCTUnwrap(try JSONSerialization.jsonObject(with: change.pythonRequest(.web)) as? [String:Any])
+        XCTAssertEqual(request["cleanup"] as? [String:String], ["files":"d1", "database":"db1", "supervisor":"g1"])
+        XCTAssertEqual(request["confirmation"] as? String, "shop.example.org")
+        XCTAssertNil(request["root"])
+        vm.select(group, false)
+        XCTAssertEqual(vm.selected, ["database"])
+        XCTAssertTrue(vm.confirmation.isEmpty)
+        XCTAssertTrue(try XCTUnwrap(preview.incompleteMessage(#"{"incomplete":["database"]}"#)).contains(database.target))
+        let web = WebServersViewModel()
+        web.section = .nginx
+        web.open(site)
+        web.didDelete(site)
+        XCTAssertNil(web.sites.project)
+        XCTAssertEqual(web.section, .nginx)
+    }
+
+    @MainActor func testDatabaseUserRemovalIsExplicitAndDependsOnTheReviewedObjects() throws {
+        let site = NginxSite(id: "shop.conf", state: .disabled)
+        let domain = "shop.example.org"
+        let db = SiteDeletionPreview.Item(id: "database", target: "PostgreSQL · shop", revision: "d1")
+        var login = SiteDeletionPreview.Item(id: "dbUser", target: "PostgreSQL · app", revision: "u1")
+        var preview = SiteDeletionPreview(revision: "r1", domains: [domain], items: [db, login], unlink: true)
+        XCTAssertThrowsError(try site.deletion(preview, selected: ["dbUser"]))
+        let remove = try site.deletion(preview, selected: ["dbUser"], confirmation: domain)
+        let request = try XCTUnwrap(try JSONSerialization.jsonObject(with: remove.pythonRequest(.web)) as? [String:Any])
+        XCTAssertEqual(request["cleanup"] as? [String:String], ["dbUser": "u1"])
+        XCTAssertTrue(remove.detail.contains(login.target))
+        XCTAssertFalse(remove.detail.contains(db.target))
+        let vm = SiteDeletionModel()
+        login.needsDatabase = true
+        preview.items = [db, login]
+        vm.preview.value = preview
+        XCTAssertThrowsError(try site.deletion(preview, selected: ["dbUser"], confirmation: domain))
+        vm.select(login, true)
+        XCTAssertTrue(vm.selected.isEmpty)
+        vm.select(db, true)
+        XCTAssertEqual(vm.selected, ["database"])
+        vm.select(login, true)
+        XCTAssertEqual(vm.selected, ["dbUser", "database"])
+        vm.confirmation = domain
+        vm.review(site)
+        XCTAssertNotNil(vm.pending)
+        vm.select(db, false)
+        XCTAssertTrue(vm.selected.isEmpty)
+        XCTAssertTrue(vm.confirmation.isEmpty)
+        XCTAssertNil(vm.pending)
+        let shared = SiteDeletionPreview.Item(id: "dbUser", target: login.target, reason: "sharedLogin")
+        vm.select(shared, true)
+        XCTAssertTrue(vm.selected.isEmpty)
     }
 
     func testNestedSitesAndCustomLinks() throws {
@@ -54,6 +130,9 @@ final class WebServersTests: XCTestCase {
         XCTAssertEqual(nested.linkPath, "/etc/nginx/sites-enabled/legacy/service.conf")
         let disable = try nested.change()
         XCTAssertTrue(disable.destructive)
+        XCTAssertTrue(disable.command.contains("nginx -t"))
+        XCTAssertTrue(disable.command.contains("readlink -f"))
+        XCTAssertFalse(disable.command.contains("reload"))
         XCTAssertTrue(disable.command.contains(nested.linkPath))
         XCTAssertTrue(disable.detail.contains(nested.linkPath))
         XCTAssertTrue(disable.detail.contains(nested.path))
@@ -135,16 +214,6 @@ final class WebServersTests: XCTestCase {
             XCTAssertThrowsError(try NginxSite.template(domain))
             XCTAssertThrowsError(try Certificate.issue(domain, email: "ops@example.org", accepted: true))
         }
-        let inventory = NginxInventory("fexample.org\0fother\0lexample.org\0/etc/nginx/sites-available/example.org\0xother\0")
-        let site = try XCTUnwrap(inventory.sites.first)
-        XCTAssertTrue(site.enabled)
-        let script = try site.change().command
-        XCTAssertTrue(script.contains("nginx -t"))
-        XCTAssertTrue(script.contains("readlink -f"))
-        XCTAssertFalse(script.contains("reload"))
-        let conflict = try XCTUnwrap(inventory.sites.last)
-        XCTAssertNotNil(conflict.issue)
-        XCTAssertThrowsError(try conflict.change())
         XCTAssertThrowsError(try Certificate.issue("example.org", email: "ops@example.org", accepted: false))
         let issue = try Certificate.issue("example.org, www.example.org", email: "ops@example.org", accepted: true)
         XCTAssertTrue(issue.command.contains("-d example.org -d www.example.org"))

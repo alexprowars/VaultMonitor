@@ -119,7 +119,7 @@
 		AC1000000000000000000025 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -127,7 +127,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_FILE = "VaultMonitor-Info.plist";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to local servers over SSH and discover Time Machine shares via Bonjour.";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.vaultmonitor.mac;
 				PRODUCT_NAME = VaultMonitor;
 			};
@@ -147,7 +147,7 @@
 		AC1000000000000000000026 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -155,7 +155,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_FILE = "VaultMonitor-Info.plist";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to local servers over SSH and discover Time Machine shares via Bonjour.";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.vaultmonitor.mac;
 				PRODUCT_NAME = VaultMonitor;
 			};

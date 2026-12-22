@@ -1,12 +1,22 @@
 import SwiftUI
+import SwiftData
 
 struct MonitoringSettings: View {
+    @Query(sort: \SavedServer.name) private var servers: [SavedServer]
+    @AppStorage(Preferences.startupServerKey) private var startupServer = ""
     @AppStorage("autoReconnect") private var autoReconnect = true
     @AppStorage(Preferences.menuKey) private var showMenuMetrics = true
     @AppStorage(Preferences.refreshKey) private var seconds = Preferences.defaultInterval
 
     var body: some View {
         SettingsGroup(title: "SSH") {
+            Picker(tr("Connect at launch"), selection: $startupServer) {
+                Text(tr("Off")).tag("")
+                ForEach(servers) { profile in
+                    Text(profile.name + " · " + profile.value.address).tag(profile.id.uuidString)
+                }
+            }.lineLimit(1).disabled(servers.isEmpty)
+            Divider()
             Toggle(tr("Automatically reconnect after a lost SSH connection"), isOn: $autoReconnect)
         }
         SettingsGroup(title: tr("Menu Bar")) {

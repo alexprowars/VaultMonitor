@@ -41,6 +41,14 @@ final class OPcacheModel {
     var endpoints = Feed<[PHPDestination]>()
     private var current = ""
 
+    func select(_ pool: PHPDestination) {
+        if current != pool.version {
+            endpoints.reset()
+            current = pool.version
+        }
+        selected = pool.id
+    }
+
     func loadTargets(_ version: String, on connection: SSHSession, revision: UUID) async {
         if current != version {
             endpoints.reset()

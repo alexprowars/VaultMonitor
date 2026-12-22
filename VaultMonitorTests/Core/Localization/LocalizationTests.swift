@@ -1,6 +1,5 @@
 import XCTest
-import SwiftUI
-import SwiftData
+import Observation
 @testable import VaultMonitor
 
 @MainActor
@@ -70,7 +69,16 @@ final class LocalizationTests: XCTestCase {
         XCTAssertTrue(SettingsSection.terminal.matches("Размер шрифта"))
         XCTAssertTrue(SettingsSection.security.matches("touch id"))
         XCTAssertFalse(SettingsSection.monitoring.matches("touch id"))
+        let changed = expectation(description: "Settings title observes language changes")
+        let title = withObservationTracking {
+            SettingsSection.general.title
+        } onChange: {
+            changed.fulfill()
+        }
+        XCTAssertEqual(title, "Основные")
         localization.select(.en)
+        wait(for: [changed], timeout: 1)
+        XCTAssertEqual(SettingsSection.general.title, "General")
         XCTAssertEqual(Page.dashboard.title, "Overview")
         XCTAssertEqual(DockerSection.volumes.title, "Volumes")
         XCTAssertEqual(Format.cores(1), "1 core")
@@ -83,38 +91,5 @@ final class LocalizationTests: XCTestCase {
         XCTAssertFalse(SettingsSection.sidebar.matches("SSH Keys"))
         XCTAssertEqual(Preferences.interval(-1), 3)
         XCTAssertEqual(Preferences.fontSize(0), 13)
-    }
-
-    func testSettingsSwitchInPlace() async throws {
-        let localization = Localization.shared
-        let previous = localization.selection.language
-        defer { localization.select(previous) }
-        let workspace = Workspace()
-        let settings = SettingsView(vm: workspace.settings).environment(workspace).environment(\.colorScheme, .light)
-        let host = NSHostingView(rootView: settings)
-        let frame = NSRect(x: 0, y: 0, width: 718, height: 440)
-        let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
-        window.contentView = host
-        defer { window.contentView = nil }
-        host.frame = frame
-        host.wantsLayer = true
-        var pictures: [Data] = []
-        for (language, section) in [(AppLanguage.en, SettingsSection.general), (.ru, .general), (.ru, .appearance)] {
-            localization.select(language)
-            workspace.settings.section = section
-            try await Task.sleep(for: .milliseconds(210))
-            host.layoutSubtreeIfNeeded()
-            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
-            pictures.append(data)
-            let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.png")
-            attachment.name = "Settings-\(section.rawValue)-\(language.rawValue)"
-            attachment.lifetime = .keepAlways
-            add(attachment)
-            XCTAssertEqual(host.bounds.size, frame.size)
-        }
-        XCTAssertNotEqual(pictures[0], pictures[1])
-        XCTAssertNotEqual(pictures[1], pictures[2])
     }
 }

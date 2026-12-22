@@ -24,11 +24,11 @@ struct ServerSoftware: Sendable {
     grep -E '^(ID|VERSION_ID)=' "$release" || exit 1
     db=$(dpkg-query -W -f='${db:Status-Status} ${Package} ${Version}\n') || exit 1
     [ -n "$db" ] || exit 1
-    printf '%s\n' "$db" | awk '$1 == "installed" && $2 ~ /^(fail2ban|ufw|samba|samba-common-bin|samba-vfs-modules|acl|cron|certbot|python3-certbot-nginx|nginx.*|php.*-fpm|libfcgi-bin|postgresql(-[0-9]+)?|mysql-server.*|mariadb-server.*|redis-server|docker[.-].*|iperf3|smartmontools|dmidecode|iproute2|python3)$/ {
+    printf '%s\n' "$db" | awk '$1 == "installed" && $2 ~ /^(fail2ban|ufw|samba|samba-common-bin|samba-vfs-modules|acl|cron|certbot|python3-certbot-nginx|nginx.*|php.*-fpm|composer|supervisor|libfcgi-bin|postgresql(-[0-9]+)?|mysql-server.*|mariadb-server.*|redis-server|docker[.-].*|iperf3|smartmontools|dmidecode|iproute2|python3)$/ {
         if ($2 != "docker-compose" || $3 ~ /^([0-9]+:)?[2-9]\./) print "pkg=" $2
     }' || exit 1
     for tool in fail2ban-client ufw smbd testparm getfacl crontab certbot nginx cgi-fcgi mysqld mariadbd \
-        redis-server mysql mariadb psql redis-cli docker iperf3 smartctl dmidecode ip ss python3; do
+        redis-server mysql mariadb psql redis-cli docker iperf3 smartctl dmidecode ip ss python3 composer supervisorctl; do
         command -v "$tool" >/dev/null 2>&1 && printf 'tool=%s\n' "$tool"
     done
     for bin in /usr/sbin/php-fpm*; do [ ! -x "$bin" ] || echo tool=php-fpm; done
@@ -92,6 +92,8 @@ struct ServerSoftware: Sendable {
         case .compose: !tools.contains("compose") && packages.isDisjoint(with: ["docker-compose-plugin", "docker-compose-v2", "docker-compose"])
         case .nginx: !tools.contains("nginx") && packages.isDisjoint(with: ["nginx", "nginx-core", "nginx-light", "nginx-full", "nginx-extras"])
         case .php: !tools.contains("php-fpm") && !packages.contains { $0.hasPrefix("php") && $0.hasSuffix("-fpm") }
+        case .composer: !tools.contains("composer") && !packages.contains("composer")
+        case .supervisor: !tools.contains("supervisorctl") && !packages.contains("supervisor")
         case .fastCGI: !tools.contains("cgi-fcgi") && !packages.contains("libfcgi-bin")
         case .certbot: !tools.contains("certbot") && !packages.contains("certbot")
         case .nginxPlugin: packages.contains("certbot") && !packages.contains("python3-certbot-nginx") && !tools.contains("certbot-snap")
@@ -126,6 +128,8 @@ struct ServerSoftware: Sendable {
             }
         case .nginx: names = ["nginx"]
         case .php: names = ["php-fpm"]
+        case .composer: names = ["composer"]
+        case .supervisor: names = ["supervisor"]
         case .fastCGI: names = ["libfcgi-bin"]
         case .certbot: names = ["certbot"]
         case .nginxPlugin: names = ["python3-certbot-nginx"]
@@ -145,6 +149,7 @@ struct ServerSoftware: Sendable {
 enum ServerComponent: String, Sendable {
     case fail2ban = "Fail2Ban", ufw = "UFW", samba = "Samba", sambaTools = "Samba · VFS / ACL", cron = "Cron"
     case docker = "Docker", compose = "Docker Compose", nginx = "Nginx", php = "PHP-FPM"
+    case composer = "Composer", supervisor = "Supervisor"
     case fastCGI = "FastCGI (cgi-fcgi)", certbot = "Certbot", nginxPlugin = "Certbot · Nginx"
     case mysql = "MySQL / MariaDB", postgres = "PostgreSQL", redis = "Redis"
     case iperf = "iperf3", smart = "smartmontools", dmi = "dmidecode", network = "iproute2", python = "Python 3"

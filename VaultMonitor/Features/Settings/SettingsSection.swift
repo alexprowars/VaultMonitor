@@ -31,7 +31,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general: [tr("External editor"), tr("App Language"), tr("System Language"), tr("Language, English, Russian"), "English", "Русский", "language", "язык"]
         case .appearance: [tr("Theme"), tr("Light, dark, system"), tr("Use Liquid Glass in the toolbar and search fields")]
         case .sidebar: [tr("Visible sections")] + Page.allCases.map(\.title)
-        case .monitoring: [tr("Overview refresh interval"), tr("CPU, charts, metrics"), tr("Menu Bar"), "RAM"]
+        case .monitoring: [tr("Overview refresh interval"), tr("CPU, charts, metrics"), tr("Menu Bar"), "RAM",
+                           "SSH", tr("Connect at launch"), tr("Automatically reconnect after a lost SSH connection")]
         case .terminal: [tr("Default font size"), tr("Text, size, font, SSH")]
         case .security: [tr("App Lock"), "Touch ID", tr("Password, fingerprint, lock")]
         }

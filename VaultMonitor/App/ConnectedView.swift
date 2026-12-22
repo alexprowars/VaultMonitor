@@ -45,16 +45,7 @@ struct ConnectedView: View {
                 if draft.check != nil { model.refreshID = UUID() }
             }
         }
-        .sheet(item: Binding(get: { model.packageJob }, set: { newJob in
-            // A UI lock detaches the sheet. Keep the PTY alive until the job actually finishes.
-            if newJob == nil && !model.access.locked {
-                model.packageJob?.shell.stop()
-                model.packageJob = nil
-                model.refreshID = UUID()
-            }
-        })) { job in
-            PackageExecution(job: job, connection: connection)
-        }
+        .modifier(PackageExecutionSheet(connection: connection))
         .alert(model.pendingChange?.title ?? "", isPresented: .init(get: { model.pendingChange != nil },
             set: { if !$0 { model.pendingChange = nil } }), presenting: model.pendingChange) { change in
             Button(tr("Cancel"), role: .cancel) {}

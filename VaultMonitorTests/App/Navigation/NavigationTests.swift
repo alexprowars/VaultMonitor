@@ -62,5 +62,8 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(root === browser.remote.current)
         XCTAssertEqual(MenuMetrics.title(nil, locked: true), "VaultMonitor")
         XCTAssertTrue(MenuMetrics.title(nil, locked: false).contains("RAM"))
+        let icon = try XCTUnwrap(MenuMetrics.icon(nil))
+        XCTAssertTrue(icon.isTemplate)
+        XCTAssertGreaterThan(icon.size.width, 0)
     }
 }

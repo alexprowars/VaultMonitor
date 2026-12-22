@@ -16,6 +16,16 @@ def db_run(args, reason, data=b""):
     return result.stdout
 
 
+def valid_site_login(user, mysql):
+    if mysql:
+        return (re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,31}", user)
+                and user.lower() not in ("root", "mysql", "mariadb.sys", "debian-sys-maint")
+                and not user.lower().startswith("mysql."))
+    return (re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_-]{0,62}", user)
+            and not user.lower().startswith("pg_")
+            and user.lower() not in ("postgres", "public", "current_role", "current_user", "session_user", "none"))
+
+
 class SiteDatabase:
     def __init__(self, req):
         self.engine, self.name = req["database"], req["dbName"]
@@ -40,17 +50,8 @@ class SiteDatabase:
         user, password = self.login.get("name"), self.login.get("password")
         config_require(isinstance(user, str) and isinstance(password, str) and 1 <= len(password.encode()) <= 255
                        and not re.search(r"[\x00-\x1f\x7f-\x9f]", password), "DB_USER")
-        if self.mysql:
-            config_require(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,31}", user)
-                           and user.lower() not in ("root", "mysql", "mariadb.sys", "debian-sys-maint")
-                           and not user.lower().startswith("mysql."), "DB_USER")
-            self.account = f"'{user}'@'localhost'"
-        else:
-            config_require(re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_-]{0,62}", user)
-                           and not user.lower().startswith("pg_")
-                           and user.lower() not in ("postgres", "public", "current_role", "current_user",
-                                                    "session_user", "none"), "DB_USER")
-            self.account = f'"{user}"'
+        config_require(valid_site_login(user, self.mysql), "DB_USER")
+        self.account = f"'{user}'@'localhost'" if self.mysql else f'"{user}"'
 
     def create_login(self):
         password = self.login["password"]

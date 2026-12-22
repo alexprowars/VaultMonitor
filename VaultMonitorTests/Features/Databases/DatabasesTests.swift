@@ -28,7 +28,7 @@ final class DatabasesTests: XCTestCase {
         XCTAssertTrue(action.destructive)
         XCTAssertTrue(action.detail.contains("data.sql"))
         XCTAssertFalse(action.command.contains("app_db"))
-        XCTAssertTrue(String(decoding: try XCTUnwrap(action.input), as: UTF8.self).contains("app_db"))
+        XCTAssertTrue(String(decoding: try action.pythonRequest(.database), as: UTF8.self).contains("app_db"))
         XCTAssertThrowsError(try DumpTarget(engine: .postgres, target: "prod").change(source))
         XCTAssertThrowsError(try DumpTarget(engine: .postgres, target: "postgres").change())
         XCTAssertThrowsError(try DumpTarget(engine: .redis, target: "-1").change())

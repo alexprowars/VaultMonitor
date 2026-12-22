@@ -10,6 +10,22 @@ struct ServicesView: View {
     @State private var action: Debian.ServiceAction = .start
 
     var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.row) {
+            if !vm.summary {
+                PanelTabs(section: $vm.section, titles: ["systemd", "Supervisor"])
+            }
+            if vm.summary || vm.section == 0 {
+                systemd
+            } else {
+                RequiresSoftware(.supervisor, .python) {
+                    SupervisorView(connection: connection, vm: vm.supervisor)
+                }
+            }
+        }
+        .onChange(of: vm.section) { model.inspection = nil }
+    }
+
+    private var systemd: some View {
         VStack(spacing: Spacing.row) {
             if !vm.summary {
                 HStack {
@@ -103,20 +119,33 @@ struct ServicesView: View {
                     model.propose { try service.toggleBoot() }
                 }.disabled(!service.configurable || model.changing)
             }
-            ForEach(Debian.ServiceAction.allCases) { operation in
-                Button {
-                    action = operation
-                    target = service
-                } label: {
-                    Image(systemName: operation.symbol).font(.system(size: operation == .restart ? 12 : 10, weight: .semibold))
-                        .frame(width: vm.summary ? 29 : 35, height: vm.summary ? 22 : 26)
-                        .panel(Palette.chrome, radius: 6)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Palette.symbol.opacity(service.supports(operation) ? 1 : 0.32))
-                .disabled(model.changing || !service.supports(operation))
-                .help("\(operation.label) \(service.name)").accessibilityLabel("\(operation.label) \(service.name)")
+            ServiceControls(name: service.name, compact: vm.summary, supports: service.supports) { operation in
+                action = operation
+                target = service
             }
+        }
+    }
+}
+
+struct ServiceControls: View {
+    let name: String
+    var compact = false
+    let supports: (Debian.ServiceAction) -> Bool
+    let perform: (Debian.ServiceAction) -> Void
+    @Environment(Workspace.self) private var model
+
+    var body: some View {
+        ForEach(Debian.ServiceAction.allCases) { operation in
+            let enabled = supports(operation)
+            Button { perform(operation) } label: {
+                Image(systemName: operation.symbol).font(.system(size: operation == .restart ? 12 : 10, weight: .semibold))
+                    .frame(width: compact ? 29 : 35, height: compact ? 22 : 26)
+                    .panel(Palette.chrome, radius: 6)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Palette.symbol.opacity(enabled ? 1 : 0.32))
+            .disabled(model.changing || !enabled)
+            .help("\(operation.label) \(name)").accessibilityLabel("\(operation.label) \(name)")
         }
     }
 }

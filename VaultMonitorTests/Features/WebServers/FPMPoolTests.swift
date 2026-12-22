@@ -15,7 +15,7 @@ final class FPMPoolTests: XCTestCase {
     }
 
     private func payload(_ change: RemoteChange) throws -> [String:Any] {
-        let data = try XCTUnwrap(change.input)
+        let data = try change.pythonRequest(.fpm)
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String:Any])
     }
 

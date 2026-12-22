@@ -7,39 +7,21 @@ import subprocess
 if os.environ.get("VM_DISPOSABLE_SOFTWARE") != "1" or not Path("/.dockerenv").exists():
     raise SystemExit("Run via Integration/software.sh in a disposable container")
 
-name = "test.example.org"
-root = Path("/etc/letsencrypt")
-live = root / "live" / name
-archive = root / "archive" / name
-renewal = root / "renewal" / (name + ".conf")
-live.mkdir(parents=True)
-archive.mkdir(parents=True)
-renewal.parent.mkdir(exist_ok=True)
-cmd = ["openssl", "req", "-x509", "-nodes", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-days", "1"]
-subprocess.run(cmd + ["-subj", "/CN=Fixture", "-addext", "basicConstraints=critical,CA:TRUE",
-                      "-keyout", "/tmp/fixture.pem", "-out", "chain1.pem"], cwd=archive, check=True)
-subprocess.run(cmd + ["-subj", "/CN=" + name, "-addext", "subjectAltName=DNS:" + name,
-                      "-CA", "chain1.pem", "-CAkey", "/tmp/fixture.pem",
-                      "-keyout", "privkey1.pem", "-out", "cert1.pem"], cwd=archive, check=True)
-(archive / "fullchain1.pem").write_bytes((archive / "cert1.pem").read_bytes() + (archive / "chain1.pem").read_bytes())
-lines = ["archive_dir = " + str(archive)]
-for field in ("cert", "privkey", "chain", "fullchain"):
-    path = archive / (field + "1.pem")
-    link = live / (field + ".pem")
-    link.symlink_to(path)
-    lines.append(f"{field} = {link}")
-renewal.write_text("\n".join(lines + ["[renewalparams]", "authenticator = standalone", ""]))
+import runpy
+fixture = runpy.run_path("Integration/CertificateFixture.py")
+name, renewal, live, archive = (fixture[key] for key in ("name", "renewal", "live", "archive"))
 listing = subprocess.check_output(["certbot", "certificates", "--non-interactive", "--cert-name", name], text=True)
 fields = dict(line.strip().split(": ", 1) for line in listing.splitlines() if ": " in line.strip())
 assert fields.get("Certificate Name") == name, listing
 request = dict(name=name, domains=fields.get("Domains", fields.get("Identifiers")), serial=fields["Serial Number"],
                path=fields["Certificate Path"], key=fields["Private Key Path"])
 assert request["domains"] == name, listing
-worker = "VaultMonitor/Features/SSL/Scripts/CertificateTool.py"
+scripts = Path("VaultMonitor/Features/SSL/Scripts")
+worker = (scripts / "Certbot.py").read_text() + "\n" + (scripts / "CertificateTool.py").read_text()
 
 
 def run(data, error=None):
-    result = subprocess.run(["python3", "-I", worker], input=json.dumps(data), text=True, capture_output=True)
+    result = subprocess.run(["python3", "-I", "-c", worker], input=json.dumps(data), text=True, capture_output=True)
     if error:
         assert result.returncode and error in result.stderr, result
         assert renewal.exists() and (live / "privkey.pem").exists()

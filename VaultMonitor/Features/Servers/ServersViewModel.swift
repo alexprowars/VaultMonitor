@@ -11,10 +11,14 @@ final class ServersViewModel {
         servers.filter { $0.value.matches(query) }
     }
 
-    func remove(_ profile: SavedServer, from context: ModelContext) throws {
+    func remove(_ profile: SavedServer, from context: ModelContext, preferences: UserDefaults = .standard) throws {
+        let id = profile.id.uuidString
         context.delete(profile)
         do { try context.save() }
         catch { context.rollback(); throw error }
+        if preferences.string(forKey: Preferences.startupServerKey) == id {
+            preferences.removeObject(forKey: Preferences.startupServerKey)
+        }
     }
 
     func save(_ draft: Server, port: String, imported: Bool, profiles: [SavedServer], in context: ModelContext) throws -> Server {

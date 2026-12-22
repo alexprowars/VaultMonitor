@@ -1,6 +1,7 @@
 import Foundation
 
 enum Preferences {
+    static let startupServerKey = "startupServerID"
     static let glassKey = "useLiquidGlass"
     static let sidebarKey = "hiddenSidebarItems"
     static let menuKey = "showMenuMetrics"

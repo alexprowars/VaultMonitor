@@ -106,18 +106,6 @@ struct NginxSite: Identifiable, Sendable {
                           revision: revision, enabled: enabled, link: enabled ? linkPath : nil)
     }
 
-    func deletion(_ preview: SiteDeletionPreview) throws -> RemoteChange {
-        let paths = enabled ? path + "\n" + linkPath : path
-        let domains = preview.domains.prefix(3).joined(separator: ", ") + (preview.domains.count > 3 ? "…" : "")
-        let scope = tr("The entire configuration file will be backed up in Change History before deletion. Site files, databases, certificates and PHP-FPM pools will be kept.")
-        let check = enabled ? tr("After nginx -t, Nginx will reload all pending changes.")
-                            : tr("VaultMonitor will run nginx -t without reloading Nginx.")
-        let detail = [domains, paths, scope, check].filter { !$0.isEmpty }.joined(separator: "\n\n")
-        return try deletionRequest(revision: preview.revision).change(
-            title: tr("Delete Nginx site “\(id)”?"), detail: detail,
-            success: enabled ? tr("Site deleted and Nginx reloaded.") : tr("Site configuration deleted."))
-    }
-
     func change() throws -> RemoteChange {
         try validatePaths()
 

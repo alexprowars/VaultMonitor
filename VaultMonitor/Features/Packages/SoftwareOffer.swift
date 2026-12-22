@@ -80,6 +80,7 @@ struct InstallSoftwareButton: View {
     let plan: InstallationPlan
     var label: String? = nil
     var beforeInstall: (() -> Void)? = nil
+    var presenter: UUID? = nil
     @Environment(Workspace.self) private var model
     @State private var confirming = false
     @State private var sessionID: UUID?
@@ -99,7 +100,8 @@ struct InstallSoftwareButton: View {
                           !model.changing, model.packageJob == nil, !model.sections.software.loading,
                           model.sections.inventory?.plan(for: plan.component)?.packages == plan.packages else { return }
                     do {
-                        let job = try plan.job()
+                        var job = try plan.job()
+                        job.presenter = presenter
                         beforeInstall?()
                         model.packageJob = job
                     }

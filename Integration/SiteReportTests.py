@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 scripts = Path(__file__).resolve().parents[1] / "VaultMonitor/Features"
 worker = {"__name__": "offline"}
-for name in ("ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDatabase", "WebTool"):
+for name in ("ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", "WebTool"):
     source = next(scripts.glob("*/Scripts/" + name + ".py"))
     exec(compile(source.read_text(), str(source), "exec"), worker)
 
@@ -66,6 +66,201 @@ class SiteTests(unittest.TestCase):
         self.assertTrue(self.site.exists())
         self.assertEqual(set(worker["VERSION_HOME"].glob("*.version")), versions)
         return dict(req, action="delete", revision=preview["revision"])
+
+    def test_folder_requires_exact_preview_and_excludes_shared_roots_and_mounts(self):
+        base = self.site.parent.parent
+        home = base / "home/dev/www"
+        project = home / "app"
+        project.mkdir(parents=True)
+        other = self.site.with_name("disabled.conf")
+        args = dict(path=str(self.site), enabled=False)
+        def plan():
+            return worker["web_project"](dict(args, action="prepareDelete"))
+        def point_to(root):
+            self.site.write_text("server { server_name shop.example.org; root " + str(root) + "; }")
+        with patch.dict(worker, HOMES=base/"home", contains_mount=lambda p: False):
+            point_to(home)
+            self.assertEqual(plan()["items"][0]["reason"], "folder")
+            point_to(project)
+            with patch.dict(worker, contains_mount=lambda p: True):
+                self.assertEqual(plan()["items"][0]["reason"], "mount")
+            other.write_text("server { server_name other.example.org; root /srv/$server_name/public; "
+                             "location /assets { alias /usr/share/assets/$1; } }")
+            self.assertIn("revision", plan()["items"][0])
+            other.write_text("server { server_name other.example.org; root " + str(home) + "/${server_name}/public; }")
+            self.assertIn("revision", plan()["items"][0])
+            other.write_text("server { server_name other.example.org; root " + str(home) + "/${host}/public; }")
+            self.assertEqual(plan()["items"][0]["reason"], "dynamicRoot")
+            other.write_bytes(b"bad\0config")
+            blocked = plan()["items"][0]
+            self.assertEqual((blocked["reason"], blocked["source"]), ("configScan", str(other)))
+            other.write_text("server { server_name other.example.org; root " + str(home) + "/$host; }")
+            blocked = plan()["items"][0]
+            self.assertEqual((blocked["reason"], blocked["source"]), ("dynamicRoot", str(other)))
+            other.write_text("server { server_name another.example.org; alias " + str(project / "uploads") + "; }")
+            self.assertEqual(plan()["items"][0]["reason"], "shared")
+            other.unlink()
+            result = plan()
+            remove = dict(args, action="delete", revision=result["revision"],
+                          cleanup={"files":result["items"][0]["revision"]})
+            for bad in [remove, dict(remove, confirmation="another.example.org"),
+                        dict(remove, cleanup={"files":str(home)}, confirmation="shop.example.org"),
+                        dict(remove, cleanup={"user":"dev"})]:
+                with self.assertRaisesRegex(SystemExit, "DELETE_CHANGED"):
+                    worker["web_project"](bad)
+            project.rename(home/"old")
+            project.mkdir()
+            with self.assertRaisesRegex(SystemExit, "DELETE_CHANGED"):
+                worker["web_project"](dict(remove, confirmation="shop.example.org"))
+            project.rmdir()
+            project.symlink_to(home/"old")
+            self.assertEqual(plan()["items"][0]["reason"], "linkedRoot")
+            self.assertTrue(self.site.exists() and (home/"old").exists())
+
+    def test_folder_checks_every_server_local_set_and_reports_the_reference_line(self):
+        project = Path("/var/www/shop.example.org")
+        src = self.site.with_name("admin.conf")
+        text = """server {
+    set $base /usr/share/admin;
+    root $base;
+    if ($host = "staff.example.org") { set $base /srv/staff; }
+}
+server {
+    set $base '/srv/assets';
+    location /static/ { alias "${base}/images/"; }
+}"""
+        def conflict(config):
+            return worker["References"]([(src, config)]).folder_conflict(project)
+        self.assertIsNone(conflict(text))
+        for path, line in (("/usr/share/admin", 3), ("/srv/staff", 3), ("/srv/assets", 8)):
+            self.assertEqual(conflict(text.replace(path, str(project))),
+                             dict(reason="shared", source=src, line=line))
+        self.assertEqual(conflict(text.replace("set $base /usr/share/admin;", ""))["reason"], "dynamicRoot")
+        self.assertEqual(conflict(text.replace("/srv/staff", "$unknown"))["reason"], "dynamicRoot")
+        # A newly included vhost in nginx -T must also block the final removal check.
+        resources = worker["SimpleNamespace"](root=project, workers=set())
+        with patch.dict(worker, checked=Mock(return_value=Mock(stdout=text.replace("/srv/staff", str(project)).encode()))):
+            with self.assertRaisesRegex(SystemExit, "DELETE_CHANGED"):
+                worker["validate_remaining"](resources, {"files"})
+
+    def test_database_link_shared_or_changed_and_partial_cleanup(self):
+        domains = ["shop.example.org"]
+        db = dict(engine="mysql", name="shop_db")
+        second = self.site.with_name("second.conf")
+        worker["save_link"](self.site, domains, db, None)
+        worker["save_link"](second, ["other.example.org"], db, None)
+        args = dict(path=str(self.site), enabled=False)
+        def plan():
+            return worker["web_project"](dict(args, action="prepareDelete"))
+        with patch.dict(worker, database_identity=lambda row: 1, db_run=Mock(side_effect=SystemExit("VM_CONFIG_DB")),
+                        checked=Mock()):
+            self.assertEqual(plan()["items"][0]["reason"], "shared")
+            self.assertNotIn("dbUser", {r["id"] for r in plan()["items"]})
+            worker["site_record"](second, ["other.example.org"]).unlink()
+            preview = plan()
+            remove = dict(args, action="delete", revision=preview["revision"], confirmation=domains[0],
+                          cleanup={"database": preview["items"][0]["revision"]})
+            with patch.dict(worker, database_identity=lambda row: 2):
+                with self.assertRaisesRegex(SystemExit, "DELETE_CHANGED"):
+                    worker["web_project"](remove)
+            self.assertTrue(self.site.exists())
+            worker["db_run"].assert_not_called()
+            with patch.dict(worker, database_command=lambda row: ["mysql"]):
+                self.assertEqual(worker["web_project"](remove), {"incomplete":["database"]})
+            self.assertFalse(self.site.exists())
+            self.assertIsNone(worker["linked_database"](self.site, domains))
+            self.assertEqual(len(list(worker["VERSION_HOME"].glob("*.version"))), 1)
+
+    def test_database_user_rechecked_even_when_the_second_site_is_disabled_or_uses_a_different_database(self):
+        domain, other_domain = ["shop.example.org"], ["other.example.org"]
+        second = self.site.with_name("disabled.conf")
+        db = dict(engine="mysql", name="shop_db", user="shop_user")
+        worker["save_link"](self.site, domain, db, None)
+        args = dict(path=str(self.site), enabled=False)
+        def plan():
+            return worker["web_project"](dict(args, action="prepareDelete"))
+        def login():
+            return next(item for item in plan()["items"] if item["id"] == "dbUser")
+        def other(row):
+            file = worker["site_record"](second, other_domain)
+            file.unlink(missing_ok=True)
+            worker["save_link"](second, other_domain, row, None)
+        identity = dict(identity=12, needsDatabase=False)
+        with patch.dict(worker, database_identity=lambda row: 1, mysql_login=lambda row: (None, identity),
+                        drop_site_database=Mock(side_effect=SystemExit("VM_CONFIG_DB")), drop_site_login=Mock(),
+                        checked=Mock()):
+            preview = plan()
+            keys = {r["id"]:r["revision"] for r in preview["items"] if r["id"] in ("database", "dbUser")}
+            remove = dict(args, action="delete", revision=preview["revision"], confirmation=domain[0], cleanup=keys)
+            other(dict(db, name="other_database"))
+            self.assertEqual(login()["reason"], "sharedLogin")
+            with self.assertRaisesRegex(SystemExit, "DELETE_CHANGED"):
+                worker["web_project"](remove)
+            self.assertTrue(self.site.exists())
+            other(dict(db, user=None))
+            self.assertEqual(login()["reason"], "unknownLogin")
+            other(dict(db, engine="postgres"))
+            self.assertEqual(login()["revision"], keys["dbUser"])
+            with patch.dict(worker, mysql_login=lambda row: (None, dict(identity=13, needsDatabase=False))):
+                with self.assertRaisesRegex(SystemExit, "DELETE_CHANGED"):
+                    worker["web_project"](remove)
+            self.assertEqual(worker["web_project"](remove), {"incomplete":["database", "dbUser"]})
+            worker["drop_site_login"].assert_not_called()
+
+    def test_protected_database_users_cannot_be_selected(self):
+        for check, user in [("mysql_login", "root"), ("mysql_login", "mysql.sys"),
+                            ("postgres_login", "postgres"), ("postgres_login", "pg_monitor")]:
+            self.assertEqual(worker[check](dict(user=user, name="shop_db")), ("protectedLogin", None))
+
+    def test_wildcard_and_unrelated_certificate_names_are_protected(self):
+        self.site.write_text("server { server_name shop.example.org; "
+                             "ssl_certificate /etc/letsencrypt/live/example.org/fullchain.pem; "
+                             "ssl_certificate_key /etc/letsencrypt/live/example.org/privkey.pem; }")
+        for names in ["*.example.org", "shop.example.org other.example.org"]:
+            with patch.dict(worker, certificate_identity=lambda _: dict(domains=names)):
+                plan = worker["web_project"](dict(path=str(self.site), action="prepareDelete", enabled=False))
+                self.assertEqual(plan["items"], [dict(id="certificate", target="/etc/letsencrypt/live/example.org/fullchain.pem",
+                                                       reason="shared")])
+
+    def test_systemd_timer_and_queue_are_independent_and_rollback_restores_units(self):
+        base = self.site.parent.parent
+        units = base / "units"
+        units.mkdir()
+        root = base / "project"
+        (root / "public").mkdir(parents=True)
+        self.site.write_text(self.text.replace("server {", "server { root " + str(root / "public") + ";"))
+        plan = worker["SimpleNamespace"](domain="shop.example.org", root=root, user="www-data", version="8.3",
+                                         pool_identity=None, kind="laravel", opt={})
+        def checked(command, reason, **kwargs):
+            if "show" in command:
+                path = units / command[4]
+                flags = "inactive", "static"
+                if "scheduler.service" not in path.name:
+                    flags = "active", "enabled"
+                return Mock(stdout=f"FragmentPath={path}\nDropInPaths=\nActiveState={flags[0]}\nUnitFileState={flags[1]}\n".encode())
+            return Mock(stdout=b"")
+        with patch.dict(worker, UNIT_DIR=units, WWW=(base,), SUPERVISOR_DIR=base/"sup", contains_mount=lambda p: False,
+                        checked=checked, systemctl=Mock()):
+            for path, contents in worker["SiteServices"](plan).files.items():
+                path.write_text(contents)
+            args = dict(path=str(self.site), enabled=False)
+            def selection():
+                preview = worker["web_project"](dict(args, action="prepareDelete"))
+                items = {item["id"]:item for item in preview["items"]}
+                self.assertTrue(items["queue"].get("revision"))
+                return dict(args, action="delete", revision=preview["revision"],
+                            cleanup={"scheduler":items["scheduler"]["revision"]})
+            remove = selection()
+            worker["systemctl"].side_effect = [None, None, SystemExit("VM_CONFIG_SERVICE"), None, None, None]
+            with self.assertRaisesRegex(SystemExit, "VM_CONFIG_SERVICE"):
+                worker["web_project"](remove)
+            self.assertTrue(self.site.exists())
+            self.assertEqual(len(list(units.iterdir())), 3)
+            worker["systemctl"].assert_any_call("enable", "vaultmonitor-shop.example.org-scheduler.timer")
+            worker["systemctl"].side_effect = None
+            worker["web_project"](selection())
+            self.assertEqual([p.name for p in units.iterdir()], ["vaultmonitor-shop.example.org-queue.service"])
+            self.assertTrue(root.exists())
 
     def test_delete_custom_link_preserves_content_and_history(self):
         folder = self.enabled / "legacy"
@@ -224,6 +419,337 @@ class SiteTests(unittest.TestCase):
         self.assertEqual(len(targets), 4)
         self.assertEqual({row["version"] for row in targets}, {"8.3", "8.4"})
         self.assertIn("unix:/run/php/shop8.4.sock", {row["endpoint"] for row in targets})
+
+
+    def test_dashboard_detects_aliases_but_does_not_make_switching_ambiguous_routes_editable(self):
+        self.site.write_text(self.text.replace("shop.example.org", "shop.example.org alias.example.org"))
+        req = dict(action="sites", paths=[str(self.site)])
+        target = dict(endpoint="unix:/run/php/php8.3.sock", name="shop", version="8.3")
+        with patch.dict(worker, php_targets=lambda: [target], check_site=Mock()):
+            summary = worker["web_project"](req)[str(self.site)]["summary"]
+            self.assertEqual(summary["pool"], target)
+            self.assertEqual(summary["domains"], ["shop.example.org", "alias.example.org"])
+            self.assertIsNone(self.report()["endpoint"])
+            worker["web_project"](dict(req, probe=True))
+            worker["check_site"].assert_not_called()
+            (self.enabled/"shop.conf").symlink_to(self.site)
+            worker["web_project"](req)
+            worker["check_site"].assert_not_called()
+            worker["web_project"](dict(req, probe=True))
+            worker["check_site"].assert_called_once()
+            self.assertEqual(worker["check_site"].call_args[0][0]["port"], 80)
+        self.assertFalse((self.site.parent.parent/"sites").exists())
+
+    def test_site_discovery_resolves_set_paths_and_repeated_pool_references_for_display_only(self):
+        text = """server {
+    server_name shop.example.org;
+    set $base "/home/example/web/site";
+    root ${base}/public;
+    set $php_sock unix:/run/php/app.sock;
+    location /static/ { root /srv/assets; }
+    location /first { fastcgi_pass $php_sock; }
+    location /second { fastcgi_pass ${php_sock}; }
+}
+server { server_name shop.example.org; set $php_sock unix:/run/php/other.sock; return 301 https://$host; }"""
+        self.site.write_text(text)
+        pool = dict(name="app", version="8.5", endpoint="unix:/run/php/app.sock")
+        with patch.dict(worker, php_targets=lambda: [pool]):
+            report = self.report()
+            summary = worker["web_project"](dict(action="sites", paths=[str(self.site)]))[str(self.site)]["summary"]
+            self.assertEqual(summary, report["summary"])
+            self.assertEqual(summary["pool"], pool)
+            self.assertEqual(summary["root"], "/home/example/web/site/public")
+            self.assertEqual(report["root"], summary["root"])
+            self.assertIsNone(report["endpoint"])
+            with self.assertRaisesRegex(SystemExit, "VM_CONFIG_SITE"):
+                worker["web_project"](dict(action="switch", path=str(self.site), revision=report["revision"]))
+            self.assertEqual(self.site.read_text(), text)
+            altered = text.replace("root /srv/assets;", "set $base /srv/staff; set $php_sock unix:/run/php/other.sock;")
+            self.site.write_text(altered)
+            report = self.report()
+            self.assertIsNone(report["summary"]["pool"])
+            self.assertIsNone(report["root"])
+            self.site.write_text(text.replace("set $php_sock unix:/run/php/app.sock;", ""))
+            self.assertIsNone(self.report()["summary"]["pool"])
+
+    def test_dashboard_uses_only_regular_files_and_fixed_loopback_ports(self):
+        link = self.site.with_name("link")
+        link.symlink_to(self.site)
+        binary = self.site.with_name("invalid")
+        binary.write_bytes(b"\xff")
+        self.site.write_text("server { listen 192.0.2.14:8080; server_name shop.example.org; "
+                             "location / { proxy_pass http://name:secret@upstream:8000; } }")
+        req = dict(action="sites", paths=[str(self.site), str(link), str(binary), "/etc/passwd"], probe=True)
+        (self.enabled/"shop").symlink_to(self.site)
+        with patch.dict(worker, check_site=Mock()):
+            rows = worker["web_project"](req)
+            self.assertEqual(list(rows), [str(self.site)])
+            self.assertEqual(rows[str(self.site)]["summary"]["runtime"], "proxy")
+            self.assertNotIn("secret", str(rows))
+            worker["check_site"].assert_not_called()
+
+    def test_only_unique_local_proxy_port_matches_a_container(self):
+        body = "server { server_name api.example.org; location / { proxy_pass http://127.0.0.1:8080; } }"
+        self.site.write_text(body)
+        bindings = ("app\t0.0.0.0:8080->80/tcp, [::]:8080->80/tcp, 127.0.0.1:8123->9000/tcp\n"
+                    "other\t192.0.2.10:8111->8080/tcp, 127.0.0.1:8082->53/udp, 80/tcp\n"
+                    "duplicate\t127.0.0.1:8123->8000/tcp\n")
+        worker["local_containers"].cache_clear()
+        self.addCleanup(worker["local_containers"].cache_clear)
+        with patch.object(Path, "is_socket", return_value=True), patch.dict(worker, nginx_features=lambda: {},
+                CERTS=self.enabled, NODE_BINARY=self.enabled), patch.object(worker["subprocess"], "run",
+                return_value=Mock(returncode=0, stdout=bindings)):
+            self.assertEqual(worker["wizard_catalog"]()["ports"], [dict(name="app", port=8080)])
+            self.assertEqual(self.report()["summary"]["container"], "app")
+            self.site.write_text(body.replace("127.0.0.1", "192.0.2.10"))
+            self.assertNotIn("container", self.report()["summary"])
+        self.site.write_text(body)
+        with patch.dict(worker, local_containers=lambda: {8080: {"one", "two"}}):
+            self.assertEqual(self.report()["summary"]["runtime"], "proxy")
+            self.assertNotIn("container", self.report()["summary"])
+        routes = body.replace("location /", "location /api { proxy_pass http://127.0.0.1:8080/api/; } location /")
+        with patch.dict(worker, local_containers=lambda: {8080: {"app"}}):
+            self.site.write_text(routes)
+            self.assertEqual(self.report()["summary"]["container"], "app")
+            self.assertIsNone(worker["site_layout"](routes)["proxyPort"])
+            for other in ("127.0.0.1:8081", "upstream", "$backend"):
+                self.site.write_text(routes.replace("127.0.0.1:8080", other, 1))
+                self.assertNotIn("container", self.report()["summary"])
+
+    def test_dashboard_counts_last_minute_and_redacts_query_strings(self):
+        self.site.write_text(self.text.replace("server {", f"server {{ access_log {self.log} combined;"))
+        def entry(second, code=200, request="GET /checkout?token=hidden", ua="agent"):
+            return f'127.0.0.1 - - [10/Jun/2026:08:{second} +0300] "{request} HTTP/1.1" {code} 123 "-" "{ua}"\n'
+        self.log.write_text(entry("00:00") + entry("00:01", 404) + entry("00:55", 503) +
+                            entry("00:56", request="HEAD /", ua="VaultMonitor/Health"))
+        now = worker["request_time"](b"10/Jun/2026:05:01:00 +0000")
+        with patch.object(worker["time"], "time", return_value=now):
+            rows = worker["web_project"](dict(action="sites", paths=[str(self.site)]))
+            stats = rows[str(self.site)]["statistics"]
+            self.assertEqual(stats["minutes"][-2:], [1, 2])
+            self.assertEqual(stats["counts"], [0, 1, 0, 1, 1])
+            self.assertEqual(stats["bytes"], 369)
+            self.assertIsNone(stats["events"])
+            report = worker["web_project"](dict(action="report", path=str(self.site), events=True))
+            self.assertNotIn("hidden", str(report))
+            self.assertNotIn("127.0.0.1", str(report))
+            self.assertEqual(report["statistics"]["events"][0]["request"], "GET /checkout")
+            self.log.write_text(entry("00:55") * 2010)
+            rows = worker["web_project"](dict(action="sites", paths=[str(self.site)]))
+            stats = rows[str(self.site)]["statistics"]
+            self.assertEqual(stats["minutes"][-1], 2000)
+            self.assertTrue(stats["partialMinute"])
+            (self.enabled / "another").write_text(self.site.read_text())
+            rows = worker["web_project"](dict(action="sites", paths=[str(self.site)]))
+            self.assertEqual(rows[str(self.site)]["statistics"]["issue"], "shared")
+
+    def test_optional_private_database_link_is_revision_checked(self):
+        req = dict(action="database", path=str(self.site), revision=self.report()["revision"])
+        db = dict(engine="mysql", name="shop", user="store", password="never-store-this")
+        worker["web_project"](dict(req, binding=db))
+        [file] = (self.site.parent.parent/"sites").glob("*.json")
+        self.assertNotIn(db["password"], file.read_text())
+        self.assertFalse(file.stat().st_mode & 0o077)
+        self.assertFalse(file.parent.stat().st_mode & 0o077)
+        self.assertEqual(self.site.read_text(), self.text)
+        report = self.report()
+        self.assertEqual(report["database"]["name"], "shop")
+        with self.assertRaisesRegex(SystemExit, "CHANGED"):
+            worker["web_project"](req)
+        req.update(linkRevision=report["database"]["revision"])
+        self.site.write_text(self.text.replace("shop.example.org", "other.example.org"))
+        self.assertIsNone(self.report()["database"])
+        with self.assertRaisesRegex(SystemExit, "CHANGED"):
+            worker["web_project"](req)
+        self.site.write_text(self.text)
+        req.update(revision=self.report()["revision"])
+        worker["web_project"](req)
+        self.assertFalse(file.exists())
+        self.assertIsNone(self.report()["database"])
+        file.symlink_to(self.site)
+        self.assertTrue(self.report()["metadataError"])
+        self.assertEqual(self.site.read_text(), self.text)
+
+    def test_untrusted_or_unreadable_metadata_never_hides_the_site(self):
+        req = dict(action="database", path=str(self.site), revision=self.report()["revision"])
+        with self.assertRaisesRegex(SystemExit, "DB"):
+            worker["web_project"](dict(req, binding=dict(engine="postgres", name="name; unsafe")))
+        file = worker["site_record"](self.site, ["shop.example.org"])
+        file.write_text("broken")
+        file.chmod(0o600)
+        report = self.report()
+        self.assertTrue(report["metadataError"])
+        self.assertEqual(report["domains"], ["shop.example.org"])
+
+    def test_service_previews_and_docker_binding_are_read_only(self):
+        root = self.site.parent.parent
+        project = root / "app"
+        (project / "public").mkdir(parents=True)
+        (project / "public/index.php").touch()
+        (project / "artisan").touch()
+        (project / "server.js").touch()
+        (root / "php8.4").touch()
+        (worker["PHP_ROOT"] / "8.4/fpm/pool.d").mkdir(parents=True)
+        config = self.site.with_name("demo.example.org.conf")
+        args = dict(action="preview", domain="demo.example.org", path=str(config), root=str(project), tls=False)
+        def preview(**options):
+            return worker["web_project"](dict(args, options=options))["files"]
+        with patch.dict(worker, WWW=(root,), NODE_BINARY=root/"php8.4", PHP_BIN=root,
+                        UNIT_DIR=root, SUPERVISOR_DIR=root, local_containers=lambda: {8123: {"running"}}):
+            laravel = preview(kind="laravel", poolVersion="8.4", poolName="demo")
+            self.assertIn(f"root {project}/public;", laravel[0]["text"])
+            self.assertIn("artisan queue:work", laravel[2]["text"])
+            self.assertIn("artisan schedule:run", laravel[3]["text"])
+            self.assertIn("OnCalendar=", laravel[4]["text"])
+            node = preview(kind="node", port=3500, entry="server.js")
+            self.assertIn("proxy_pass http://127.0.0.1:3500;", node[0]["text"])
+            self.assertIn("PORT=3500", node[1]["text"])
+            self.assertIn("User=www-data", node[1]["text"])
+            with patch("shutil.which", return_value=None):
+                disabled = preview(kind="laravel", poolVersion="8.4", poolName="demo",
+                                   queue=False, scheduler=False, processManager="supervisor")
+                self.assertEqual(len(disabled), 2)
+                with self.assertRaisesRegex(SystemExit, "VM_CONFIG_SUPERVISOR"):
+                    preview(kind="node", port=3500, entry="server.js", processManager="supervisor")
+            with self.assertRaisesRegex(SystemExit, "VM_CONFIG_SERVICE"):
+                preview(kind="node", port=3500, entry="server.js", processManager="other")
+            with patch.dict(worker, supervisor_running=lambda: True), patch("shutil.which", return_value="supervisorctl"):
+                scheduler = preview(kind="laravel", poolVersion="8.4", poolName="demo",
+                                    queue=False, scheduler=True, processManager="supervisor")
+                self.assertEqual(len(scheduler), 3)
+                self.assertIn("artisan schedule:work", scheduler[-1]["text"])
+                self.assertNotIn("queue:work", scheduler[-1]["text"])
+                self.assertFalse(Path(scheduler[-1]["path"]).exists())
+                # Leaving a systemd timer in place would run both schedulers.
+                Path(laravel[4]["path"]).touch()
+                with self.assertRaisesRegex(SystemExit, "VM_CONFIG_SERVICE"):
+                    preview(kind="laravel", poolVersion="8.4", poolName="demo", processManager="supervisor")
+                Path(laravel[4]["path"]).unlink()
+            docker = preview(kind="docker", container="running", port=8123)
+            self.assertIn("proxy_pass http://127.0.0.1:8123;", docker[0]["text"])
+            with self.assertRaisesRegex(SystemExit, "VM_CONFIG_UPSTREAM"):
+                preview(kind="docker", container="stale", port=8123)
+            self.assertFalse(any(Path(f["path"]).exists() for f in laravel + node))
+
+    def test_new_laravel_preview_requires_an_empty_folder_and_never_installs(self):
+        root = self.site.parent.parent
+        folder = root / "blank"
+        (root / "php8.2").touch()
+        (worker["PHP_ROOT"] / "8.2/fpm/pool.d").mkdir(parents=True)
+        config = self.site.with_name("blank.example.org.conf")
+        options = dict(kind="laravel", poolVersion="8.2", poolName="blank")
+        args = dict(action="preview", domain="blank.example.org", path=str(config),
+                    root=str(folder), tls=False, options=options)
+        modules = b"ctype\ncurl\ndom\nfileinfo\nfilter\nhash\nmbstring\nopenssl\npcre\npdo\nsession\ntokenizer\nxml\nzip\n"
+        check = Mock(return_value=Mock(stdout=modules))
+        with patch.dict(worker, WWW=(root,), PHP_BIN=root, UNIT_DIR=root, checked=check), \
+                patch("shutil.which", return_value=None) as which:
+            with self.assertRaisesRegex(SystemExit, "VM_CONFIG_LARAVEL_INDEX"):
+                worker["web_project"](args)
+            options["installLaravel"] = True
+            with self.assertRaisesRegex(SystemExit, "VM_CONFIG_COMPOSER"):
+                worker["web_project"](args)
+            which.return_value = "/usr/bin/composer"
+            with self.assertRaisesRegex(SystemExit, "VM_CONFIG_LARAVEL_MODULES:pdo_sqlite"):
+                worker["web_project"](args)
+            check.return_value.stdout += b"pdo_sqlite\n"
+            preview = worker["web_project"](args)
+            self.assertEqual(preview["laravelVersion"], 12)
+            self.assertIn("artisan queue:work", preview["files"][2]["text"])
+            self.assertTrue(all(call.args[0][-1] == "-m" for call in check.call_args_list))
+            self.assertFalse(folder.exists() or config.exists())
+            with self.assertRaisesRegex(SystemExit, "VM_CONFIG_LARAVEL_DB"):
+                worker["web_project"](dict(args, database="mysql", dbName="app"))
+            folder.mkdir()
+            (folder / ".env").write_text("keep")
+            with self.assertRaisesRegex(SystemExit, "VM_CONFIG_LARAVEL_FOLDER"):
+                worker["web_project"](args)
+            self.assertEqual((folder / ".env").read_text(), "keep")
+            for kind in ("php", "symfony", "static"):
+                with self.assertRaisesRegex(SystemExit, "VM_CONFIG_SITE"):
+                    worker["web_project"](dict(args, options=dict(options, kind=kind)))
+
+    def test_existing_laravel_pool_cannot_change_identity_after_preview(self):
+        project = self.site.parent.parent / "app"
+        (project / "public").mkdir(parents=True)
+        (project / "public/index.php").touch()
+        config = self.site.with_name("app.example.org.conf")
+        target = dict(version="8.4", name="dev", endpoint="unix:/run/php/dev.sock", live=True)
+        args = dict(domain="app.example.org", path=str(config), root=str(project), tls=False, target=target,
+                    options=dict(kind="laravel", queue=False, scheduler=False))
+        account = Mock(pw_name="dev", pw_uid=1001, pw_gid=1001)
+        dump = Mock(stdout=b"", stderr=b"NOTICE: [dev]\nNOTICE: user = dev\nNOTICE: listen = /run/php/dev.sock\n")
+        with patch.dict(worker, WWW=(project.parent,), php_targets=lambda _: [target],
+                        checked=Mock(return_value=dump), pwd=Mock(getpwnam=Mock(return_value=account))):
+            preview = worker["web_project"](dict(args, action="preview"))
+            self.assertEqual(preview["poolUser"], "dev")
+            account.pw_uid = 1002
+            with self.assertRaisesRegex(SystemExit, "VM_CONFIG_SITE_CHANGED"):
+                worker["web_project"](dict(args, action="create", previewRevision=preview["revision"]))
+            account.pw_uid = 0
+            with self.assertRaisesRegex(SystemExit, "VM_CONFIG_POOL_ACCOUNT"):
+                worker["web_project"](dict(args, action="preview"))
+        self.assertFalse(config.exists() or (project / "storage").exists())
+
+    def test_host_options_reject_invalid_addresses_names_and_directives(self):
+        validate = worker["validate_options"]
+        for options in [dict(aliases=["example.org;"]), dict(aliases=["shop.example.org"]),
+                        dict(kind="proxy", destination="http://upstream;"), dict(kind="proxy", destination="http://u:p@server"),
+                        dict(kind="redirect", destination="https://shop.example.org"), dict(allow=["192.0.2.1/24"]),
+                        dict(kind="node", port=8080, entry="../app.js"), dict(basicUser="bad:name"),
+                        dict(systemUser="root"), dict(uploadMB=0), dict(timeout=3601)]:
+            with self.subTest(options=options), self.assertRaises(SystemExit):
+                validate(dict(domain="shop.example.org", options=options, tls=False))
+
+    def test_home_site_is_limited_to_www_and_preserves_existing_files(self):
+        homes = self.site.parent.parent / "home"
+        www = homes / "dev/www"
+        www.mkdir(parents=True)
+        index = www / "index.html"
+        index.write_text("existing site")
+        (www / "link").symlink_to(self.site.parent)
+        config = self.site.with_name("dev.example.org.conf")
+        args = dict(action="create", domain="dev.example.org", path=str(config), tls=False)
+        with patch.dict(worker, HOMES=homes, checked=Mock(return_value=Mock(stdout=b"")), nginx_check=lambda _: True):
+            for path in ["dev", "dev/.ssh", "missing/www", "dev/www-old", "dev/www/.git", "dev/www/../private", "dev/www/link/sub"]:
+                with self.subTest(path=path), self.assertRaisesRegex(SystemExit, "VM_CONFIG_(ROOT|INVALID)"):
+                    worker["web_project"](dict(args, root=str(homes / path)))
+            self.assertFalse((homes / "missing").exists())
+            self.assertFalse((self.site.parent / "sub").exists())
+            worker["web_project"](dict(args, root=str(www)))
+            self.assertIn(f"root {www};", config.read_text())
+            self.assertEqual(index.read_text(), "existing site")
+
+    def test_release_switch_requires_prepared_directories_and_live_link(self):
+        homes = self.site.parent.parent / "home"
+        project = homes / "dev/www/shop"
+        releases = project / "releases"
+        current = project / "current"
+        for name in ("v1", "v2"):
+            (releases / name / "public").mkdir(parents=True)
+        (releases / "private").mkdir()
+        (releases / "other").symlink_to(releases / "v1")
+        current.symlink_to("releases/v1")
+        self.site.write_text(self.text.replace("server {", f"server {{ root {current}/public;"))
+        with patch.dict(worker, HOMES=homes):
+            report = worker["web_project"](dict(action="report", path=str(self.site), releases=True))
+            versions = report["releases"]
+            self.assertEqual([item["name"] for item in versions["choices"]], ["v2", "v1"])
+            req = dict(action="release", revision=report["revision"], path=str(self.site),
+                       linkRevision=versions["revision"], release=versions["choices"][0])
+            with self.assertRaisesRegex(SystemExit, "SITE_CHANGED"):
+                worker["web_project"](dict(req, release=dict(name="../private", revision="unknown")))
+            worker["web_project"](req)
+            self.assertEqual(current.resolve(), releases / "v2")
+            with self.assertRaisesRegex(SystemExit, "SITE_CHANGED"):
+                worker["web_project"](req)
+            report = worker["web_project"](dict(action="report", path=str(self.site), releases=True))
+            versions = report["releases"]
+            self.assertEqual(versions["active"], "v2")
+            (releases / "v1" / "public" / "changed").touch()
+            with self.assertRaisesRegex(SystemExit, "SITE_CHANGED"):
+                worker["web_project"](dict(req, linkRevision=versions["revision"], release=versions["choices"][1]))
+            self.assertEqual(current.resolve(), releases / "v2")
 
 
 if __name__ == "__main__":

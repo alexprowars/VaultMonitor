@@ -3,7 +3,66 @@ import Observation
 
 @MainActor @Observable
 final class SiteWizardModel {
-    let targets = Feed<[PHPDestination]>()
+    let catalog = Feed<SiteCatalog>()
+    let preview = Feed<SitePreview>()
+    let coverage = Feed<CertificateCoverage>()
+    private var checkedNames: [String] = []
+    var kind = SiteKind.staticSite {
+        didSet {
+            guard kind != oldValue else { return }
+            if !kind.usesPHP { pool = "" }
+            if kind != .laravel { installLaravel = false }
+            if kind == .wordpress {
+                database = "mysql"
+                createUser = true
+                dedicatedUser = true
+            } else if oldValue == .wordpress || !kind.needsFiles {
+                database = ""
+                wpPassword = ""
+                dedicatedUser = false
+            }
+        }
+    }
+    var aliases = ""
+    private var addWWW = false
+    var canonical = "none"
+    var certificate = ""
+    var forceHTTPS = true
+    var http2 = false
+    var http3 = false
+    var upload = "64"
+    var timeout = "60"
+    var allowed = ""
+    var basic = false { didSet { if !basic { basicPassword = "" } } }
+    var basicUser = ""
+    var basicPassword = ""
+    var dedicatedUser = false
+    var systemUser = ""
+    var poolVersion = ""
+    var poolName = ""
+    var installLaravel = false {
+        didSet {
+            if installingLaravel && !database.isEmpty { createUser = true }
+        }
+    }
+    var installingLaravel: Bool { kind == .laravel && installLaravel }
+    var requiresLogin: Bool { kind == .wordpress || (installingLaravel && !database.isEmpty) }
+    var queue = true
+    var scheduler = true
+    var processManager = SiteProcessManager.systemd
+    var managesProcesses: Bool { kind == .node || (kind == .laravel && (queue || scheduler)) }
+    var needsComposer: Bool { installingLaravel && catalog.value?.composer == false }
+    var usesSupervisor: Bool { managesProcesses && processManager == .supervisor }
+    var needsSupervisor: Bool { usesSupervisor && catalog.value?.supervisor == false }
+    var supervisorUnavailable: Bool { usesSupervisor && catalog.value?.supervisorRunning == false }
+    var missingDependencies: Bool { needsComposer || needsSupervisor || supervisorUnavailable }
+    var entry = "server.js"
+    var port = "3000"
+    var dockerPort = 0
+    var destination = ""
+    var wpAdmin = ""
+    var wpEmail = ""
+    var wpPassword = ""
     var step = 0
     var domain = ""
     var folder = ""
@@ -14,7 +73,13 @@ final class SiteWizardModel {
     var terms = false
     var database = "" {
         didSet {
-            if oldValue != database { createUser = false }
+            if oldValue != database {
+                createUser = requiresLogin
+                if installingLaravel && requiresLogin {
+                    if dbName.isEmpty { dbName = suggestedName }
+                    if username.isEmpty { username = suggestedName }
+                }
+            }
         }
     }
     var dbName = ""
@@ -30,22 +95,81 @@ final class SiteWizardModel {
     var pending: RemoteChange?
 
     var host: String { domain.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-    var directory: String { root.isEmpty ? "/var/www/" + host : root }
+    var directory: String {
+        if root.isEmpty { return "/var/www/" + host }
+        return root.hasSuffix("/") ? String(root.dropLast()) : root
+    }
     var site: NginxSite {
         NginxSite(id: (folder.isEmpty ? "" : folder + "/") + host + ".conf", state: .disabled)
     }
-    var selected: PHPDestination? { targets.value?.first { $0.id == pool } }
+    var selected: PHPDestination? { catalog.value?.targets.first { $0.id == pool } }
+    var newPool: Bool { kind.usesPHP && pool.isEmpty }
+    var userAllowed: Bool { kind.needsFiles && (!kind.usesPHP || newPool) }
+    var publicPath: String { directory + (kind.framework ? "/public" : "") }
+    var suggestedName: String {
+        let suffix = host.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }
+        return "web_" + String(suffix.prefix(26))
+    }
+    private var pairedAlias: String { host.hasPrefix("www.") ? String(host.dropFirst(4)) : "www." + host }
+    private var aliasList: [Substring] { aliases.split(whereSeparator: { $0.isWhitespace || $0 == "," }) }
+    var includeWWW: Bool {
+        get { addWWW || canonical != "none" || aliasList.contains { $0.lowercased() == pairedAlias } }
+        set {
+            addWWW = newValue
+            if !newValue {
+                canonical = "none"
+                let remaining = aliasList.filter { $0.lowercased() != pairedAlias }
+                if remaining.count != aliasList.count { aliases = remaining.joined(separator: ", ") }
+            }
+        }
+    }
+    var domains: [String] {
+        var names = [host]
+        if includeWWW { names.append(pairedAlias) }
+        for item in aliasList.map({ $0.lowercased() }) {
+            if !names.contains(item) { names.append(item) }
+        }
+        return names
+    }
+
+    var coverageKey: [String] { tls && !certificate.isEmpty ? [certificate] + domains : [] }
+    var currentCoverage: CertificateCoverage? { checkedNames == coverageKey ? coverage.value : nil }
+    var canReview: Bool { coverageKey.isEmpty || currentCoverage?.uncovered.isEmpty == true }
+    var canRemoveWWW: Bool {
+        !host.hasPrefix("www.") && includeWWW && currentCoverage?.uncovered == [pairedAlias]
+    }
+
+    func checkCertificate(on connection: SSHSession) async {
+        guard !Task.isCancelled else { return }
+        coverage.reset()
+        checkedNames = coverageKey
+        guard !checkedNames.isEmpty else { return }
+        let request = WebRequest(action: "certificate", certificate: certificate, domains: domains)
+        await coverage.poll { try await request.read(CertificateCoverage.self, on: connection) }
+    }
+
+    func load(on connection: SSHSession) async {
+        await catalog.poll { try await WebRequest(action: "catalog").read(SiteCatalog.self, on: connection) }
+        if poolVersion.isEmpty { poolVersion = catalog.value?.versions.first ?? "" }
+        if dockerPort == 0 { dockerPort = catalog.value?.ports.first?.port ?? 0 }
+    }
 
     func validateSite() throws {
-        try SiteName.domain(host)
+        try domains.forEach { try SiteName.domain($0) }
         try SiteName.validate(host)
-        guard NginxSite.validPath(site.id), site.link.utf8.count <= 255,
-              directory.wholeMatch(of: #//(?:var/www|srv)/[a-zA-Z0-9_][a-zA-Z0-9_./-]*/#) != nil,
-              !directory.hasSuffix("/"), !directory.contains("//"),
-              !directory.split(separator: "/").contains(where: { $0.hasPrefix(".") }) else {
-            throw Failure(tr("Choose a directory below /var/www or /srv without spaces, hidden components or symbolic links."))
+        guard domains.count <= 32, NginxSite.validPath(site.id), site.link.utf8.count <= 255 else {
+            throw Failure(tr("Check the domain list and site directory. Use up to 32 names."))
         }
-        if !pool.isEmpty && (selected == nil || selected?.live == false) { throw Failure(tr("Choose a running PHP-FPM pool.")) }
+        guard kind.needsFiles else { return }
+        let path = directory
+        let shared = path.prefixMatch(of: #//(?:var/www|srv)/[a-zA-Z0-9_]/#) != nil
+        let home = path.prefixMatch(of: #//home/[a-zA-Z0-9_][a-zA-Z0-9_.-]*/www(?:/|$)/#) != nil
+        guard shared || home, path.utf8.count < 4096,
+              path.dropFirst().split(separator: "/", omittingEmptySubsequences: false).allSatisfy({
+                  $0.wholeMatch(of: /[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,254}/) != nil
+              }) else {
+            throw Failure(tr("Choose a folder under /var/www or /srv, or use /home/<user>/www or a subfolder. Avoid spaces, hidden folders and symbolic links."))
+        }
     }
 
     func clearLogin() {
@@ -53,6 +177,13 @@ final class SiteWizardModel {
         password = ""
         confirmation = ""
         pending = nil
+    }
+
+    func clearSecrets() {
+        clearLogin()
+        wpPassword = ""
+        basicPassword = ""
+        preview.reset()
     }
 
     var withLogin: Bool { !database.isEmpty && createUser }
@@ -76,7 +207,51 @@ final class SiteWizardModel {
     }
 
     func validateServices() throws {
-        if tls { _ = try Certificate.issue(host, email: email, accepted: terms) }
+        if needsSupervisor { throw Failure(tr("Install Supervisor on the server or select systemd.")) }
+        if supervisorUnavailable { throw Failure(tr("Check that Supervisor is running and accessible to this SSH user.")) }
+        if installingLaravel {
+            guard !needsComposer else { throw Failure(tr("Install Composer 2 on the server to create a Laravel project.")) }
+            guard database.isEmpty || withLogin else { throw Failure(tr("Create a database user for the new Laravel project.")) }
+        }
+        if kind.usesPHP {
+            if newPool {
+                guard !poolVersion.isEmpty else { throw Failure(tr("Select an installed PHP-FPM version.")) }
+                if !poolName.isEmpty && (poolName.lowercased() == "global" ||
+                    poolName.wholeMatch(of: /[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,62}/) == nil) {
+                    throw Failure(tr("Use letters, numbers, underscores, dots or hyphens in the pool name."))
+                }
+            } else if selected == nil || selected?.live == false {
+                throw Failure(tr("Choose a running PHP-FPM pool."))
+            }
+        }
+        if userAllowed && dedicatedUser && !systemUser.isEmpty &&
+            (["root", "nobody", "www-data"].contains(systemUser) || systemUser.wholeMatch(of: /[a-z_][a-z0-9_-]{0,30}/) == nil) {
+            throw Failure(tr("Use a new Linux username with lowercase letters, digits, underscores or hyphens."))
+        }
+        if kind == .node {
+            guard let port = Int(port), (1024...65535).contains(port),
+                  entry.wholeMatch(of: #/(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*/)*[a-zA-Z0-9_][a-zA-Z0-9_.-]*\.[cm]?js/#) != nil else {
+                throw Failure(tr("Enter a Node.js entry file and a port from 1024 to 65535."))
+            }
+        }
+        if kind == .docker && !(catalog.value?.ports.contains { $0.port == dockerPort } ?? false) {
+            throw Failure(tr("Select a published container port."))
+        }
+        if kind == .proxy || kind == .redirect {
+            guard let url = URLComponents(string: destination), ["http", "https"].contains(url.scheme),
+                  url.host != nil, url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else {
+                throw Failure(tr("Enter an HTTP or HTTPS address without credentials or a query."))
+            }
+        }
+        if kind == .wordpress {
+            guard database == "mysql", withLogin,
+                  wpAdmin.wholeMatch(of: /[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,59}/) != nil,
+                  wpEmail.wholeMatch(of: /[a-zA-Z0-9_+.][a-zA-Z0-9_+.-]*@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}/) != nil,
+                  wpPassword.count >= 8, wpPassword.utf8.count <= 255,
+                  !wpPassword.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
+                throw Failure(tr("Provide WordPress admin details and a password of at least 8 characters."))
+            }
+        }
         if !database.isEmpty {
             guard ["mysql", "postgres"].contains(database),
                   dbName.wholeMatch(of: /[a-zA-Z_][a-zA-Z0-9_]{0,62}/) != nil,
@@ -88,34 +263,118 @@ final class SiteWizardModel {
         }
     }
 
+    func options() throws -> SiteOptions {
+        try validateSite()
+        try validateServices()
+        if tls && certificate.isEmpty {
+            _ = try Certificate.issue(domains.joined(separator: ","), email: email, accepted: terms)
+        }
+        guard let size = Int(upload), (1...4096).contains(size), let seconds = Int(timeout), (1...3600).contains(seconds) else {
+            throw Failure(tr("Use 1–4096 MB for uploads and 1–3600 seconds for timeouts."))
+        }
+        if basic {
+            guard basicUser.wholeMatch(of: /[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,62}/) != nil,
+                  (1...255).contains(basicPassword.utf8.count),
+                  !basicPassword.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
+                throw Failure(tr("Enter a valid Basic Auth username and password."))
+            }
+        }
+        let addresses = allowed.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map(String.init)
+        var opt = SiteOptions(kind: kind, aliases: Array(domains.dropFirst()), canonical: canonical,
+                              certificate: tls && !certificate.isEmpty ? certificate : nil,
+                              forceHTTPS: tls && forceHTTPS, http2: tls && http2, http3: tls && http3,
+                              uploadMB: size, timeout: seconds, allow: addresses,
+                              basicUser: basic ? basicUser : nil,
+                              systemUser: userAllowed && dedicatedUser ? (systemUser.isEmpty ? suggestedName : systemUser) : nil)
+        if newPool {
+            opt.poolVersion = poolVersion
+            opt.poolName = poolName.isEmpty ? suggestedName : poolName
+        }
+        if managesProcesses { opt.processManager = processManager }
+        switch kind {
+        case .laravel:
+            opt.scheduler = scheduler
+            opt.queue = queue
+            if installingLaravel { opt.installLaravel = true }
+        case .wordpress: opt.wpAdmin = wpAdmin; opt.wpEmail = wpEmail
+        case .node: opt.entry = entry; opt.port = Int(port)
+        case .docker:
+            opt.port = dockerPort
+            opt.container = catalog.value?.ports.first { $0.port == dockerPort }?.name
+        case .proxy, .redirect: opt.destination = destination
+        default: break
+        }
+        return opt
+    }
+
     var summary: String {
-        var lines = [host, site.path, "→ " + site.linkPath, directory]
-        if let selected { lines.append(selected.title + " · " + selected.endpoint) }
-        if tls { lines.append("HTTPS · Let’s Encrypt · " + email) }
+        let version = preview.value?.laravelVersion.map { " " + String($0) } ?? ""
+        var lines = [kind.title + version + " · " + domains.joined(separator: ", "), site.path, "→ " + site.linkPath]
+        if kind.needsFiles { lines.append(publicPath) }
+        if installingLaravel {
+            lines.append(tr("Install Laravel with Composer and run migrations."))
+            if database.isEmpty { lines.append("SQLite · " + directory + "/database/database.sqlite") }
+        }
+        if userAllowed && dedicatedUser { lines.append(tr("System user") + " · " + (systemUser.isEmpty ? suggestedName : systemUser)) }
+        if newPool { lines.append("PHP " + poolVersion + " · " + (poolName.isEmpty ? suggestedName : poolName)) }
+        else if let selected { lines.append(selected.title + " · " + selected.endpoint) }
+        if let user = preview.value?.poolUser { lines.append(tr("System user") + " · " + user) }
+        if managesProcesses {
+            let tasks = kind == .node ? ["Node.js"] : [queue ? tr("Queue worker") : nil, scheduler ? tr("Scheduler every minute") : nil].compactMap { $0 }
+            lines.append(processManager.title + " · " + tasks.joined(separator: ", "))
+        }
+        if tls { lines.append("HTTPS · " + (certificate.isEmpty ? "Let’s Encrypt · " + email : certificate)) }
+        if basic { lines.append("Basic Auth · " + basicUser) }
+        if kind == .wordpress { lines.append(tr("WordPress administrator") + " · " + wpAdmin + " · " + wpEmail) }
         if !database.isEmpty { lines.append((database == "mysql" ? "MySQL / MariaDB" : "PostgreSQL") + " · " + dbName) }
         if withLogin { lines.append(tr("Database user") + " · " + account + " → " + dbName) }
         return lines.joined(separator: "\n")
     }
 
+    func request(previewOnly: Bool) throws -> WebRequest {
+        let opt = try options()
+        let issue = tls && certificate.isEmpty
+        var req = WebRequest(action: previewOnly ? "preview" : "create", path: site.path, target: selected, domain: host,
+                             root: kind.needsFiles ? directory : nil, tls: tls, terms: issue && terms,
+                             email: issue ? email : nil, database: database.isEmpty ? nil : database,
+                             dbName: database.isEmpty ? nil : dbName, linkDatabase: !database.isEmpty, options: opt)
+        if withLogin { req.dbLogin = .init(name: username, password: previewOnly ? nil : password) }
+        if !previewOnly {
+            if basic { req.basicPassword = basicPassword }
+            if kind == .wordpress { req.wpPassword = wpPassword }
+            req.previewRevision = preview.value?.revision
+        }
+        return req
+    }
+
     func create() throws -> RemoteChange {
-        try validateSite()
-        try validateServices()
-        let request = WebRequest(action: "create", path: site.path, target: selected, domain: host, root: directory, tls: tls,
-                                 terms: tls && terms, email: tls ? email : nil, database: database.isEmpty ? nil : database,
-                                 dbName: database.isEmpty ? nil : dbName,
-                                 dbLogin: withLogin ? .init(name: username, password: password) : nil)
-        let note = tr("This will publish the document root, test the configuration and reload Nginx. Existing files will not be overwritten.")
-        return try request.change(title: tr("Create and enable this site?"), detail: summary + "\n\n" + note,
-                                  success: tr("Site enabled and Nginx reloaded.") + "\n" + summary)
+        let req = try request(previewOnly: false)
+        let note = tr("Publish the reviewed configuration and reload Nginx?")
+        let metadata = database.isEmpty ? "" : "\n" + tr("The database link is saved under ~/.local/share/vaultmonitor/sites without a password.")
+        return try req.change(title: tr("Create and enable this site?"), detail: summary + "\n\n" + note + metadata,
+                              success: tr("Site enabled and Nginx reloaded.") + "\n" + summary)
     }
 
     func next() {
         issue = nil
         do {
             switch step {
-            case 0: try validateSite(); step = 1
+            case 0:
+                try validateSite()
+                if kind == .wordpress {
+                    if dbName.isEmpty { dbName = suggestedName }
+                    if username.isEmpty { username = suggestedName }
+                }
+                step = 1
             case 1: try validateServices(); step = 2
-            default: pending = try create()
+            case 2:
+                guard canReview else { return }
+                _ = try options()
+                preview.reset()
+                step = 3
+            default:
+                guard preview.value != nil, preview.error == nil else { return }
+                pending = try create()
             }
         } catch { issue = error.localizedDescription }
     }

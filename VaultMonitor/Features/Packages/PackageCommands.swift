@@ -9,14 +9,18 @@ extension Debian {
     """#
 
     enum PackageAction {
-        case refresh, install(String), installComponents([String]), upgrade(String), remove(String)
+        case refresh, install(String), installComponents([String]), upgradeAll, upgradeSelected([String]), remove(String)
+
+        static func upgrade(_ name: String) -> Self { .upgradeSelected([name]) }
 
         var title: String {
             switch self {
             case .refresh: tr("Refresh APT Index")
             case .install(let name): tr("Install \(name)")
             case .installComponents(let names): tr("Install \(names.joined(separator: ", "))")
-            case .upgrade(let name): tr("Upgrade \(name)")
+            case .upgradeAll: tr("Upgrade all packages")
+            case .upgradeSelected(let names):
+                names.count == 1 ? tr("Upgrade \(names[0])") : tr("Upgrade selected packages") + " · " + String(names.count)
             case .remove(let name): tr("Remove \(name)")
             }
         }
@@ -25,6 +29,13 @@ extension Debian {
             let args: String
             switch self {
             case .refresh: args = "update"
+            case .upgradeAll:
+                args = "upgrade --with-new-pkgs --no-remove"
+            case .upgradeSelected(let packages):
+                guard !packages.isEmpty, packages.allSatisfy(Self.validPackage) else {
+                    throw Failure(tr("Enter an exact package name, such as htop."))
+                }
+                args = "install --no-remove --only-upgrade -- " + packages.joined(separator: " ")
             case .installComponents(let packages):
                 guard !packages.isEmpty, packages.allSatisfy(Self.validPackage) else {
                     throw Failure(tr("Enter an exact package name, such as htop."))
@@ -37,13 +48,12 @@ extension Debian {
                     sudo apt-get update && exec sudo \(install)
                 fi
                 """
-            case .install(let package), .upgrade(let package), .remove(let package):
+            case .install(let package), .remove(let package):
                 guard Self.validPackage(package) else {
                     throw Failure(tr("Enter an exact package name, such as htop."))
                 }
                 switch self {
                 case .remove: args = "remove -- \(package)"
-                case .upgrade: args = "install --only-upgrade -- \(package)"
                 default: args = "install -- \(package)"
                 }
             }

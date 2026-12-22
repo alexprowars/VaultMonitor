@@ -55,18 +55,6 @@ final class NginxViewModel {
         }
     }
 
-    func requestDeletion(of item: NginxSite, on connection: SSHSession, workspace: Workspace) {
-        guard !busy, !workspace.changing, workspace.session === connection, !workspace.access.locked else { return }
-        busy = true
-        workspace.runRead(on: connection) { [self] in
-            defer { busy = false }
-            let preview = try await item.deletionRequest().read(SiteDeletionPreview.self, on: connection)
-            try Task.checkCancellation()
-            guard workspace.session === connection, workspace.pendingChange == nil else { return }
-            workspace.propose { try item.deletion(preview) }
-        }
-    }
-
     func create(on connection: SSHSession, workspace: Workspace) {
         guard !busy, workspace.session === connection, !workspace.access.locked else { return }
         let name = domain, site = draft

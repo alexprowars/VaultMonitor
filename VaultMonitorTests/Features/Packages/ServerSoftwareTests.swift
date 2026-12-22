@@ -47,13 +47,17 @@ final class ServerSoftwareTests: XCTestCase {
         XCTAssertFalse(server.hasClient(for: .redis))
         XCTAssertTrue(server.missing(.postgres))
         XCTAssertNil(try inventory("tool=ip\ntool=ss").plan(for: .network))
+        XCTAssertEqual(server.plan(for: .composer)?.packages, ["composer"])
+        XCTAssertEqual(server.plan(for: .supervisor)?.packages, ["supervisor"])
+        XCTAssertNil(try inventory("tool=composer").plan(for: .composer))
+        XCTAssertNil(try inventory("pkg=supervisor").plan(for: .supervisor))
         XCTAssertNotNil(try inventory("tool=ip").plan(for: .network))
     }
 
     func testInstallationJobsAreInteractiveAndRejectInvalidNames() throws {
         let server = try inventory()
         for component: ServerComponent in [.fail2ban, .ufw, .docker, .compose, .samba, .mysql, .postgres, .redis,
-                                           .nginx, .php, .certbot, .fastCGI, .python, .cron, .smart, .dmi, .network, .iperf] {
+                                           .nginx, .php, .composer, .supervisor, .certbot, .fastCGI, .python, .cron, .smart, .dmi, .network, .iperf] {
             let plan = try XCTUnwrap(server.plan(for: component))
             let job = try plan.job()
             XCTAssertTrue(job.command.contains("apt-get update && exec apt-get install --no-remove -- " + plan.packages.joined(separator: " ")))
@@ -78,7 +82,7 @@ final class ServerSoftwareTests: XCTestCase {
         XCTAssertTrue(change.destructive)
         XCTAssertTrue(change.title.contains(cert.id))
         XCTAssertFalse(change.command.contains(cert.id))
-        let data = try JSONDecoder().decode([String:String].self, from: XCTUnwrap(change.input))
+        let data = try JSONDecoder().decode([String:String].self, from: change.pythonRequest(.certificate))
         XCTAssertEqual(data["serial"], "123abc")
         XCTAssertEqual(data["name"], cert.id)
         XCTAssertEqual(data["key"], cert.key)
