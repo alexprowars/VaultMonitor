@@ -6,7 +6,13 @@ struct TerminalTab: Identifiable {
     let id = UUID()
     let title: String
     let command: String?
-    let shell = ShellController()
+    let shell: ShellController
+
+    init(title: String, command: String?, guest: VMGuest? = nil) {
+        self.title = title
+        self.command = command
+        shell = ShellController(guest: guest)
+    }
 }
 
 /// A terminal always has a selected tab, even before its PTY is started.
@@ -22,8 +28,8 @@ final class TerminalTabs {
         if let index = tabs.firstIndex(where: { $0.id == id }) { selected = index }
     }
 
-    func open(title: String? = nil, command: String? = nil) {
-        let tab = TerminalTab(title: title ?? "SSH \(nextNumber)", command: command)
+    func open(title: String? = nil, command: String? = nil, guest: VMGuest? = nil) {
+        let tab = TerminalTab(title: title ?? "SSH \(nextNumber)", command: command, guest: guest)
         if title == nil { nextNumber += 1 }
         tabs.append(tab)
         selected = tabs.count - 1

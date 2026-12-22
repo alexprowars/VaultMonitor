@@ -56,7 +56,8 @@ struct RootView: View {
             let note = tr("All terminals and monitoring for \(model.session?.server.name ?? "") will stop.")
             let edits = model.files.external.isEmpty ? "" : "\n" + tr("External editing will stop. Unsent changes will remain on this Mac.")
             let operation = model.changing ? "\n" + tr("An operation is in progress. Disconnecting may interrupt it or leave it running on the server.") : ""
-            Text(note + edits + operation + (model.files.transfers.pending > 0 ? "\n" + tr("Unfinished transfers will be cancelled and cannot be resumed after disconnecting.") : ""))
+            let transferring = model.files.transfers.pending > 0 || model.sections.vm.downloading
+            Text(note + edits + operation + (transferring ? "\n" + tr("Unfinished transfers will be cancelled and cannot be resumed after disconnecting.") : ""))
         }
         .alert("VaultMonitor", isPresented: Binding(get: { model.operationResult != nil },
             set: { if !$0 { model.operationResult = nil } })) {

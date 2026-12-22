@@ -24,13 +24,13 @@ struct FileTable: NSViewRepresentable {
     let folder: String?
     let connection: SSHSession
     let queue: TransferQueue
-    let preview: (FileEntry) -> Void
+    let preview: ((FileEntry) -> Void)?
     let open: (FileEntry) -> Void
     let menu: ([FileEntry]) -> NSMenu
     @Environment(\.locale) private var locale
 
     init(rows: [FileEntry], selection: Binding<Set<String>>, remote: Bool, folder: String?, connection: SSHSession,
-         queue: TransferQueue, preview: @escaping (FileEntry) -> Void, open: @escaping (FileEntry) -> Void, menu: @escaping ([FileEntry]) -> NSMenu) {
+         queue: TransferQueue, preview: ((FileEntry) -> Void)? = nil, open: @escaping (FileEntry) -> Void, menu: @escaping ([FileEntry]) -> NSMenu) {
         self.rows = rows
         self._selection = selection
         self.remote = remote
@@ -72,7 +72,8 @@ struct FileTable: NSViewRepresentable {
         table.preview = { [weak delegate, weak table] in
             guard let delegate, let table, table.numberOfSelectedRows == 1,
                   let item = delegate.items(table.selectedRowIndexes).first, item.file else { return false }
-            delegate.owner.preview(item)
+            guard let preview = delegate.owner.preview else { return false }
+            preview(item)
             return true
         }
         table.contextual = { [weak delegate] indexes in

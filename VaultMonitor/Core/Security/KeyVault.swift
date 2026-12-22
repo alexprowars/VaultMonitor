@@ -99,26 +99,31 @@ final class ImportAgent: Sendable {
 }
 
 struct PassphrasePipe {
+    enum Purpose { case importedKey, systemKey, guest }
     private let descriptor: Int32
     let helper: String
 
     var requested: Bool { FileManager.default.fileExists(atPath: helper + ".requested") }
 
-    init(in directory: String, systemSSH: Bool = false) throws {
-        // System SSH may also trigger other kinds of prompts. Only ever
-        // supply the phrase once, and only for a local private key.
+    init(in directory: String, purpose: Purpose = .importedKey) throws {
         helper = directory + "/askpass"
-        let checkPrompt = systemSSH ? """
+        let checkPrompt = purpose == .systemKey ? """
         case "$1" in
             "Enter passphrase for key "*) ;;
             *) exit 1 ;;
         esac
         """ : ""
+        // Guest SSH can first ask about a host key, then a login secret.
+        // Only OpenSSH's prompt goes on disk. Replies always use the FIFO.
+        let signal = purpose == .guest ? """
+        umask 077
+        printf '%s' "$1" > "$0.new" && /bin/mv "$0.new" "$0.requested" || exit 1
+        """ : #"/bin/mkdir "$0.requested" 2>/dev/null || exit 1"#
         let script = """
         #!/bin/sh
         \(checkPrompt)
         exec 3< "$0.fifo" || exit 1
-        /bin/mkdir "$0.requested" 2>/dev/null || exit 1
+        \(signal)
         IFS= read -r phrase <&3 || exit 1
         [ -n "$phrase" ] || exit 1
         printf '%s\\n' "$phrase"
@@ -129,6 +134,13 @@ struct PassphrasePipe {
         }
         descriptor = open(helper + ".fifo", O_RDWR | O_CLOEXEC | O_NONBLOCK)
         guard descriptor >= 0 else { throw Failure(tr("Could not open the passphrase channel.")) }
+    }
+
+    func takePrompt() throws -> String {
+        let url = URL(filePath: helper + ".requested")
+        let prompt = try String(contentsOf: url, encoding: .utf8)
+        try FileManager.default.removeItem(at: url)
+        return prompt
     }
 
     func send(_ passphrase: String) throws {

@@ -8,7 +8,9 @@ final class Workspace {
     var paletteSelection: PaletteEntry?
     var utility: ServerUtility?
     let connector: SSHConnector
+    let guestSSH: VMSSHController
     private var expectedPower: (action: ServerUtility, boot: String, expires: Date)?
+    @ObservationIgnored private var suspendedViewers: VNCWindows?
     let sectionRequests = SectionRequests()
     var page: Page = .dashboard {
         didSet {
@@ -60,9 +62,30 @@ final class Workspace {
     var pendingChange: RemoteChange?
     private(set) var changing = false
 
+    func changeAgent(_ request: AgentRequest, on connection: SSHSession) async throws -> AgentStatus {
+        guard session === connection, !access.locked else { throw CancellationError() }
+        guard !changing, packageJob == nil else { throw Failure(tr("Wait for the previous operation to finish.")) }
+        changing = true
+        defer { if session === connection { changing = false } }
+        let response = try await request.send(connection)
+        guard session === connection else { throw CancellationError() }
+        refreshID = UUID()
+        return response
+    }
+
     func lock() {
         guard access.enabled else { return }
         access.lock()
+        guestSSH.cancel()
+        cancelViewerRecovery()
+        sections.vm.closeViewers()
+        sections.vm.console = nil
+        sections.vm.editor = nil
+        sections.vm.isoPool = nil
+        sections.vm.diskTarget = nil
+        sections.vm.importDraft?.transfers.shutdown()
+        sections.vm.importDraft = nil
+        sections.vm.shareEditor = nil
         sectionRequests.cancel()
         session?.invalidateReads()
         paletteSelection = nil
@@ -105,7 +128,7 @@ final class Workspace {
                 guard session === connection, !access.locked else { return }
                 let output = try await connection.execute(change.command, timeout: change.timeout, input: change.input)
                 guard session === connection else { return }
-                if let title = change.success {
+                if let title = change.resultMessage?(output) ?? change.success {
                     operationFinderURL = change.finderURL
                     operationResult = title + (change.showOutput && !output.isEmpty ? "\n\n" + String(output.suffix(2048)) : "")
                 }
@@ -134,6 +157,12 @@ final class Workspace {
     private(set) var session: SSHSession? {
         didSet {
             guard oldValue !== session else { return }
+            guestSSH.cancel()
+            sections.vm.closeViewers()
+            sections.vm.isoDownload?.cancel()
+            sections.vm.diskJob?.cancel()
+            sections.vm.importDraft?.transfers.shutdown()
+            sections.vm.importJob?.cancel()
             oldValue?.close()
             sectionRequests.cancel()
             utility = nil
@@ -159,9 +188,11 @@ final class Workspace {
     private var nextKeyEncrypted = false
 
     init(session: SSHSession? = nil, configFile: URL? = nil, trustFile: URL = SSHSession.trustFile,
-         access: AppLock = AppLock(), preferences: UserDefaults = .standard) {
+         access: AppLock = AppLock(), preferences: UserDefaults = .standard, guestSSH: VMSSHController? = nil) {
         self.preferences = preferences
         self.access = access
+        self.guestSSH = guestSSH ?? VMSSHController(preferences: preferences,
+            trustFile: trustFile.deletingLastPathComponent().appending(path: "vm_known_hosts"))
         self.session = session
         connector = SSHConnector(configFile: configFile, trustFile: trustFile)
     }
@@ -230,15 +261,26 @@ final class Workspace {
                 case .manual:
                     if self.page == .servers { self.page = .dashboard }
                 case .reconnect(let boot):
+                    if let viewers = self.suspendedViewers {
+                        self.suspendedViewers = nil
+                        self.sections.vm.resumeViewers(viewers, on: connection)
+                    }
                     if boot != nil { self.operationResult = tr("The server rebooted. SSH is connected again.") }
                 }
             case .failure(let error):
+                self?.cancelViewerRecovery()
                 self?.error = error.localizedDescription
             }
         }
     }
 
+    private func cancelViewerRecovery() {
+        suspendedViewers?.close()
+        suspendedViewers = nil
+    }
+
     func shutdown() {
+        cancelViewerRecovery()
         expectedPower = nil
         connector.cancel()
         session = nil
@@ -263,10 +305,13 @@ final class Workspace {
             if !connection.connected {
                 let plan = expectedPower.flatMap { $0.expires > .now ? $0 : nil }
                 expectedPower = nil
+                let reconnect = !access.locked && plan?.action != .poweroff &&
+                    (plan?.action == .reboot || preferences.object(forKey: "autoReconnect") as? Bool != false)
+                if reconnect { suspendedViewers = sections.vm.suspendViewers() }
                 session = nil
                 if plan?.action == .poweroff {
                     operationResult = tr("SSH disconnected after the shutdown request.")
-                } else if plan?.action == .reboot || preferences.object(forKey: "autoReconnect") as? Bool != false {
+                } else if reconnect {
                     connect(connection.profile, encrypted: connection.needsPhrase, mode: .reconnect(previousBoot: plan?.boot))
                 } else {
                     error = tr("The connection to \(connection.server.name) was lost. Check your network and reconnect.")

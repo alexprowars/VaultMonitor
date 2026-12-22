@@ -128,6 +128,63 @@ extension ConnectionTests {
         try doc.original.write(to: URL(filePath: path))
     }
 
+    @MainActor func testLargeImageUpload() async throws {
+        let dir = try SocketDirectory()
+        let (fixture, fields) = try await startFixture(in: dir)
+        defer { fixture.stop() }
+        let work = String(fields[0])
+        let server = Server(name: "SFTP test", host: "127.0.0.1", user: NSUserName(),
+                            port: try XCTUnwrap(Int(fields[1])), keyID: UUID())
+        let identity = try Data(contentsOf: URL(filePath: work + "/client"))
+        let session = try await SSHSession.open(server, privateKey: identity, passphrase: "test-passphrase",
+                                               trustFile: URL(filePath: dir.path + "/known_hosts")) {
+            $0.fingerprint == fields[2]
+        }
+        defer { session.close() }
+        let source = work + "/local/Тест ISO.iso", destination = work + "/files/Тест ISO.iso"
+        let size = 64 * 1024 * 1024 + 173
+        let request = TransferRequest(source: source, destination: destination, fromServer: false, toServer: true,
+                                      expectedFileSize: UInt64(size))
+        try await Task.detached {
+            let manager = FileManager.default
+            guard manager.createFile(atPath: source, contents: nil) else { throw Failure("fixture") }
+            let file = try FileHandle(forWritingTo: URL(filePath: source))
+            for offset in stride(from: 0, to: size, by: 32768) {
+                var part = Data(repeating: UInt8(truncatingIfNeeded: offset >> 15), count: min(size - offset, 32768))
+                part.replaceSubrange(0..<8, with: withUnsafeBytes(of: UInt64(offset)) { Data($0) })
+                try file.write(contentsOf: part)
+            }
+            try file.close()
+            let start = ProcessInfo.processInfo.systemUptime
+            var completed: UInt64 = 0
+            try request.execute(session: session, control: TransferControl()) { done, total in
+                XCTAssertEqual(total, UInt64(size))
+                XCTAssertGreaterThanOrEqual(done, completed)
+                completed = done
+            }
+            let elapsed = ProcessInfo.processInfo.systemUptime - start
+            print("ISO loopback MiB/s", Double(size) / 1048576 / elapsed, "seconds", elapsed)
+            XCTAssertEqual(completed, UInt64(size))
+            XCTAssertTrue(manager.contentsEqual(atPath: source, andPath: destination))
+
+            let cancelled = work + "/files/cancelled.iso"
+            let control = TransferControl()
+            let second = TransferRequest(source: source, destination: cancelled, fromServer: false, toServer: true)
+            do {
+                try second.execute(session: session, control: control) { done, _ in
+                    if done > 0 { control.cancel() }
+                }
+                XCTFail("Cancelled upload was published")
+            } catch is CancellationError {}
+            XCTAssertFalse(manager.fileExists(atPath: cancelled))
+            let entries = try manager.contentsOfDirectory(atPath: work + "/files")
+            XCTAssertFalse(entries.contains { $0.hasPrefix(".vaultmonitor-") })
+            XCTAssertTrue(manager.contentsEqual(atPath: source, andPath: destination))
+        }.value
+        session.close()
+        try await finishFixture(fixture)
+    }
+
     @MainActor func checkTransfers(_ connection: SSHSession, work: String) async throws {
         let local = work + "/local", remote = work + "/files"
         let source = remote + "/site.conf"

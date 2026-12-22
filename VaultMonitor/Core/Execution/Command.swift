@@ -1,6 +1,21 @@
 import Foundation
 import Darwin
 
+extension FileHandle {
+    /// One short read is a complete chunk. Foundation's read(upToCount:) can
+    /// wait for the rest of the buffer while an interactive peer waits for us.
+    func readPipeChunk(into storage: inout [UInt8]) throws -> Int {
+        while true {
+            let count = storage.withUnsafeMutableBytes { bytes in
+                Darwin.read(fileDescriptor, bytes.baseAddress, bytes.count)
+            }
+            if count < 0 && errno == EINTR { continue }
+            guard count >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            return count
+        }
+    }
+}
+
 struct Failure: LocalizedError, Sendable {
     let message: String
     init(_ message: String) { self.message = message }
@@ -90,6 +105,116 @@ struct CommandResult: Sendable {
             case "VM_CONFIG_DB_CLEANUP": tr("Database setup failed and the new user could not be removed. Check the database and user before retrying.")
             case "VM_CONFIG_DB_UNCERTAIN": tr("The database client did not finish. Check whether the database and user exist before retrying.")
             case "VM_CONFIG_DB": tr("Could not create the database. Check its name, local database client and permissions. Any issued certificate is retained.")
+            case "VM_AGENT_UNSUPPORTED": tr("The agent requires Linux AMD64 or ARM64 with systemd and Python 3.")
+            case "VM_AGENT_PERMISSION": tr("Check the sudo password and permissions, or connect as root.")
+            case "VM_AGENT_IMAGE": tr("The server rejected the agent version, architecture or checksum.")
+            case "VM_AGENT_CONFIG": tr("Check the agent configuration on the server.")
+            case "VM_AGENT_CHANGED": tr("Refresh the agent status and try again.")
+            case "VM_AGENT_BUSY": tr("Another agent operation is in progress.")
+            case "VM_AGENT_CONFLICT": tr("The agent files or service differ from the expected installation. Check the server before retrying.")
+            case "VM_AGENT_SYSTEMD": tr("Check systemd and the vaultmonitor-agent service on the server.")
+            case "VM_AGENT_HEALTH": tr("The agent did not report a healthy start. Check the service log.")
+            case "VM_AGENT_ROLLBACK": tr("Could not restore the previous agent. Check the service and its files on the server.")
+            case "VM_AGENT_TIMEOUT": tr("The operation timed out. Refresh the agent status before retrying.")
+            case "VM_AGENT_INVALID": tr("The agent operation failed. Check the configuration and available disk space.")
+            case "VM_ISO_CATALOG": tr("The server could not load the official ISO list. Check its internet access and try again.")
+            case "VM_ISO_NAME": tr("Enter a file name ending in .iso without folder separators.")
+            case "VM_ISO_URL": tr("Use a public HTTP or HTTPS link without credentials. Check the URL and redirects.")
+            case "VM_ISO_NETWORK": tr("The server could not finish the download. Check the connection and storage pool.")
+            case "VM_ISO_TLS": tr("TLS verification failed. Check the server clock, certificates and download URL.")
+            case "VM_ISO_HTTP": tr("The source did not return a complete file. Check the link or refresh the catalog.")
+            case "VM_ISO_FORMAT": tr("This file is not a complete ISO or UDF image. Use a direct link to the installer.")
+            case "VM_ISO_SIZE": tr("The downloaded size does not match the expected size. The file was discarded.")
+            case "VM_ISO_SHA": tr("SHA-256 mismatch. The file was discarded.")
+            case "VM_ISO_SPACE": tr("Insufficient space in this storage pool.")
+            case "VM_CPU_MODEL": tr("Choose a CPU model supported by this host.")
+            case "VM_CPU_PIN": tr("Check the CPU assignments against the online host threads.")
+            case "VM_CPU_CHANGED": tr("CPU availability changed. Reopen the resource editor.")
+            case "VM_CPU_COUNT": tr("The vCPU count exceeds the hypervisor limit.")
+            case "VM_CPU_CONTROLLER": tr("A required cgroup controller is unavailable on the host.")
+            case "VM_CPU_QUOTA": tr("Use up to 100% per vCPU for the overall CPU limit.")
+            case "VM_CPU_MEMORY": tr("The soft memory limit cannot exceed guest RAM.")
+            case "VM_CPU_NETWORK": tr("Network limits require tc from iproute2 on the host.")
+            case "VM_DISK_BUSY": tr("Another VM or snapshot uses this disk. Choose a standalone image.")
+            case "VM_DISK_HISTORY": tr("This disk has snapshots, checkpoints or change tracking. Use a standalone copy.")
+            case "VM_DISK_TEMPLATE": tr("A template refers to this image. Update the template before replacing the image.")
+            case "VM_DISK_SPACE": tr("There is not enough space in the pool for a temporary disk copy.")
+            case "VM_DISK_VERIFY": tr("Disk verification failed. The original image was kept.")
+            case "VM_DISK_WRITE": tr("Could not write the disk copy. Check free space and permissions.")
+            case "VM_DISK_CANCELLED": tr("Disk operation cancelled.")
+            case "VM_IMPORT_ARCH": tr("Only x86 virtual machines can be imported on this host.")
+            case "VM_IMPORT_CONFIG": tr("Check the export configuration. Select one powered-off VM without snapshots.")
+            case "VM_IMPORT_MISSING": tr("A disk is missing or ambiguous. Put the configuration and all exported disks in the same folder.")
+            case "VM_IMPORT_PATH": tr("Export files must be in one folder without links or external paths.")
+            case "VM_IMPORT_DISK": tr("Unsupported disk. Use a standalone, unencrypted image without snapshots or split extents.")
+            case "VM_IMPORT_ARCHIVE": tr("The VM archive is damaged, incomplete or unsupported.")
+            case "VM_IMPORT_CHECKSUM": tr("The OVA manifest is invalid or a checksum failed.")
+            case "VM_IMPORT_ZSTD": tr("Install zstd on the host to read .vma.zst backups.")
+            case "VM_IMPORT_LZO": tr("Install lzop on the host to read .vma.lzo backups.")
+            case "VM_IMPORT_DEFINE": tr("libvirt could not import the VM. Check the storage pool, KVM and firmware support.")
+            case "VM_TRIM_DISCARD": tr("Shut down the VM, enable TRIM for its disk and start the VM again.")
+            case "VM_TRIM_AGENT": tr("Start QEMU Guest Agent inside the VM and check the guest agent channel.")
+            case "VM_AGENT_OFFLINE": tr("Check the QEMU Guest Agent channel and start the VM again.")
+            case "VM_AGENT_PROBE": tr("The channel is connected, but guest-info did not respond. Check the service log and permitted agent commands.")
+            case "VM_AGENT_NETWORK": tr("Select a network so Cloud-init can download QEMU Guest Agent.")
+            case "VM_TRIM_FAILED": tr("TRIM failed. Check guest filesystem support and the QEMU Guest Agent log.")
+            case "VM_TEMPLATE_NAME": tr("Use 1–80 printable characters without slashes for the template name.")
+            case "VM_TEMPLATE_EXISTS": tr("A template with this name already exists in the selected pool.")
+            case "VM_TEMPLATE_SPACE": tr("Insufficient space to copy the template disks.")
+            case "VM_KVM_INVALID": tr("Check the VM settings, hardware limits and selected resources.")
+            case "VM_KVM_CONNECT": tr("Cannot connect to qemu:///system. Check the libvirt service and SSH account permissions.")
+            case "VM_KVM_CHANGED": tr("The VM or one of its resources changed. Refresh and retry.")
+            case "VM_KVM_PERMISSION": tr("Check permissions for libvirt and the selected files.")
+            case "VM_KVM_EXISTS": tr("This name, file or schedule already exists. Nothing was overwritten.")
+            case "VM_KVM_OFFLINE": tr("Shut down the VM completely and check for a managed save image.")
+            case "VM_SSH_STOPPED": tr("Start the VM before connecting over SSH.")
+            case "VM_PCI_SUPPORT": tr("PCIe passthrough requires KVM, active IOMMU groups and VFIO support in libvirt.")
+            case "VM_PCI_MODULE": tr("Could not load vfio-pci. Check the host kernel modules and modprobe configuration.")
+            case "VM_PCI_AUTO": tr("Disable VM autostart before assigning PCIe devices. Detach all groups to enable it again.")
+            case "VM_PCI_CHANGED": tr("The PCIe device or IOMMU group changed. Refresh and retry.")
+            case "VM_PCI_BUSY": tr("The IOMMU group is unavailable or in use. Check GPU / PCIe and detach the group if necessary.")
+            case "VM_PCI_MIGRATE": tr("Detach PCIe devices before migrating this VM.")
+            case "VM_PCI_SNAPSHOT": tr("Detach PCIe devices before taking or reverting snapshots.")
+            case "VM_USB_CHANGED": tr("The USB device or its assignment changed. Refresh and retry.")
+            case "VM_USB_STORAGE": tr("The host is using this drive or cannot verify exclusive access. Check mounts, swap, RAID and permissions.")
+            case "VM_USB_NETWORK": tr("An active host network interface uses this USB device.")
+            case "VM_USB_OPEN": tr("A host process has this USB device open. Close the application using it and retry.")
+            case "VM_USB_BUSY": tr("This USB device is already assigned. Check other VMs and libvirt settings.")
+            case "VM_USB_CONFIG": tr("Could not verify the saved USB settings. Refresh the device list.")
+            case "VM_USB_CONTROLLER": tr("USB is disabled. Power off the VM to add a controller.")
+            case "VM_USB_ATTACH": tr("Could not connect the USB device. Check host permissions, device availability and free USB ports on the VM.")
+            case "VM_USB_DETACH": tr("USB removal was not confirmed. Check the VM before unplugging the device.")
+            case "VM_USB_SNAPSHOT": tr("USB settings differ from this snapshot. Restore the original assignments before reverting.")
+            case "VM_USB_MIGRATE": tr("Disconnect USB devices and remove auto-connect rules before migration.")
+            case "VM_SHARE_PATH": tr("Choose an existing subfolder on the selected volume without hidden directories or symbolic links. On the system disk use /srv.")
+            case "VM_SHARE_MOUNT": tr("Check that the original volume is mounted. A shared folder cannot cross or contain another mount.")
+            case "VM_SHARE_STORAGE": tr("Keep shared folders separate from VM disks, storage pools and backups.")
+            case "VM_SHARE_MEMORY": tr("The current memory settings are incompatible with VirtioFS. Try 9p.")
+            case "VM_SHARE_DUPLICATE": tr("Use a unique tag and a folder that does not overlap another shared folder on this VM.")
+            case "VM_SHARE_TAG": tr("Use 1–36 Latin letters, digits, dots, underscores or hyphens. Start with a letter or digit.")
+            case "VM_SHARE_DRIVER": tr("The host does not support this sharing method.")
+            case "VM_SHARE_READONLY": tr("Read-only VirtioFS requires libvirt 11 and virtiofsd 1.13 or later. Try 9p.")
+            case "VM_SHARE_AGENT": tr("QEMU Guest Agent must be running and allow guest-exec. You can also copy the mount command.")
+            case "VM_SHARE_GUEST": tr("The guest could not mount or unmount the folder. Check Linux driver support, permissions and open files.")
+            case "VM_SHARE_TIMEOUT": tr("The guest did not respond in time. Check the mount in Linux before retrying.")
+            case "VM_SHARE_OCCUPIED": tr("The guest mount point is occupied or unsafe. Check the destination under /mnt.")
+            case "VM_SHARE_NOT_MOUNTED": tr("This folder is not mounted at the expected location in Linux.")
+            case "VM_SHARE_MIGRATE": tr("Detach host folders before migrating this VM.")
+            case "VM_SHARE_SNAPSHOT": tr("Shared folders differ from the snapshot. Restore the original folder settings before reverting.")
+            case "VM_KVM_PATH": tr("Check permissions and use a local directory without symbolic links.")
+            case "VM_KVM_MOUNT": tr("The volume or storage pool changed. Check its mount and refresh.")
+            case "VM_KVM_DISK": tr("Use a standalone, unencrypted RAW or QCOW2 disk. Expansion requires QCOW2, a larger size and no snapshots.")
+            case "VM_KVM_ATTACHED": tr("A VM or snapshot still uses this resource.")
+            case "VM_KVM_COMPLEX": tr("This operation is unavailable for the current hardware, snapshots, autostart or backup schedule.")
+            case "VM_VIDEO_UNAVAILABLE": tr("The host does not advertise this video adapter for this VM.")
+            case "VM_KVM_SNAPSHOT": tr("Remove dependent snapshots before changing disks.")
+            case "VM_KVM_KEY": tr("Enter an SSH public key and Linux user.")
+            case "VM_KVM_JOB": tr("Backup completion could not be verified. Check the libvirt job and partial files.")
+            case "VM_KVM_SPACE": tr("Insufficient space on the backup volume.")
+            case "VM_KVM_ROOT": tr("Daily timers require root and systemd.")
+            case "VM_KVM_DISPLAY": tr("No local VNC or SPICE display is available.")
+            case "VM_KVM_SCREEN": tr("libvirt could not capture this display. Check access to the VM screen.")
+            case "VM_KVM_BUSY": tr("Another VM operation is in progress.")
             case "VM_SYSTEMD": tr("The systemd manager is not running on this server.")
             case "VM_CERT_STALE": tr("The certificate changed or is no longer available. Refresh the certificate list.")
             case "VM_CERT_IN_USE": tr("A service configuration still references this certificate. Replace the reference and reload the service before deleting it.")
@@ -177,7 +302,7 @@ final class Command: Sendable {
         if let data, let writer = input?.fileHandleForWriting {
             _ = fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1)
             DispatchQueue.global().async {
-                defer { try? writer.close() }
+                defer { if !keepInput { try? writer.close() } }
                 try? writer.write(contentsOf: data)
             }
         }
@@ -189,15 +314,9 @@ final class Command: Sendable {
                 DispatchQueue.global().async {
                     continuation.resume(with: Result {
                         var buffer = Data()
-                        // read(upToCount:) may wait for a full buffer on a pipe. One POSIX
-                        // read returns immediately when the service emits a short log line.
                         var storage = [UInt8](repeating: 0, count: 65_536)
                         while true {
-                            let count = storage.withUnsafeMutableBytes { bytes in
-                                Darwin.read(handle.fileDescriptor, bytes.baseAddress, bytes.count)
-                            }
-                            if count < 0 && errno == EINTR { continue }
-                            guard count >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+                            let count = try handle.readPipeChunk(into: &storage)
                             if count == 0 { break }
                             let chunk = storage.prefix(count)
                             if let lines {

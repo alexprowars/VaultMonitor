@@ -2,6 +2,22 @@ import XCTest
 @testable import VaultMonitor
 
 final class TransfersTests: XCTestCase {
+    @MainActor func testRateUsesConfirmedBytesAndExcludesPause() {
+        let job = TransferJob(request: TransferRequest(source: "/a", destination: "/b", fromServer: false, toServer: true))
+        job.status = .copying
+        job.record(0, total: 4096, now: 1)
+        job.record(1024, total: 4096, now: 1.5)
+        XCTAssertEqual(job.bytesPerSecond, 2048)
+        job.resetRate()
+        job.status = .paused
+        job.record(1200, total: 4096, now: 2)
+        XCTAssertNil(job.bytesPerSecond)
+        job.status = .copying
+        job.record(1500, total: 4096, now: 110)
+        job.record(2500, total: 4096, now: 111)
+        XCTAssertEqual(job.bytesPerSecond, 1000)
+    }
+
     @MainActor func testQueueCancellationAndResume() async throws {
         let temp = try SocketDirectory()
         defer { withExtendedLifetime(temp) {} }

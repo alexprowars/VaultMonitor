@@ -85,7 +85,7 @@ final class SSHSession: Identifiable, Sendable {
                        "-o", "PermitLocalCommand=no", "-o", "RemoteCommand=none", "-o", "SessionType=default"]
     }
 
-    private init(server: Server, profile: Server, needsPhrase: Bool, directory: SocketDirectory, master: Command) {
+    init(server: Server, profile: Server, needsPhrase: Bool, directory: SocketDirectory, master: Command) {
         self.profile = profile
         self.needsPhrase = needsPhrase
         self.server = server
@@ -119,7 +119,7 @@ final class SSHSession: Identifiable, Sendable {
             let resolved = try await SSHConfig.resolve(server, options: args, environment: env)
             destination = resolved.server
             direct = resolved.canScanHostKey
-            let prompt = try PassphrasePipe(in: directory.path, systemSSH: true)
+            let prompt = try PassphrasePipe(in: directory.path, purpose: .systemKey)
             pipe = prompt
             env["SSH_ASKPASS_REQUIRE"] = "force"
             env["SSH_ASKPASS"] = prompt.helper

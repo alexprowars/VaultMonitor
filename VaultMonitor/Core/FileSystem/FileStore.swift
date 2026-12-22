@@ -152,11 +152,15 @@ struct FileStore {
 
     /// Exclusive staging in the destination directory. Publish only after a
     /// successful close and a second check of the editor's original bytes.
-    private func stage(_ path: String, mode: UInt32, expected: Data? = nil,
-                       producer: (_ append: (Data, UInt64) throws -> Void) throws -> Void) throws {
+    /// Return the bytes acknowledged while flushing the last SFTP writes.
+    @discardableResult
+    private func stage(_ path: String, mode: UInt32, expected: Data? = nil, pipelined: Bool = false,
+                       checkpoint: () throws -> Void = {},
+                       producer: (_ append: (Data, UInt64) throws -> UInt64) throws -> Void) throws -> UInt64 {
         let temporary = FilePath.join(FilePath.parent(path), ".vaultmonitor-\(UUID().uuidString)")
         let handle = try open(temporary, writing: true)
         var published = false
+        var tail: UInt64 = 0
         defer {
             if !published {
                 if let remote { try? remote.remove(temporary, directory: false) }
@@ -164,11 +168,14 @@ struct FileStore {
             }
         }
         do {
-            try producer { data, offset in
-                switch handle {
-                case .local(let file): try file.write(contentsOf: data)
-                case .sftp(let handle): try remote!.write(data, handle: handle, offset: offset)
+            switch handle {
+            case .local(let file):
+                try producer { data, _ in
+                    try file.write(contentsOf: data)
+                    return UInt64(data.count)
                 }
+            case .sftp(let handle):
+                tail = try remote!.writeFile(handle, pipelined: pipelined, producer: producer)
             }
         } catch { try? close(handle); throw error }
         try close(handle)
@@ -193,8 +200,10 @@ struct FileStore {
             try chmod(temporary, mode: original.mode & 0o777)
         } else { try chmod(temporary, mode: mode & 0o777) }
         try Task.checkCancellation()
+        try checkpoint()
         try move(temporary, to: path, replace: expected != nil)
         published = true
+        return tail
     }
 
     func save(_ path: String, data: Data, expected: Data?) throws {
@@ -203,7 +212,7 @@ struct FileStore {
         }
         try stage(path, mode: 0o600, expected: expected) { append in
             for index in stride(from: 0, to: data.count, by: 32768) {
-                try append(data.subdata(in: index..<min(index + 32768, data.count)), UInt64(index))
+                _ = try append(data.subdata(in: index..<min(index + 32768, data.count)), UInt64(index))
             }
         }
     }
@@ -256,14 +265,15 @@ struct FileStore {
                 try copy(child, to: target, path: FilePath.join(path, child.item.name), checkpoint: checkpoint, progress: progress)
             }
         } else {
-            try target.stage(path, mode: item.mode & 0o700) { append in
+            let tail = try target.stage(path, mode: item.mode & 0o700, pipelined: remote == nil, checkpoint: checkpoint) { append in
                 try chunks(item) { data, offset in
                     try checkpoint()
-                    try append(data, offset)
-                    progress(item.name, UInt64(data.count))
+                    let confirmed = try append(data, offset)
+                    if confirmed > 0 { progress(item.name, confirmed) }
                 }
                 try checkpoint()
             }
+            if tail > 0 { progress(item.name, tail) }
         }
     }
 }

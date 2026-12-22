@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftTerm
 
-private struct TerminalHost: NSViewRepresentable {
+struct TerminalHost: NSViewRepresentable {
     let terminal: LocalProcessTerminalView
 
     func makeNSView(context: Context) -> LocalProcessTerminalView {
@@ -99,7 +99,16 @@ struct TerminalPane: View {
                 Text(tr("Session ended") + (shell.exitCode.map { tr(" · exit code \(String($0))") } ?? ""))
                     .foregroundStyle(shell.exitCode == 0 ? Palette.muted : Palette.amber).fixedSize()
                 if command == nil {
-                    Button(tr("New Session")) { shell.start(on: connection, command: model.terminal.active.command) }.buttonStyle(.link)
+                    if let guest = shell.guest {
+                        IconButton("slider.horizontal.3", tr("Guest SSH settings")) {
+                            model.guestSSH.edit(guest, in: model, tab: model.terminal.active.id)
+                        }.disabled(model.guestSSH.connecting != nil)
+                        Button(tr("New Session")) {
+                            model.guestSSH.connect(guest, in: model, tab: model.terminal.active.id)
+                        }.buttonStyle(.link).disabled(model.guestSSH.connecting != nil)
+                    } else {
+                        Button(tr("New Session")) { shell.start(on: connection, command: model.terminal.active.command) }.buttonStyle(.link)
+                    }
                 }
             } else {
                 IconButton("textformat.size.smaller", tr("Decrease font size")) { resize(-1) }
@@ -125,7 +134,7 @@ struct TerminalPane: View {
                         let selected = tab.id == model.terminal.active.id
                         HStack(spacing: 7) {
                             Button { model.terminal.select(tab.id) } label: {
-                                Label(tab.title, systemImage: tab.command == nil ? "terminal" : "cube")
+                                Label(tab.title, systemImage: tab.shell.guest != nil ? "desktopcomputer" : tab.command == nil ? "terminal" : "cube")
                                     .font(.controlLabel).lineLimit(1)
                                     .frame(maxWidth: 150).fixedSize(horizontal: true, vertical: false)
                             }.buttonStyle(.plain)
@@ -139,7 +148,7 @@ struct TerminalPane: View {
                         .padding(.leading, Spacing.control).padding(.trailing, 5).frame(height: 26)
                         .background(selected ? Palette.selection : .clear, in: .rect(cornerRadius: 7))
                         .foregroundStyle(selected ? Palette.text : Palette.muted)
-                        .id(tab.id).help("\(connection.server.address) · \(tab.title)")
+                        .id(tab.id).help("\(connection.server.address) · \(tab.shell.endpoint ?? tab.title)")
                     }
                 }
             }.scrollIndicators(.hidden)

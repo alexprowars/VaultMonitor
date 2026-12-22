@@ -24,8 +24,18 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
+      - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version: '1.26.x'
+          cache: false
       - name: Check release tag
         run: bash Scripts/Release/config.sh
+      - name: Test Linux agent
+        run: |
+          export GOCACHE="$PWD/.build/agent/go-cache" GOMODCACHE="$PWD/.build/agent/go-mod"
+          cd Agent
+          go test -mod=readonly ./...
+          go vet -mod=readonly ./...
       - name: Run tests
         run: make test
       - name: Build and verify the disk image

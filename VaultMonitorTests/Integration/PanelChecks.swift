@@ -4,7 +4,7 @@ import SwiftUI
 
 extension ConnectionTests {
     @MainActor func checkPanels(_ workspace: Workspace, connection: SSHSession) async throws {
-        let missing = try ServerSoftware("ID=ubuntu\nVERSION_ID=24.04\nVM_SOFTWARE_END")
+        let missing = try ServerSoftware("ID=ubuntu\nVERSION_ID=24.04\ntool=x86-64\ntool=virtualization\nVM_SOFTWARE_END")
         func panel<Content: View, Value>(_ screen: Content, loading feed: Feed<Value>,
                                          installing software: ServerSoftware? = nil,
                                          check: @MainActor () async throws -> Void = {}) async throws {
@@ -32,6 +32,33 @@ extension ConnectionTests {
         let installed = try await ServerSoftware(connection.read(ServerSoftware.command))
         XCTAssertEqual(installed.system, "Ubuntu 24.04")
         XCTAssertFalse(installed.missing(.fail2ban))
+        try await checkAgentPanel(workspace, connection: connection)
+        let kvm = try ServerSoftware("ID=debian\nVERSION_ID=13\ntool=x86-64\ntool=kvm\npkg=libvirt-daemon-system\npkg=python3-libvirt\npkg=python3\nVM_SOFTWARE_END")
+        for section in VMSection.allCases {
+            let vm = VMViewModel()
+            vm.section = section
+            try await panel(VMView(connection: connection, vm: vm), loading: vm.feed, installing: kvm)
+            XCTAssertEqual(vm.current?.name, "debian-build", vm.feed.error ?? "")
+            XCTAssertEqual(vm.poolID, "pool")
+            if [.machines, .console, .images, .templates, .shares, .usb, .pci, .agent].contains(section) {
+                try await checkVMResources(workspace, connection, vm)
+            }
+            if section == .console {
+                let tunnel = VMConsole()
+                let guest = try XCTUnwrap(vm.current)
+                await tunnel.open(guest, on: connection)
+                defer { tunnel.stop() }
+                try await waitUntil("VM console") { tunnel.endpoint != nil || tunnel.error != nil }
+                XCTAssertEqual(tunnel.endpoint?.host, "127.0.0.1", tunnel.error ?? "")
+                XCTAssertEqual(tunnel.endpoint?.scheme, "vnc")
+                XCTAssertNotNil(tunnel.endpoint?.port)
+                tunnel.stop()
+                XCTAssertNil(tunnel.endpoint)
+            }
+            vm.open(.create)
+            XCTAssertEqual(vm.editor?.network, "net")
+            XCTAssertEqual(vm.editor?.poolPath, "/mnt/Hole/VirtualMachines/images")
+        }
         let services = ServicesViewModel()
         services.section = 1
         let withSupervisor = try ServerSoftware("ID=debian\npkg=supervisor\npkg=python3\nVM_SOFTWARE_END")

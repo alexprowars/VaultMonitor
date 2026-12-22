@@ -11,7 +11,7 @@ final class PaletteViewModel {
 
     func entries(servers: [SavedServer], keys: [SSHKey], connected: Bool) -> [PaletteEntry] {
         var list = SidebarPreferences.pages.map { page in
-            PaletteEntry(page.title, "VaultMonitor", page.symbol, page == .samba ? "Samba SMB" : page.rawValue, .page(page))
+            PaletteEntry(page.title, "VaultMonitor", page.symbol, page == .samba ? "Samba SMB" : page == .vm ? "VM KVM QEMU libvirt виртуальные машины" : page.rawValue, .page(page))
         }
         list.insert(PaletteEntry(Page.servers.title, "VaultMonitor", Page.servers.symbol, "Servers", .page(.servers)), at: 0)
         list.append(PaletteEntry(tr("Settings"), "VaultMonitor", "gearshape", "Settings", .settings))

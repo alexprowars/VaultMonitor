@@ -25,7 +25,7 @@ struct Sidebar: View {
     }
 
     private func entry(_ page: Page) -> some View {
-        SidebarItem(title: page.title, icon: page.symbol, selected: page == model.page) {
+        SidebarItem(title: page == .vm ? "VM" : page.title, icon: page.symbol, selected: page == model.page) {
             model.page = page
         }.contextMenu { hide(page.rawValue) }
     }

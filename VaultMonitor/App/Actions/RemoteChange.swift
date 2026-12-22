@@ -10,6 +10,7 @@ struct RemoteChange: Identifiable {
     var input: Data?
     var processCheck: (String, ProcessRow)?
     var success: String?
+    var resultMessage: (@MainActor (String) -> String?)?
     var showOutput = false
     var timeout: TimeInterval = 180
     var finderURL: URL?

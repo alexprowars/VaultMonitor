@@ -2,7 +2,7 @@ import Foundation
 
 enum Page: String, CaseIterable, Identifiable {
     case dashboard = "Overview", servers = "Servers", processes = "Processes"
-    case terminal = "Terminal", packages = "Packages", docker = "Docker", services = "Services"
+    case terminal = "Terminal", packages = "Packages", docker = "Docker", vm = "VM", services = "Services"
     case storage = "Storage", users = "Users", cron = "Cron", logs = "Logs"
     case files = "Files", network = "Network", databases = "Databases"
     case web = "Web Servers", security = "Security", samba = "Samba", history = "Change History"
@@ -15,6 +15,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .terminal: tr("Terminal")
         case .packages: tr("Packages")
         case .docker: tr("Docker")
+        case .vm: tr("Virtual machines")
         case .services: tr("Services")
         case .storage: tr("Storage")
         case .samba: "Samba"
@@ -38,6 +39,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .terminal: "terminal"
         case .packages: "shippingbox"
         case .docker: "cube"
+        case .vm: "desktopcomputer"
         case .services: "square.3.layers.3d"
         case .storage: "internaldrive"
         case .samba: "folder.badge.person.crop"

@@ -47,7 +47,7 @@ struct SambaEditor: View {
         .sheetBody(width: 638)
         .modifier(ConfirmSheetAction(action: $pending, connection: connection))
         .sheet(isPresented: $browsing) {
-            SambaFolderPicker(connection: connection, folder: FolderTab(start)) { path in
+            RemoteFolderPicker(connection: connection, folder: FolderTab(start)) { path in
                 draft.path = draft.machine ? FilePath.join(path, (draft.path as NSString).lastPathComponent) : path
                 if draft.name.isEmpty { draft.name = (draft.path as NSString).lastPathComponent }
             }

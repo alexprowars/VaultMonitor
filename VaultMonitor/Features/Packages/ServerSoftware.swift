@@ -24,17 +24,23 @@ struct ServerSoftware: Sendable {
     grep -E '^(ID|VERSION_ID)=' "$release" || exit 1
     db=$(dpkg-query -W -f='${db:Status-Status} ${Package} ${Version}\n') || exit 1
     [ -n "$db" ] || exit 1
-    printf '%s\n' "$db" | awk '$1 == "installed" && $2 ~ /^(fail2ban|ufw|samba|samba-common-bin|samba-vfs-modules|acl|cron|certbot|python3-certbot-nginx|nginx.*|php.*-fpm|composer|supervisor|libfcgi-bin|postgresql(-[0-9]+)?|mysql-server.*|mariadb-server.*|redis-server|docker[.-].*|iperf3|smartmontools|dmidecode|iproute2|python3)$/ {
+    printf '%s\n' "$db" | awk '$1 == "installed" && $2 ~ /^(fail2ban|ufw|samba|samba-common-bin|samba-vfs-modules|acl|cron|certbot|python3-certbot-nginx|nginx.*|php.*-fpm|composer|supervisor|libfcgi-bin|postgresql(-[0-9]+)?|mysql-server.*|mariadb-server.*|redis-server|docker[.-].*|iperf3|smartmontools|dmidecode|iproute2|python3|qemu-system-x86|qemu-system-modules-spice|qemu-utils|libvirt-daemon-system|libvirt-clients|python3-libvirt|virt-install|virtinst|ovmf|swtpm|swtpm-tools|virtiofsd|cloud-image-utils)$/ {
         if ($2 != "docker-compose" || $3 ~ /^([0-9]+:)?[2-9]\./) print "pkg=" $2
     }' || exit 1
     for tool in fail2ban-client ufw smbd testparm getfacl crontab certbot nginx cgi-fcgi mysqld mariadbd \
-        redis-server mysql mariadb psql redis-cli docker iperf3 smartctl dmidecode ip ss python3 composer supervisorctl; do
+        redis-server mysql mariadb psql redis-cli docker iperf3 smartctl dmidecode ip ss python3 composer supervisorctl qemu-system-x86_64 qemu-img virsh virt-install swtpm swtpm_setup cloud-localds; do
         command -v "$tool" >/dev/null 2>&1 && printf 'tool=%s\n' "$tool"
     done
     for bin in /usr/sbin/php-fpm*; do [ ! -x "$bin" ] || echo tool=php-fpm; done
     for bin in /usr/lib/postgresql/*/bin/postgres; do [ ! -x "$bin" ] || echo tool=postgres; done
     if command -v docker >/dev/null 2>&1 && timeout 4 docker compose version --short >/dev/null 2>&1; then echo tool=compose; fi
     if [ -x /snap/bin/certbot ]; then echo tool=certbot-snap; fi
+    if [ "$(uname -m)" = x86_64 ]; then
+        echo tool=x86-64
+        if grep -Eq '(^|[[:space:]])(vmx|svm)([[:space:]]|$)' /proc/cpuinfo; then echo tool=virtualization; fi
+    fi
+    if [ -c /dev/kvm ]; then echo tool=kvm; fi
+    if [ -S /run/libvirt/libvirt-sock ] || [ -S /run/libvirt/virtqemud-sock ]; then echo tool=libvirt-socket; fi
     echo VM_SOFTWARE_END
     """#
 
@@ -81,8 +87,37 @@ struct ServerSoftware: Sendable {
         }
     }
 
+    var supportsKVM: Bool {
+        tools.contains("x86-64") && !tools.isDisjoint(with: ["kvm", "virtualization"])
+    }
+
+    private var vmDependencies: [String] {
+        let major = Int(version.split(separator: ".").first ?? "") ?? 0
+        let modern = distribution == .debian ? major >= 13 : major >= 26
+        var requirements = [
+            ("python3", "python3"), ("qemu-system-x86", "qemu-system-x86_64"),
+            ("qemu-utils", "qemu-img"), ("libvirt-daemon-system", "libvirt-socket"),
+            ("libvirt-clients", "virsh"), ("python3-libvirt", "python3-libvirt"),
+            (modern ? "virt-install" : "virtinst", "virt-install"), ("ovmf", "ovmf"),
+            ("swtpm", "swtpm"), ("swtpm-tools", "swtpm_setup"), ("cloud-image-utils", "cloud-localds")
+        ]
+        if (distribution == .debian && major >= 13) || (distribution == .ubuntu && major >= 24) {
+            requirements.append(("qemu-system-modules-spice", "qemu-system-modules-spice"))
+        }
+        return requirements.compactMap { package, tool in
+            packages.contains(package) || tools.contains(tool) ? nil : package
+        }
+    }
+
+    var hasVMRuntime: Bool {
+        (tools.contains("libvirt-socket") || packages.contains("libvirt-daemon-system")) &&
+        packages.contains("python3-libvirt") && !missing(.python)
+    }
+
     func missing(_ feature: ServerComponent) -> Bool {
         switch feature {
+        case .kvm: !vmDependencies.isEmpty
+        case .virtiofs: !packages.contains("virtiofsd")
         case .fail2ban: !tools.contains("fail2ban-client") && !packages.contains("fail2ban")
         case .ufw: !tools.contains("ufw") && !packages.contains("ufw")
         case .samba: !tools.contains("smbd") && !packages.contains("samba")
@@ -112,6 +147,13 @@ struct ServerSoftware: Sendable {
         guard missing(feature) else { return nil }
         let names: [String]
         switch feature {
+        case .kvm:
+            guard supportsKVM else { return nil }
+            names = vmDependencies
+        case .virtiofs:
+            let major = Int(version.split(separator: ".").first ?? "") ?? 0
+            guard major >= (distribution == .debian ? 13 : 24) else { return nil }
+            names = ["virtiofsd"]
         case .fail2ban: names = ["fail2ban"]
         case .ufw: names = ["ufw"]
         case .samba: names = ["samba", "samba-common-bin", "samba-vfs-modules", "acl"]
@@ -147,6 +189,8 @@ struct ServerSoftware: Sendable {
 }
 
 enum ServerComponent: String, Sendable {
+    case kvm = "KVM / libvirt"
+    case virtiofs = "VirtioFS"
     case fail2ban = "Fail2Ban", ufw = "UFW", samba = "Samba", sambaTools = "Samba · VFS / ACL", cron = "Cron"
     case docker = "Docker", compose = "Docker Compose", nginx = "Nginx", php = "PHP-FPM"
     case composer = "Composer", supervisor = "Supervisor"

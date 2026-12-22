@@ -38,7 +38,7 @@ final class SSHConnector {
                 try Task.checkCancellation()
                 let phrase: String
                 if encrypted {
-                    guard let reply = await prompt(for: server) else { return }
+                    guard let reply = await prompt(for: server) else { throw CancellationError() }
                     phrase = reply
                 } else {
                     phrase = ""

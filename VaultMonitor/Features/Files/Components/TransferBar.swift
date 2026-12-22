@@ -51,7 +51,11 @@ struct TransferBar: View {
             case .paused: Text(tr("Paused")).foregroundStyle(Palette.amber)
             case .failed: Text(tr("Failed")).foregroundStyle(Palette.red)
             case .cancelled: Text(tr("Cancelled")).foregroundStyle(Palette.muted)
-            case .copying: if job.total == nil { ProgressView().controlSize(.small) }
+            case .copying:
+                if job.total == nil { ProgressView().controlSize(.small) }
+                else if let rate = job.bytesPerSecond {
+                    Text(Format.rate(rate)).monospacedDigit().font(.caption).foregroundStyle(Palette.muted)
+                }
             case .finished: Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.green)
             }
             if !job.finished {

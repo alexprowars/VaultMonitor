@@ -8,15 +8,17 @@ final class SessionModels {
 
     func switchInspector(from old: Page, to new: Page, selection: Inspection?) -> Inspection? {
         switch selection {
-        case .container, .service, .process: selections[old] = selection
+        case .guest, .container, .service, .process: selections[old] = selection
         case .details, nil: selections[old] = nil
         }
         return selections[new]
     }
 
     let dashboard = DashboardViewModel()
+    let agent = AgentViewModel()
     let terminal = TerminalTabs()
     let files = FileBrowser()
+    let vm = VMViewModel()
     let docker = DockerViewModel()
     let databases = DatabasesViewModel()
     let web = WebServersViewModel()

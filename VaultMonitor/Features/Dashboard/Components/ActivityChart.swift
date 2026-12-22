@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ActivityChart: View {
     let history: [Reading]
+    let recent: [MonitorSample]
     @Binding var minutes: Int
     let network: Bool
 
@@ -24,7 +25,12 @@ struct ActivityChart: View {
     var body: some View {
         let end = history.last?.date ?? .now
         let start = end.addingTimeInterval(-Double(minutes * 60))
-        let samples = history.compactMap { reading -> Sample? in
+        let prior = recent.compactMap { point -> Sample? in
+            guard point.date >= start, point.date < (history.first?.date ?? end),
+                  let value = point[network ? .received : .cpu] else { return nil }
+            return Sample(date: point.date, primary: value, secondary: network ? point[.sent] : nil)
+        }
+        let samples = prior + history.compactMap { reading -> Sample? in
             guard reading.date >= start, let value = network ? reading.download : reading.cpu else { return nil }
             return Sample(date: reading.date, primary: value, secondary: network ? reading.upload : nil)
         }

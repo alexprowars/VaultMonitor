@@ -28,12 +28,13 @@ resources="$app/Contents/Resources"
 expect_value "Applications link" "$(readlink "$mount/Applications")" /Applications
 test -s "$mount/.background.tiff"
 test -s "$mount/.DS_Store"
-for item in AppIcon.icns Sparkle-LICENSE.txt SwiftTerm-LICENSE.txt en.lproj/Localizable.strings ru.lproj/Localizable.strings; do
+for item in AppIcon.icns Sparkle-LICENSE.txt SwiftTerm-LICENSE.txt noVNC-LICENSE.txt VMViewer.js Agent-LICENSE.txt AgentManifest.json en.lproj/Localizable.strings ru.lproj/Localizable.strings; do
     test -s "$resources/$item" || { echo "Missing $item" >&2; exit 1; }
 done
 while IFS= read -r -d '' script; do
     cmp "$script" "$resources/$(basename "$script")"
-done < <(find VaultMonitor -type f -name '*.py' -print0)
+done < <(find VaultMonitor -type f \( -name '*.py' -o -name 'VMViewer.js' \) -print0)
+python3 Agent/verify.py "$resources"
 codesign --verify --strict --deep "$app"
 signature="$(codesign -dvv "$app" 2>&1)"
 grep -x 'Signature=adhoc' <<< "$signature"

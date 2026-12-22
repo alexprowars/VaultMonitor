@@ -7,8 +7,33 @@ struct DashboardView: View {
     @State private var details = false
 
     var body: some View {
+        if vm.monitoring {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.row) {
+                    HStack(spacing: Spacing.control) {
+                        Button { vm.monitoring = false } label: {
+                            Label(tr("Overview"), systemImage: "chevron.left")
+                        }.buttonStyle(ActionStyle())
+                        Text(connection.server.name).font(.dialogTitle).lineLimit(1)
+                        Spacer()
+                        if let latest = vm.history.latest {
+                            Text(latest.os + " · " + Format.elapsed(latest.uptime))
+                                .font(.panelText).foregroundStyle(Palette.muted).lineLimit(1)
+                        }
+                    }
+                    if let error = vm.history.error { Notice(text: error) }
+                    MonitoringView(connection: connection, series: "host", live: (vm.history.value ?? []).map(MonitorSample.init))
+                }
+            }
+        } else {
+            overview
+                .task(id: vm.history.latest?.hasAgentHistory) { await vm.fillRecent(on: connection) }
+        }
+    }
+
+    private var overview: some View {
         let history = vm.history
-        GeometryReader { frame in
+        return GeometryReader { frame in
             let narrow = frame.size.width < 880
             let height = frame.size.height
             let short = height < 625
@@ -34,8 +59,8 @@ struct DashboardView: View {
                         ForEach(latest.graphics) { gpu in GPUCard(gpu: gpu, samples: samples) }
                         let layout = small ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
                         layout {
-                            ActivityChart(history: samples, minutes: $vm.minutes, network: false).frame(height: chartHeight)
-                            ActivityChart(history: samples, minutes: $vm.minutes, network: true).frame(height: chartHeight)
+                            ActivityChart(history: samples, recent: vm.recent, minutes: $vm.minutes, network: false).frame(height: chartHeight)
+                            ActivityChart(history: samples, recent: vm.recent, minutes: $vm.minutes, network: true).frame(height: chartHeight)
                         }
                         layout {
                             ServicesView(connection: connection, uptime: latest.uptime, vm: model.sections.serviceSummary).frame(height: 80 + 4 * rowHeight)
@@ -52,13 +77,19 @@ struct DashboardView: View {
     private func heading(_ latest: Reading, compact: Bool) -> some View {
         let server = connection.server
         let os = latest.os.replacingOccurrences(of: " GNU/Linux", with: "").components(separatedBy: " (").first ?? latest.os
-        return HStack(spacing: 21) {
+        return HStack(spacing: Spacing.row) {
             ServerBadge(connected: true, size: compact ? 44 : 57)
             VStack(alignment: .leading, spacing: 5) {
                 Text(server.name).font(.system(size: compact ? 21 : 26, weight: .bold)).tracking(-0.65)
                 Text("\(os) · \(server.host)").font(.system(size: 14)).foregroundStyle(Palette.muted)
             }.lineLimit(1).textSelection(.enabled)
             Spacer()
+            Button { vm.monitoring = true } label: {
+                ViewThatFits(in: .horizontal) {
+                    Label(tr("Monitoring"), systemImage: "chart.xyaxis.line").fixedSize()
+                    Image(systemName: "chart.xyaxis.line")
+                }
+            }.buttonStyle(ActionStyle()).help(tr("Monitoring")).accessibilityLabel(tr("Monitoring"))
             Button { details = true } label: {
                 HStack(spacing: 7) {
                     Text(tr("Uptime · \(Format.uptime(latest.uptime))"))

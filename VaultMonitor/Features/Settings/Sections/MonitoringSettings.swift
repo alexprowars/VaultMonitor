@@ -9,6 +9,7 @@ struct MonitoringSettings: View {
     @AppStorage(Preferences.refreshKey) private var seconds = Preferences.defaultInterval
 
     var body: some View {
+        AgentSettings()
         SettingsGroup(title: "SSH") {
             Picker(tr("Connect at launch"), selection: $startupServer) {
                 Text(tr("Off")).tag("")

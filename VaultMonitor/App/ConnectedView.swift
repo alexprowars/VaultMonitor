@@ -13,6 +13,7 @@ struct ConnectedView: View {
 
     var body: some View {
         let history = model.history
+        @Bindable var ssh = model.guestSSH
         TerminalSplit(connection: connection, latest: history.latest) {
             switch model.page {
             case .dashboard: DashboardView(connection: connection, vm: model.sections.dashboard)
@@ -22,6 +23,7 @@ struct ConnectedView: View {
             case .terminal: EmptyView() // The shared terminal fills the workspace.
             case .packages: PackagesView(connection: connection, vm: model.sections.packages)
             case .docker: RequiresSoftware(.docker) { DockerView(connection: connection, docker: model.sections.docker) }
+            case .vm: VMView(connection: connection, vm: model.sections.vm)
             case .users: UsersView(connection: connection, vm: model.sections.users)
             case .cron: CronView(connection: connection, vm: model.sections.cron)
             case .storage: StorageView(connection: connection, vm: model.sections.storage)
@@ -34,6 +36,9 @@ struct ConnectedView: View {
             case .history: RequiresSoftware(.python) { ConfigHistoryView(connection: connection, vm: model.sections.versions) }
             case .security: SecurityView(connection: connection, vm: model.sections.security)
             }
+        }
+        .sheet(item: $ssh.editor) { editor in
+            VMSSHSettingsView(editor: editor, connection: connection)
         }
         .sheet(item: Binding(get: { model.files.editor }, set: { draft in
             if !model.access.locked { model.files.editor = draft }

@@ -39,6 +39,17 @@ final class DashboardTests: XCTestCase {
         XCTAssertThrowsError(try Reading("some banner"))
     }
 
+    func testLiveDiskOperationsAndHistoryMarker() throws {
+        let first = try Reading(baseline + "\nops-nvme0n1 100 200")
+        let second = try Reading(baseline + "\nuptime 202\nagentHistory 1\nops-nvme0n1 110 230", previous: first)
+        XCTAssertFalse(first.hasAgentHistory)
+        XCTAssertTrue(second.hasAgentHistory)
+        XCTAssertEqual(MonitorSample(second)[.readOps], 5)
+        XCTAssertEqual(MonitorSample(second)[.writeOps], 15)
+        let reset = try Reading(baseline + "\nuptime 203\nops-nvme0n1 1 1", previous: second)
+        XCTAssertNil(reset.readOps)
+    }
+
     func testCoreAndIOCounters() throws {
         let baseline = """
         cpu 1040 630

@@ -48,6 +48,11 @@ struct TransferRequest: Sendable {
         let input = fromServer ? remote : local, output = toServer ? remote : local
         let entry = try input.stat(source)
         if let expectedFileSize, !entry.file || entry.size != expectedFileSize { throw Failure(tr("The source changed while reading.")) }
+        // Avoid transferring a whole tree or large file only to discover a
+        // name collision. The final exclusive rename still guards races.
+        if (try? output.stat(destination)) != nil {
+            throw Failure(tr("An item with this name already exists in the destination folder."))
+        }
         if fromServer == toServer, entry.directory {
             let folder = try output.canonicalFolder(FilePath.parent(destination))
             let original = try input.canonicalFolder(source)
@@ -77,6 +82,8 @@ final class TransferJob: Identifiable {
     var status = Status.queued
     var completed: UInt64 = 0
     var total: UInt64?
+    private(set) var bytesPerSecond: Double?
+    @ObservationIgnored private var sample: (time: TimeInterval, bytes: UInt64)?
     var error: String?
     var finished: Bool { [.finished, .cancelled, .failed].contains(status) }
     var completion: ((Error?) -> Void)?
@@ -84,6 +91,23 @@ final class TransferJob: Identifiable {
     init(request: TransferRequest, completion: ((Error?) -> Void)? = nil) {
         self.request = request
         self.completion = completion
+    }
+
+    func record(_ bytes: UInt64, total: UInt64, now: TimeInterval) {
+        completed = bytes
+        self.total = total
+        guard status == .copying else { return }
+        guard let sample else { sample = (now, bytes); return }
+        let seconds = now - sample.time
+        guard seconds >= 0.4, bytes >= sample.bytes else { return }
+        let rate = Double(bytes - sample.bytes) / seconds
+        bytesPerSecond = bytesPerSecond.map { 0.6 * $0 + 0.4 * rate } ?? rate
+        self.sample = (now, bytes)
+    }
+
+    func resetRate() {
+        sample = nil
+        bytesPerSecond = nil
     }
 
     func complete(_ failure: Error?) {
@@ -115,6 +139,7 @@ final class TransferQueue {
     func toggle(_ job: TransferJob) {
         guard !job.finished else { return }
         let pause = job.status != .paused
+        job.resetRate()
         job.status = pause ? .paused : (active === job ? .copying : .queued)
         job.control.pause(pause)
         advance()
@@ -141,9 +166,9 @@ final class TransferQueue {
         worker.async { [self] in
             let result = Result {
                 try request.execute(session: connection, control: control) { done, total in
+                    let now = ProcessInfo.processInfo.systemUptime
                     DispatchQueue.main.async {
-                        job.completed = done
-                        job.total = total
+                        job.record(done, total: total, now: now)
                     }
                 }
             }

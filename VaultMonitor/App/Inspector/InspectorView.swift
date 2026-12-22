@@ -23,6 +23,8 @@ private struct InspectorContents: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             switch model.inspection {
+            case .guest(let id):
+                VMInspector(connection: connection, id: id)
             case .service(let item):
                 serviceInfo(vm.unit.value?.service ?? item)
                     .task(id: model.refreshID) {

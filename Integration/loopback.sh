@@ -26,6 +26,11 @@ ssh-keygen -q -t ed25519 -N test-passphrase -f "$work/client"
 ssh-keygen -q -t ed25519 -N '' -f "$work/plain"
 cat "$work/client.pub" "$work/plain.pub" > "$work/authorized_keys"
 mkdir "$work/files" "$work/local"
+display=0
+if [[ $# -ge 2 ]]; then
+    [[ $2 =~ ^[0-9]{4,5}$ && $2 -ge 5900 && $2 -le 65535 ]] || { echo "Invalid test display port $2" >&2; exit 1; }
+    display=$2
+fi
 cat > "$work/sshd_config" <<EOF
 ListenAddress 127.0.0.1
 Port $port
@@ -33,16 +38,33 @@ HostKey "$work/host"
 PidFile "$work/sshd.pid"
 AuthorizedKeysFile "$work/authorized_keys"
 Subsystem sftp /usr/libexec/sftp-server
-ForceCommand /bin/sh "$PWD/Integration/fixture.sh" "$work/files"
+ForceCommand /bin/sh "$PWD/Integration/fixture.sh" "$work/files" "$display"
 AllowUsers $(id -un)
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 AuthenticationMethods publickey
-DisableForwarding yes
 PermitUserEnvironment no
 PermitUserRC no
 UsePAM no
 EOF
+if [[ $display == 0 ]]; then
+    echo 'DisableForwarding yes' >> "$work/sshd_config"
+else
+    # Only the test's own loopback display and optional guest SSH fixture.
+    allowed="127.0.0.1:$display"
+    if [[ $# == 3 ]]; then
+        [[ $3 =~ ^[0-9]{5}$ && $3 -ge 49000 && $3 -lt 59000 ]] || exit 1
+        allowed="$allowed 127.0.0.1:$3"
+    fi
+    cat >> "$work/sshd_config" <<EOF
+AllowAgentForwarding no
+AllowStreamLocalForwarding no
+AllowTcpForwarding local
+PermitOpen $allowed
+PermitTunnel no
+X11Forwarding no
+EOF
+fi
 # This fixture deliberately tests several failed authentications in a row.
 if /usr/sbin/sshd -t -f "$work/sshd_config" -o PerSourcePenalties=no 2>/dev/null; then
   echo 'PerSourcePenalties no' >> "$work/sshd_config"
@@ -54,7 +76,7 @@ fingerprint=$(ssh-keygen -lf "$work/host.pub" | awk '{print $2}')
 if ! kill -0 "$pid" 2>/dev/null; then
   cat "$work/sshd.log"
   exit 1
-elif [[ "$#" == 1 ]]; then
+elif [[ "$#" -gt 0 ]]; then
   printf '%s\n%s\n%s\n' "$work" "$port" "$fingerprint" > "$1/ready.tmp"
   mv "$1/ready.tmp" "$1/ready"
   read -r _ || true

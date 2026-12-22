@@ -1,7 +1,7 @@
 import Foundation
 import Darwin
 
-/// A single, serial SFTP v3 channel of the authenticated OpenSSH master.
+/// A single SFTP v3 channel of the authenticated OpenSSH master.
 /// This object never crosses the worker boundary. Paths are binary protocol
 /// fields, never shell arguments. Bound both packet sizes and idle reads.
 final class SFTP {
@@ -129,17 +129,20 @@ final class SFTP {
         var incoming = try receive()
         let kind = try incoming.take(1).first
         guard try incoming.uint() == sequence else { throw Failure(tr("Invalid SFTP response.")) }
-        if kind == 101 {
-            let code = try incoming.uint()
-            if code == 1 && eof { return nil }
-            if code == 2 { throw CocoaError(.fileNoSuchFile) }
-            guard code == 0 else {
-                let reason = (try? incoming.string()) ?? ""
-                throw Failure("SFTP \(code) · \(reason)")
-            }
-        }
+        if kind == 101, try !checkStatus(&incoming, eof: eof) { return nil }
         guard kind == expecting else { throw Failure(tr("Invalid SFTP response.")) }
         return incoming
+    }
+
+    private func checkStatus(_ packet: inout Packet, eof: Bool = false) throws -> Bool {
+        let code = try packet.uint()
+        if code == 1 && eof { return false }
+        if code == 2 { throw CocoaError(.fileNoSuchFile) }
+        guard code == 0 else {
+            let reason = (try? packet.string()) ?? ""
+            throw Failure("SFTP \(code) · \(reason)")
+        }
+        return true
     }
 
     func canonical(_ path: String) throws -> String {
@@ -194,8 +197,58 @@ final class SFTP {
         return data
     }
 
-    func write(_ data: Data, handle: Data, offset: UInt64) throws {
-        _ = try request(6) { $0.blob(handle); $0.put64(offset); $0.blob(data) }
+    /// Keep up to 2 MiB (64 × 32 KiB) in flight on a dedicated upload
+    /// channel. Other producers may need to read on this very same channel.
+    /// Each append returns confirmed bytes. Return the final batch on flush.
+    func writeFile(_ handle: Data, pipelined: Bool,
+                   producer: (_ append: (Data, UInt64) throws -> UInt64) throws -> Void) throws -> UInt64 {
+        let limit = pipelined ? 64 : 1
+        var pending: [UInt32: Int] = [:]
+        pending.reserveCapacity(limit)
+        var outstanding = 0
+        func acknowledge() throws -> UInt64 {
+            var packet: Packet
+            do {
+                packet = try receive()
+                outstanding -= 1
+            } catch {
+                // A short packet or a timed-out read loses framing.
+                outstanding = 0
+                stop()
+                throw error
+            }
+            let type = try packet.take(1).first
+            let id = try packet.uint()
+            guard let count = pending.removeValue(forKey: id), type == 101 else {
+                throw Failure(tr("Invalid SFTP response."))
+            }
+            _ = try checkStatus(&packet)
+            return UInt64(count)
+        }
+
+        do {
+            try producer { data, offset in
+                var payload = Packet()
+                payload.blob(handle)
+                payload.put64(offset)
+                payload.blob(data)
+                sequence &+= 1
+                try send(6, id: sequence, payload)
+                pending[sequence] = data.count
+                outstanding += 1
+                return pending.count == limit ? try acknowledge() : 0
+            }
+            var tail: UInt64 = 0
+            while !pending.isEmpty { tail += try acknowledge() }
+            return tail
+        } catch {
+            // Consume outstanding WRITE replies before CLOSE and REMOVE on
+            // cancellation or a failed write. Never publish a partial upload.
+            for _ in 0..<outstanding {
+                if (try? receive()) == nil { stop(); break }
+            }
+            throw error
+        }
     }
     func close(_ handle: Data) throws { _ = try request(4) { $0.blob(handle) } }
     func mkdir(_ path: String) throws { _ = try request(14) { $0.text(path); $0.put(4); $0.put(0o700) } }

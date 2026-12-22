@@ -16,12 +16,14 @@ final class ConnectionTests: XCTestCase {
     /// Real OpenSSH transport, private test identities and a localhost-only fixture.
     /// The server's forced command returns fixed Debian data and cannot run arbitrary commands.
     @MainActor
-    private func startFixture(in dir: SocketDirectory) async throws -> (Command, [Substring]) {
+    func startFixture(in dir: SocketDirectory, displayPort: UInt16? = nil,
+                      guestPort: UInt16? = nil) async throws -> (Command, [Substring]) {
         let root = URL(filePath: dir.path)
         let fixtures = root.appending(path: "Integration")
         try FileManager.default.copyItem(at: TestProject.root.appending(path: "Integration"), to: fixtures)
         let script = fixtures.appending(path: "loopback.sh")
-        let fixture = try Command("/bin/bash", [script.path, dir.path], keepInput: true)
+        let arguments = [script.path, dir.path] + [displayPort, guestPort].compactMap { $0.map { String($0) } }
+        let fixture = try Command("/bin/bash", arguments, keepInput: true)
         let info = URL(filePath: dir.path + "/ready")
         let clock = SuspendingClock()
         let deadline = clock.now.advanced(by: .seconds(60))
@@ -42,7 +44,7 @@ final class ConnectionTests: XCTestCase {
     }
 
     @MainActor
-    private func finishFixture(_ fixture: Command) async throws {
+    func finishFixture(_ fixture: Command) async throws {
         // EOF asks the fixture to stop sshd and remove its temporary keys.
         // Wait for that cleanup before XCTest tears down the host process.
         let input = try XCTUnwrap(fixture.process.standardInput as? Pipe)

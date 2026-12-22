@@ -10,7 +10,6 @@ struct FilePaneView: View {
     @State private var properties: FileEntry?
     @State private var action: FileOperation = .file
     @State private var editing = false
-    @FocusState private var typingPath: Bool
     @State private var input = ""
     @State private var targets: [FileEntry] = []
     private var browser: FileBrowser { model.files }
@@ -36,31 +35,7 @@ struct FilePaneView: View {
                     .disabled(selected.isEmpty || !destination.ready || !tab.ready || selected.contains(where: \.link) || browser.busy)
             }
             tabs
-            HStack(spacing: 2) {
-                IconButton("chevron.left", tr("Back")) {
-                    if let path = tab.history.last { tab.navigate(path, back: true) }
-                }.disabled(tab.history.isEmpty)
-                IconButton("arrow.up", tr("Parent folder")) { tab.navigate(FilePath.parent(tab.path)) }
-                    .disabled(!tab.path.hasPrefix("/") || tab.path == "/")
-                IconButton("house", tr("Home")) { tab.navigate(remote ? "." : NSHomeDirectory()) }
-                TextField(tr("Path"), text: $tab.field)
-                    .focused($typingPath).foregroundStyle(typingPath ? Palette.text : .clear)
-                    .overlay(alignment: .leading) {
-                        if !typingPath {
-                            Text(verbatim: tab.path).lineLimit(1).truncationMode(.middle)
-                                .foregroundStyle(Palette.text).allowsHitTesting(false)
-                        }
-                    }
-                    .formField().help(tab.path).onSubmit {
-                    typingPath = false
-                    var path = tab.field
-                    if remote && path == "~" { path = "." }
-                    else if remote && path.hasPrefix("~/") { path = String(path.dropFirst(2)) }
-                    else if !path.hasPrefix("/") && !path.hasPrefix("~") { path = FilePath.join(tab.path, path) }
-                    tab.navigate(path)
-                }
-                IconButton("arrow.clockwise", tr("Refresh")) { tab.request = UUID() }
-            }
+            FileLocationBar(tab: tab, remote: remote)
             HStack(spacing: 3) {
                 SearchBox(query: $tab.query, hint: tr("Search"))
                 IconButton("folder.badge.plus", tr("New folder")) { prompt(.folder) }.disabled(!tab.ready || browser.busy)
@@ -230,4 +205,38 @@ struct FilePaneView: View {
         editing = true
     }
 
+}
+
+struct FileLocationBar: View {
+    @Bindable var tab: FolderTab
+    let remote: Bool
+    @FocusState private var typingPath: Bool
+
+    var body: some View {
+        HStack(spacing: 2) {
+            IconButton("chevron.left", tr("Back")) {
+                if let path = tab.history.last { tab.navigate(path, back: true) }
+            }.disabled(tab.history.isEmpty)
+            IconButton("arrow.up", tr("Parent folder")) { tab.navigate(FilePath.parent(tab.path)) }
+                .disabled(!tab.path.hasPrefix("/") || tab.path == "/")
+            IconButton("house", tr("Home")) { tab.navigate(remote ? "." : NSHomeDirectory()) }
+            TextField(tr("Path"), text: $tab.field)
+                .focused($typingPath).foregroundStyle(typingPath ? Palette.text : .clear)
+                .overlay(alignment: .leading) {
+                    if !typingPath {
+                        Text(verbatim: tab.path).lineLimit(1).truncationMode(.middle)
+                            .foregroundStyle(Palette.text).allowsHitTesting(false)
+                    }
+                }
+                .formField().help(tab.path).onSubmit {
+                typingPath = false
+                var path = tab.field
+                if remote && path == "~" { path = "." }
+                else if remote && path.hasPrefix("~/") { path = String(path.dropFirst(2)) }
+                else if !path.hasPrefix("/") && !path.hasPrefix("~") { path = FilePath.join(tab.path, path) }
+                tab.navigate(path)
+            }
+            IconButton("arrow.clockwise", tr("Refresh")) { tab.request = UUID() }
+        }
+    }
 }

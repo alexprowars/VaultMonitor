@@ -3,6 +3,10 @@ import Foundation
 /// Only explicitly registered scripts can run. Requests are sent on stdin.
 enum RemoteTool {
     enum Script: String, CaseIterable, Sendable {
+        case agent = "AgentTool"
+        case vm = "VMTool"
+        case vmImport = "VMImport"
+        case iso = "VMISO"
         case archive = "ArchiveTool"
         case certificate = "CertificateTool"
         case container = "ContainerTool"
@@ -20,6 +24,9 @@ enum RemoteTool {
 
         var resources: [String] {
             switch self {
+            case .vm: ["VMCore", "VMStorage", "VMTuning", "VMDomains", "VMBackups", "VMTemplates", "VMDisk", "VMShares", "VMUSB", "VMPCI", rawValue]
+            case .iso: ["VMCore", "VMStorage", rawValue]
+            case .vmImport: ["VMCore", "VMStorage", "VMDomains", "VMDisk", "VMExport", "VMArchive", rawValue]
             case .certificate: ["Certbot", rawValue]
             case .web: ["ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", rawValue]
             case .opcache: ["PHPRuntime", rawValue]
@@ -74,5 +81,37 @@ enum RemoteTool {
 extension SSHSession {
     func execute(_ tool: RemoteTool.Python, timeout: TimeInterval = 20, input: Data) async throws -> String {
         try await execute(tool.command, timeout: timeout, input: tool.input(input))
+    }
+}
+
+extension RemoteTool.Script {
+    /// Keep a private SSH channel for the duration of this transfer. The
+    /// request goes only to stdin. Closing that pipe cancels the remote job.
+    func events<Request: Encodable & Sendable, Event: Decodable & Sendable>(
+        for request: Request, on session: SSHSession, invalid: String
+    ) -> AsyncThrowingStream<Event, Error> {
+        AsyncThrowingStream { stream in
+            let pump = Task {
+                do {
+                    try Task.checkCancellation()
+                    let tool = try RemoteTool.python(self)
+                    var body = try JSONEncoder().encode(request)
+                    body.append(10)
+                    let command = try Command("/usr/bin/ssh", session.arguments(tty: false) + [tool.command],
+                                              data: tool.input(body), keepInput: true) { batch in
+                        for line in batch {
+                            guard let progress = try? JSONDecoder().decode(Event.self, from: Data(line.utf8)) else {
+                                stream.finish(throwing: Failure(invalid))
+                                return
+                            }
+                            stream.yield(progress)
+                        }
+                    }
+                    _ = try await command.result(timeout: 24 * 3600).checked()
+                    stream.finish()
+                } catch { stream.finish(throwing: error) }
+            }
+            stream.onTermination = { _ in pump.cancel() }
+        }
     }
 }

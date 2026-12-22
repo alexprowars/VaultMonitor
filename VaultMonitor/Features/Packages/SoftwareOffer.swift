@@ -34,6 +34,7 @@ struct SoftwareOffer: View {
     private var symbol: String {
         switch plan.component {
         case .fail2ban, .ufw: "shield.lefthalf.filled"
+        case .kvm: "desktopcomputer"
         case .docker, .compose: "cube"
         case .mysql, .postgres, .redis: "cylinder"
         case .samba, .sambaTools: "folder.badge.person.crop"
@@ -55,10 +56,13 @@ struct SoftwareOffer: View {
     private var details: some View {
         VStack(spacing: Spacing.panel) {
             Glyph(name: symbol, size: 50)
-            Text(tr("\(plan.component.rawValue) is not installed")).font(.title3.bold())
+            Text(plan.component == .kvm ? tr("Prepare the server for virtual machines") :
+                    tr("\(plan.component.rawValue) is not installed")).font(.title3.bold())
             Text([model.session?.server.name, plan.system].compactMap { $0 }.joined(separator: " · "))
                 .foregroundStyle(Palette.muted)
-            Text(tr("Install the required packages from the server’s APT repositories."))
+            Text(plan.component == .kvm ?
+                 tr("The CPU supports virtualization. Install the missing KVM and libvirt components from APT. Access to the system libvirt socket is required after installation.") :
+                 tr("Install the required packages from the server’s APT repositories."))
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Text(plan.packages.joined(separator: "  ")).font(.codeText).textSelection(.enabled)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -66,7 +70,7 @@ struct SoftwareOffer: View {
             HStack(spacing: Spacing.control) {
                 Button(tr("Refresh")) { model.refreshID = UUID() }.buttonStyle(ActionStyle())
                     .disabled(model.sections.software.loading)
-                InstallSoftwareButton(plan: plan)
+                InstallSoftwareButton(plan: plan, label: plan.component == .kvm ? tr("Install KVM") : nil)
             }
             if let useExisting {
                 Button(plan.component == .iperf ? tr("Existing server") : tr("Use existing client"), action: useExisting)

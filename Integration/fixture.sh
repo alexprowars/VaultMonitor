@@ -2,6 +2,120 @@
 # ForceCommand for the offline UI integration test. Never evaluate client input.
 # Consume the script as opaque bytes, then match the JSON body.
 case "$SSH_ORIGINAL_COMMAND" in
+  'exec /bin/sh -c '*' vaultmonitor diagnose 017fd297-0ae9-450d-bdeb-12481d869ce1')
+    # Never evaluate an SSH command in this fixture. Only the guest endpoint
+    # should receive the service script with a terminal and a validated UUID.
+    test -t 0 && test "${2:-0}" = 0 || exit 126
+    printf 'Guest Agent diagnostics received\n'
+    exit 0 ;;
+  'python3 -I -c '*' VMImport '*)
+    exec python3 -I -c '
+import json, select, sys, time
+stream = sys.stdin.buffer
+size = int(sys.argv[1])
+assert 0 < size < 262144 and len(stream.read(size)) == size
+request = json.loads(stream.readline(65536))
+source = request["source"]
+assert source["pool"] == "pool" and source["poolStamp"] == "p"
+assert source["directory"] == "/mnt/Hole/VirtualMachines/images"
+if request["op"] == "list":
+    print(json.dumps([dict(name=x, stamp="export", directory=x=="Archive", bytes=5720195072)
+                      for x in ["Archive", "debian-12.ova", "vm.vmx", "vzdump-qemu-107.vma.zst"]]))
+    sys.exit(0)
+assert source["file"] == "debian-12.ova" and source["stamp"] == "export"
+if request["op"] == "inspect":
+    print(json.dumps(dict(kind="VMware / VirtualBox · OVA", name="debian-12", stamp="verified",
+                          cpu=2, memory=4096, efi=True, windows=False,
+                          disks=[dict(file="debian-disk1.vmdk", size=42949672960, format="vmdk"),
+                                 dict(file="data.vmdk", size=17179869184, format="vmdk")])))
+    sys.exit(0)
+assert request["op"] == "import" and request["stamp"] == "verified" and request["boot"] == 1
+assert request["bus"] == "sata" and not request["network"] and request["name"] == "debian-12"
+assert not select.select([stream], [], [], 0)[0]
+print(json.dumps(dict(stage="writing", percent=41, index=2)), flush=True)
+time.sleep(0.35)
+print(json.dumps(dict(stage="complete", name=request["name"], id="a83039c2-106c-4aae-b56e-3cce8015cb1b",
+                      paths=[source["directory"] + "/debian-12" + n + ".qcow2" for n in ["", "-1"]])))
+' "${SSH_ORIGINAL_COMMAND##* }"
+    ;;
+  'python3 -I -c '*' VMISO '*)
+    exec python3 -I -c '
+import json, select, sys, time
+stream = sys.stdin.buffer
+size = int(sys.argv[1])
+assert 0 < size < 131072 and len(stream.read(size)) == size
+request = json.loads(stream.readline(65536))
+sha = "a0b1c2d3" * 8
+if request["op"] == "catalog":
+    distro = request["distro"]
+    versions = {"debian":["13.8.0"], "ubuntu":["26.04.1", "24.04.4"], "fedora":["45"]}[distro]
+    images = []
+    for version in versions:
+        for variant in ["Server LTS", "Desktop LTS"]:
+            name = distro + "-" + version + "-" + variant.split()[0].lower() + "-amd64.iso"
+            images.append(dict(version=version, edition=variant, name=name,
+                              url="https://releases.example.org/" + version + "/" + name, sha256=sha, size=3456789123))
+    print(json.dumps(dict(images=images, partial=False)))
+    sys.exit(0)
+assert request["op"] == "download" and request["poolStamp"] == "p" and request["pool"] == "pool"
+assert request["poolPath"] == "/mnt/Hole/VirtualMachines/images" and request["sha256"] == sha
+assert not select.select([stream], [], [], 0)[0]
+print(json.dumps(dict(bytes=20000000, total=3456789123, rate=14000000)), flush=True)
+if request["name"] == "cancel.iso":
+    select.select([stream], [], [], 8)
+    sys.exit(1)
+if request["name"] == "wrong.iso":
+    sys.exit("VM_ISO_SHA")
+time.sleep(0.1)
+print(json.dumps(dict(bytes=3456789123, total=3456789123, rate=0, sha256=sha)))
+' "${SSH_ORIGINAL_COMMAND##* }"
+    ;;
+  'python3 -I -c '*' AgentTool '*)
+    # Keep the compressed Linux executable out of shell variables. This
+    # fixture only checks framing and never runs the received bytes.
+    exec python3 -I -c '
+import json, sys
+stream = sys.stdin.buffer
+size = int(sys.argv[1])
+assert 0 < size < 65536 and len(stream.read(size)) == size
+header = json.loads(stream.readline(16384))
+image = stream.read(16777217)
+if header["action"] == "history":
+    import math
+    hours, series = header["hours"], header["series"]
+    assert not image and series in ("host", "017fd297-0ae9-450d-bdeb-12481d869ce1", "34cea679-a858-4171-937d-032b4d70d4d8")
+    step = {1:60000, 24:300000, 168:1800000, 720:7200000}[hours]
+    now = 1797953400000
+    count = hours*3600000//step
+    samples = []
+    for i in range(count):
+        x = i / 3
+        samples.append(dict(time=now-(count-1-i)*step, segment=1 if i<count//2 else 2,
+            values=[30+18*math.sin(x)+12*math.sin(3*x), 4e9+i*1000000+1e9*math.sin(x/4), 8e9,
+                    2e6+1e6*math.cos(x), 2e5+i*50, 3e6+1e6*math.sin(x*2), 5e5+2e5*math.cos(x), i*3, i]))
+    print(json.dumps(dict(state="active", series=series, hours=hours, retention=30, vmStatus="ready",
+                          history=dict(now=now, step=step, points=samples))))
+    sys.exit(0)
+installed = header["action"] == "install"
+if installed:
+    assert header["arch"] == "amd64" and header["stamp"] == "empty"
+    assert len(image) == header["size"] and image.startswith(b"\x1f\x8b")
+else:
+    assert header == {"action":"status"} and not image
+health = dict(pid=77, started=600, lastSample=995, lastFlush=900, buffered=19, vmStatus="ready", vmCount=1,
+              databaseBytes=65536, writeBytes=131072, dropped=0, fault="", version=header.get("version",""))
+print(json.dumps(dict(arch="amd64", installed=installed, enabled=installed, healthy=installed,
+                      root=True, canSudo=False, state="active" if installed else "absent",
+                      stamp="running" if installed else "empty", now=1000, version=header.get("version",""),
+                      digest=header.get("sha256",""), health=health if installed else None,
+                      config=dict(format="vaultmonitor-agent-v1", sampleSeconds=5, flushSeconds=300, retentionDays=30))))
+' "${SSH_ORIGINAL_COMMAND##* }"
+    ;;
+  'python3 -I -c '*' VMTool '*)
+    bytes=${SSH_ORIGINAL_COMMAND##* }
+    case "$bytes" in ''|*[!0-9]*) exit 126 ;; esac
+    request=$(python3 -I -c 'import sys; s=sys.stdin.buffer; s.read(int(sys.argv[1])); print(s.readline().decode())' "$bytes") || exit 126
+    ;;
   'python3 -I -c '*)
     bytes=${SSH_ORIGINAL_COMMAND##* }
     case "$bytes" in ''|*[!0-9]*) exit 126 ;; esac
@@ -9,6 +123,78 @@ case "$SSH_ORIGINAL_COMMAND" in
     ;;
 esac
 case "$SSH_ORIGINAL_COMMAND" in
+  'python3 -I -c '*' VMTool '*)
+    display=${2:-0}
+    if [ "$display" = 0 ]; then display=5900; fi
+    case "$request" in
+      *'"op":"guestInfo"'*) printf '%s\n' '{"addresses":["192.168.122.5"],"os":"Debian GNU/Linux 13","uptime":7680}' ;;
+      *'"op":"agentInfo"'*) printf '%s\n' '{"version":"10.0.2","commands":["guest-get-osinfo","guest-exec","guest-exec-status","guest-network-get-interfaces","guest-fstrim"]}' ;;
+      *'"op":"sshInfo"'*)
+        case "$request" in
+          *'"name":"windows-lab"'*) echo VM_SSH_STOPPED >&2; exit 1 ;;
+          *'"detect":false'*) printf '%s\n' '[]' ;;
+          *) printf '%s\n' '["192.168.122.5","fd00::1234"]' ;;
+        esac ;;
+      *'"op":"display"'*) printf '{"kind":"vnc","port":%s}\n' "$display" ;;
+      *'"op":"diskInfo"'*)
+        printf '%s\n' '{"stamp":"disk-token","format":"qcow2","virtual":34359738368,"allocated":2000000000,"available":4000000000,"estimate":2200000000,"suggestion":"lab.raw"}' ;;
+      *'"op":"diskRun"'*)
+        printf '%s\n' '{"stage":"checking","percent":0}' '{"stage":"writing","percent":53}' '{"stage":"comparing","percent":100}'
+        printf '%s\n' '{"stage":"complete","path":"/mnt/Hole/VirtualMachines/images/lab.qcow2","before":2000000000,"after":900000000,"changed":true,"switched":false}' ;;
+      *'"op":"inventory"'*)
+        tuning='{"model":"host-passthrough","pins":[[0,12],[1,13]],"shares":200,"percent":150,"softMiB":1024,"weight":400,"disks":[{"read":80,"write":40,"readIOPS":3000,"writeIOPS":2000}],"nics":[]}'
+        cat <<JSON
+{
+  "resourceInfo":{"host":{"stamp":"caps","models":["host-passthrough","host-model","EPYC","default"],"hostModel":"EPYC",
+    "cores":[{"socket":0,"core":0,"threads":[0,12]},{"socket":0,"core":1,"threads":[1,13]},{"socket":0,"core":2,"threads":[2,14]},{"socket":0,"core":3,"threads":[3,15]},{"socket":0,"core":4,"threads":[4,16]},{"socket":0,"core":5,"threads":[5,17]},{"socket":0,"core":6,"threads":[6,18]},{"socket":0,"core":7,"threads":[7,19]},{"socket":0,"core":8,"threads":[8,20]},{"socket":0,"core":9,"threads":[9,21]},{"socket":0,"core":10,"threads":[10,22]},{"socket":0,"core":11,"threads":[11,23]}],"maximum":256,"unified":true,"tc":true,"controllers":["io","memory","cpu"]},
+    "editable":true,"locked":[],"disks":["vda","vdb"],"nics":["default"],"cpu":2,"memory":2048,"tuning":$tuning},
+  "shareSupport":{"virtiofs":true,"nineP":true,"virtioReadonly":true},
+  "pci":{"status":"","groups":[
+    {"id":"111111111111111111111111","number":16,"token":"pci0","owner":"","ownerName":"","live":false,"managed":false,"reason":"","members":[{"name":"NVIDIA Corporation GeForce RTX 4060 Ti","code":"10de:2803","kind":"gpu","driver":"nvidia","reason":"","slot":"0000:01:00.0"},{"name":"NVIDIA Corporation High Definition Audio","code":"10de:22bd","kind":"media","driver":"snd_hda_intel","reason":"","slot":"0000:01:00.1"}]},
+    {"id":"222222222222222222222222","number":24,"token":"pci1","owner":"017fd297-0ae9-450d-bdeb-12481d869ce1","ownerName":"debian-build","live":true,"managed":true,"reason":"","members":[{"name":"Intel Corporation Ethernet Controller I225-V","code":"8086:15f3","kind":"network","driver":"vfio-pci","reason":"","slot":"0000:02:00.0"}]},
+    {"id":"333333333333333333333333","number":8,"token":"pci2","owner":"","ownerName":"","live":false,"managed":false,"reason":"storage","members":[{"name":"Samsung Electronics NVMe SSD Controller","code":"144d:a80a","kind":"storage","driver":"nvme","reason":"storage","slot":"0000:03:00.0"}]},
+    {"id":"444444444444444444444444","number":12,"token":"pci3","owner":"","ownerName":"","live":false,"managed":false,"reason":"network","members":[{"name":"Realtek RTL8125 2.5GbE Controller","code":"10ec:8125","kind":"network","driver":"r8169","reason":"network","slot":"0000:04:00.0"}]},
+    {"id":"555555555555555555555555","number":21,"token":"pci4","owner":"","ownerName":"","live":false,"managed":false,"reason":"boot","members":[{"name":"Advanced Micro Devices, Inc. [AMD/ATI] Raphael","code":"1002:164e","kind":"gpu","driver":"amdgpu","reason":"boot","slot":"0000:05:00.0"}]},
+    {"id":"666666666666666666666666","number":2,"token":"pci5","owner":"","ownerName":"","live":false,"managed":false,"reason":"system","members":[{"name":"Advanced Micro Devices, Inc. PCI Express Root Port","code":"1022:14da","kind":"bridge","driver":"pcieport","reason":"system","slot":"0000:06:00.0"}]}
+  ]},
+  "usb":[
+    {"id":"11111111111111111111111111111111","token":"t0","name":"Zigbee USB Coordinator","port":"1-1","code":"10c4:ea60","family":"other","speed":"12","owner":"017fd297-0ae9-450d-bdeb-12481d869ce1","ownerName":"debian-build","reason":"","live":true,"saved":true,"managed":true,"input":false,"hasSerial":true},
+    {"id":"22222222222222222222222222222222","token":"t1","name":"SanDisk Extreme Portable SSD","port":"1-2","code":"0781:5591","family":"storage","speed":"5000","owner":"","ownerName":"","reason":"storage","live":false,"saved":false,"managed":true,"input":false,"hasSerial":true},
+    {"id":"33333333333333333333333333333333","token":"t2","name":"Logitech USB Receiver","port":"1-3","code":"046d:c534","family":"input","speed":"12","owner":"","ownerName":"","reason":"","live":false,"saved":false,"managed":true,"input":true,"hasSerial":false},
+    {"id":"44444444444444444444444444444444","token":"t3","name":"USB Serial Converter","port":"1-4","code":"0403:6001","family":"other","speed":"","owner":"34cea679-a858-4171-937d-032b4d70d4d8","ownerName":"windows-lab","reason":"missing","live":false,"saved":true,"managed":true,"input":false,"hasSerial":true},
+    {"id":"55555555555555555555555555555555","token":"t4","name":"USB Camera","port":"1-5","code":"05a9:2640","family":"video","speed":"12","owner":"","ownerName":"","reason":"","live":false,"saved":false,"managed":true,"input":false,"hasSerial":true},
+    {"id":"66666666666666666666666666666666","token":"t5","name":"USB 10/100/1000 LAN","port":"1-6","code":"0bda:8153","family":"network","speed":"5000","owner":"","ownerName":"","reason":"network","live":false,"saved":false,"managed":true,"input":false,"hasSerial":true}
+  ],
+  "machines": [
+    {"id":"017fd297-0ae9-450d-bdeb-12481d869ce1","stamp":"token","name":"debian-build","state":"running","boot":1,"videoModel":"virtio",
+     "usbReady":true,"usbAssigned":true,"usbSaved":1,
+     "pciAssigned":true,"pciManaged":true,"pciGuest":true,
+     "guestAgent":true,"agentConfig":"ready","agentChannel":"ready","windowsHint":false,"shares":[
+       {"id":"docs","path":"/mnt/Hole/Projects/Документация","tag":"docs","method":"virtiofs","readonly":true,"managed":true,"live":true},
+       {"id":"exchange","path":"/mnt/Hole/Exchange","tag":"exchange","method":"9p","readonly":false,"managed":true,"live":true}],
+     "active":true,"persistent":true,"auto":true,"serial":true,"cpu":2,"memory":2048,"rss":870400,"cpuTime":1500000000,
+     "disk":256,"net":32,"disks":[{"device":"vda","kind":"disk","path":"/mnt/Hole/VirtualMachines/images/debian.qcow2"}],
+     "networks":["default"],"vncClipboard":true,"display":{"kind":"vnc","port":$display}},
+    {"id":"34cea679-a858-4171-937d-032b4d70d4d8","stamp":"token2","name":"windows-lab","state":"off","boot":-1,"videoModel":"vga",
+     "usbReady":true,"usbAssigned":false,"usbSaved":1,
+     "pciAssigned":false,"pciManaged":false,"pciGuest":true,
+     "agentChannel":"ready","agentConfig":"ready","windowsHint":true,
+     "active":false,"persistent":true,"auto":false,"serial":true,"cpu":4,"memory":8192,"disks":[],"networks":[]}
+  ],
+  "networks":[{"id":"net","stamp":"n","name":"default","mode":"nat","bridge":"virbr0","address":"192.168.122.1","dhcp":"192.168.122.2 – 192.168.122.254","active":true,"auto":true}],
+  "pools":[{"id":"pool","stamp":"p","name":"VM","path":"/mnt/Hole/VirtualMachines/images","active":true,"auto":true,"usable":true,"capacity":8000000000,"available":4000000000}],
+  "files":[{"id":"/mnt/Hole/VirtualMachines/images/debian.iso","pool":"pool","stamp":"s","bytes":1095400000,"iso":true}],
+  "templates":[
+    {"id":"base","pool":"pool","stamp":"v1","name":"Debian Web","mode":"template","cpu":4,"memory":8192,"size":0,"windows":false,"efi":true,"network":"","graphics":"vnc","vncClipboard":false,"user":"","image":"","imageStamp":"","sourcePool":"","date":1797953400,"driveCount":2,"bytes":15272000000,"targets":["vda","vdb"],"tuning":$tuning},
+    {"id":"preset","pool":"pool","stamp":"v2","name":"Linux Server","mode":"iso","cpu":2,"memory":4096,"size":48,"windows":false,"efi":false,"network":"net","graphics":"vnc","vncClipboard":true,"user":"","image":"/mnt/Hole/VirtualMachines/images/debian.iso","imageStamp":"s","sourcePool":"pool","date":1797953400,"driveCount":0,"bytes":0,"targets":[],"tuning":$tuning}
+  ],
+  "mounts":[{"id":"/mnt/Hole","device":"8:17","available":4000000000}],"bridges":[],"snapshots":[],"backups":[],"jobs":[],
+  "writable":true,"root":false,"kvm":true,"timestamp":1
+}
+JSON
+        ;;
+      *) exit 126 ;;
+    esac ;;
   *'VM_SOFTWARE_V1'*)
     printf '%s\n' 'ID=ubuntu' 'VERSION_ID="24.04"' 'pkg=nginx' 'pkg=certbot' 'pkg=python3-certbot-nginx' 'pkg=docker.io' 'pkg=docker-compose-v2' 'pkg=samba' 'pkg=samba-common-bin' 'pkg=samba-vfs-modules' 'pkg=acl' 'pkg=fail2ban' 'pkg=ufw' 'pkg=smartmontools' 'pkg=mariadb-server' 'pkg=redis-server' 'pkg=postgresql' 'pkg=cron' 'pkg=iperf3' 'pkg=python3' 'pkg=php8.4-fpm' 'pkg=libfcgi-bin' 'pkg=iproute2' 'pkg=dmidecode' 'VM_SOFTWARE_END' ;;
   'python3 -I -c '*' SupervisorTool '*)

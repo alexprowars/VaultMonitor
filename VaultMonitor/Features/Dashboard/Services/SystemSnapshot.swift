@@ -9,11 +9,13 @@ extension Debian {
     printf 'os '; sed -n 's/^PRETTY_NAME=//p' "$release" | tr -d '"'
     printf 'kernel '; uname -r
     printf 'hostname '; hostname
+    if [ -S /run/vaultmonitor-agent/history.sock ]; then printf 'agentHistory 1\n'; fi
     awk '/^cpu /{for(i=2;i<=9;i++) total+=$i; printf "cpu %.0f %.0f\n",total,$5+$6}
          /^cpu[0-9]/{cores++; t=0; for(i=2;i<=9;i++) t+=$i; printf "%s %.0f %.0f\n",$1,t,$5+$6}
          END{print "cores",cores+0}' /proc/stat
     awk '$3 ~ /^(sd[a-z]+|hd[a-z]+|x?vd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+|dasd[a-z]+|pmem[0-9]+)$/ {
         printf "io-%s %.0f %.0f\n",$3,$6*512,$10*512
+        printf "ops-%s %.0f %.0f\n",$3,$4,$8
     }' /proc/diskstats 2>/dev/null
     for hw in /sys/class/hwmon/hwmon* /sys/class/thermal/thermal_zone*; do
       if [ -r "$hw/name" ]; then read -r sensor < "$hw/name"
