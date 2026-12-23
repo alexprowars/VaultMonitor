@@ -26,16 +26,25 @@ struct VMResourceInfo: Decodable, Sendable {
 }
 
 struct VMDiskLimit: Codable, Equatable, Sendable {
+    enum Field: Sendable { case read, write, readIOPS, writeIOPS }
     var read = 0, write = 0, readIOPS = 0, writeIOPS = 0
-    var valid: Bool {
-        [read, write].allSatisfy { (0...1048576).contains($0) } &&
-            [readIOPS, writeIOPS].allSatisfy { (0...Int(Int32.max)).contains($0) }
+    var invalidField: Field? {
+        if !(0...1048576).contains(read) { return .read }
+        if !(0...1048576).contains(write) { return .write }
+        if !(0...Int(Int32.max)).contains(readIOPS) { return .readIOPS }
+        if !(0...Int(Int32.max)).contains(writeIOPS) { return .writeIOPS }
+        return nil
     }
 }
 
 struct VMNetworkLimit: Codable, Equatable, Sendable {
+    enum Field: Sendable { case receive, send }
     var receive = 0, send = 0
-    var valid: Bool { [receive, send].allSatisfy { (0...Int(Int32.max)).contains($0) } }
+    var invalidField: Field? {
+        if !(0...Int(Int32.max)).contains(receive) { return .receive }
+        if !(0...Int(Int32.max)).contains(send) { return .send }
+        return nil
+    }
 }
 
 struct VMTuning: Codable, Equatable, Sendable {
@@ -114,32 +123,52 @@ struct VMTuning: Codable, Equatable, Sendable {
     func validate(cpu: Int, memory: Int, report: VMResourceInfo) throws {
         let host = report.host
         guard (1...256).contains(cpu), cpu <= host.maximum || cpu == report.cpu else {
-            throw Failure(tr("The vCPU count exceeds the hypervisor limit."))
+            throw VMFieldIssue(.cpu, tr("The vCPU count exceeds the hypervisor limit."))
         }
         guard host.models.contains(model) || report.tuning?.model == model else {
-            throw Failure(tr("Choose a CPU model supported by this host."))
+            throw VMFieldIssue(.model, tr("Choose a CPU model supported by this host."))
         }
         if pins.count > cpu || (pins != report.tuning?.pins && !Set(pins.flatMap { $0 }).isSubset(of: host.threads)) {
-            throw Failure(tr("Check the CPU assignments against the online host threads."))
+            throw VMFieldIssue(.pins, tr("Check the CPU assignments against the online host threads."))
         }
         let before = report.tuning
         if (percent != before?.percent || cpu != report.cpu) && !(0...cpu * 100).contains(percent) {
-            throw Failure(tr("Use up to 100% per vCPU for the overall CPU limit."))
+            throw VMFieldIssue(.percent, tr("Use up to 100% per vCPU for the overall CPU limit."))
         }
         if (softMiB != before?.softMiB || memory != report.memory) && (softMiB < 0 || softMiB > memory) {
-            throw Failure(tr("The soft memory limit cannot exceed guest RAM."))
+            throw VMFieldIssue(.softMiB, tr("The soft memory limit cannot exceed guest RAM."))
         }
-        guard shares == 0 || shares == before?.shares || host.shareRange.contains(shares),
-              weight == 0 || weight == before?.weight || (100...1000).contains(weight),
-              disks == before?.disks || disks.allSatisfy(\.valid), nics == before?.nics || nics.allSatisfy(\.valid) else {
-            throw Failure(tr("Check resource weights and throughput limits. Use zero for the default."))
+        let rangeError = tr("Check resource weights and throughput limits. Use zero for the default.")
+        guard shares == 0 || shares == before?.shares || host.shareRange.contains(shares) else {
+            throw VMFieldIssue(.shares, rangeError)
         }
-        if (shares != 0 && shares != before?.shares || percent != 0 && percent != before?.percent) && !host.controllers.contains("cpu") ||
-            weight != 0 && weight != before?.weight && !host.controllers.contains("io") ||
-            softMiB != 0 && softMiB != before?.softMiB && !host.controllers.contains("memory") {
-            throw Failure(tr("A required cgroup controller is unavailable on the host."))
+        guard weight == 0 || weight == before?.weight || (100...1000).contains(weight) else {
+            throw VMFieldIssue(.weight, rangeError)
         }
-        if !nics.isEmpty && nics != before?.nics && !host.tc { throw Failure(tr("Network limits require tc from iproute2 on the host.")) }
+        if disks != before?.disks {
+            for (index, disk) in disks.enumerated() {
+                if let field = disk.invalidField { throw VMFieldIssue(.disk(index, field), rangeError) }
+            }
+        }
+        if nics != before?.nics {
+            for (index, nic) in nics.enumerated() {
+                if let field = nic.invalidField { throw VMFieldIssue(.nic(index, field), rangeError) }
+            }
+        }
+        let unavailable = tr("A required cgroup controller is unavailable on the host.")
+        if !host.controllers.contains("cpu") {
+            if shares != 0 && shares != before?.shares { throw VMFieldIssue(.shares, unavailable) }
+            if percent != 0 && percent != before?.percent { throw VMFieldIssue(.percent, unavailable) }
+        }
+        if weight != 0 && weight != before?.weight && !host.controllers.contains("io") {
+            throw VMFieldIssue(.weight, unavailable)
+        }
+        if softMiB != 0 && softMiB != before?.softMiB && !host.controllers.contains("memory") {
+            throw VMFieldIssue(.softMiB, unavailable)
+        }
+        if !nics.isEmpty && nics != before?.nics && !host.tc {
+            throw VMFieldIssue(.nic(0, .receive), tr("Network limits require tc from iproute2 on the host."))
+        }
     }
 
     var summary: [String] {
@@ -187,7 +216,7 @@ extension VMRequest {
         }
         if includeNetwork && usesWizard && network.isEmpty { tuning.nics = [] }
         guard (256...4194304).contains(memory) else {
-            throw Failure(tr("Check the VM settings, hardware limits and selected resources."))
+            throw VMFieldIssue(.memory, tr("Use 256 to 4194304 MiB of memory."))
         }
         var proposed = tuning
         if (1...256).contains(cpu), !report.locked.contains("pins") {

@@ -20,13 +20,17 @@ struct MonitoringView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.control) {
             HStack(spacing: Spacing.control) {
+                if series != "host" {
+                    Text(tr("Monitoring")).font(.groupHeading)
+                    Spacer(minLength: 0)
+                }
                 Picker(tr("Chart time range"), selection: Binding(get: {
                     if period != .live, current?.history == nil && (current != nil || response.error != nil) { return MonitorPeriod.live }
                     return period
                 }, set: { period = $0 })) {
                     ForEach(MonitorPeriod.allCases) { item in Text(item.title).tag(item) }
                 }.labelsHidden().pickerStyle(.segmented).fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 0)
+                if series == "host" { Spacer(minLength: 0) }
                 if period != .live {
                     if response.loading {
                         ProgressView().controlSize(.small).frame(width: LayoutMetrics.iconButtonSize, height: LayoutMetrics.iconButtonSize)

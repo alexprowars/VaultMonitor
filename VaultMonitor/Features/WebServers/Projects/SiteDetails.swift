@@ -28,7 +28,7 @@ struct SiteDetails: View {
         VStack(alignment: .leading, spacing: Spacing.row) {
             HStack(spacing: Spacing.control) {
                 IconButton("chevron.left", web.sites.back.title) { web.closeProject() }.barControl()
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Spacing.tight) {
                     Text(vm.report.value?.domains.first ?? vm.site.id).font(.dialogTitle)
                     Text(vm.site.path).font(.codeDetail).foregroundStyle(Palette.muted).textSelection(.enabled)
                 }.lineLimit(1).truncationMode(.middle)
@@ -42,7 +42,7 @@ struct SiteDetails: View {
                     }
                 }
                 SiteProbeToggle(vm: web.sites)
-                IconButton("trash", tr("Delete site…")) { web.deletingSite = vm.site }
+                IconButton("trash", tr("Delete site…"), subject: vm.site.id) { web.deletingSite = vm.site }
                     .disabled(vm.site.issue != nil || model.changing || web.nginx.busy)
             }
             HStack(alignment: .top, spacing: Spacing.row) {
@@ -88,7 +88,7 @@ struct SiteDetails: View {
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(1)
                 }.id(vm.tab)
             }
-            Text(tr("Updated every 30 seconds")).font(.caption).foregroundStyle(Palette.muted)
+            Text(tr("Updated every 30 seconds")).font(.detailText).foregroundStyle(Palette.muted)
         }
         .task(id: "\(model.refreshID)-\(web.sites.checks)-\(events)-\(releases)") {
             await vm.load(on: connection, checks: web.sites.checks, events: events, releases: releases)
@@ -114,7 +114,12 @@ struct SiteDetails: View {
             }
             HStack {
                 metric(tr("Runtime"), info?.runtimeName ?? "—")
-                metric("SSL", info?.certificateStatus ?? "—")
+                if let status = info?.certificateStatus {
+                    VStack(alignment: .leading, spacing: Spacing.tight) {
+                        Text("SSL").font(.controlLabel).foregroundStyle(Palette.muted)
+                        StateLabel(status).font(.dialogTitle).monospacedDigit()
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                } else { metric("SSL", "—") }
                 metric(tr("Response"), info?.response ?? "—")
                 metric(tr("Req/min"), data.statistics.rate)
             }
@@ -127,8 +132,8 @@ struct SiteDetails: View {
                     Text(tr("Requests per minute · last 15 minutes"))
                     Spacer()
                     Text(tr("Peak") + " · " + String(values.max() ?? 0)).monospacedDigit()
-                }.font(.caption).foregroundStyle(Palette.muted)
-                Sparkline(values: values.map(Double.init), cpu: false).frame(height: 52)
+                }.font(.detailText).foregroundStyle(Palette.muted)
+                Sparkline(values: values.map(Double.init), color: Palette.Chart.requests).frame(height: 52)
                     .accessibilityElement(children: .ignore).accessibilityLabel(values.map(String.init).joined(separator: ", "))
             }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(Spacing.row).panel()
@@ -156,7 +161,7 @@ struct SiteDetails: View {
     private func php(_ data: SiteReport) -> some View {
         VStack(alignment: .leading, spacing: Spacing.control) {
             HStack {
-                Text("PHP-FPM").font(.headline)
+                Text("PHP-FPM").font(.groupHeading)
                 if let current = data.summary?.pool {
                     Text(current.title).fontWeight(.medium).foregroundStyle(Palette.accent)
                 }
@@ -188,7 +193,7 @@ struct SiteDetails: View {
         let stats = data.statistics
         return VStack(alignment: .leading, spacing: Spacing.row) {
             HStack {
-                Text(tr("HTTP statistics")).font(.headline)
+                Text(tr("HTTP statistics")).font(.groupHeading)
                 Spacer()
                 if let path = stats.path { Text(path).font(.codeText).foregroundStyle(Palette.muted).lineLimit(1).truncationMode(.middle) }
             }
@@ -219,11 +224,11 @@ struct SiteDetails: View {
                         Text("\(i+1)xx · \(counts[i])").monospacedDigit()
                         Spacer(minLength: 0)
                     }
-                }.font(.caption)
+                }.font(.detailText)
                 Text(tr("Response body bytes · Up to 10,000 recent entries or 8 MB from the current log.") +
                      (stats.hasExclusions == true ? " " + tr("Requests excluded by access_log off are not counted.") : "") +
                      ((stats.skipped ?? 0) > 0 ? " " + tr("Unrecognized lines were skipped.") : ""))
-                    .font(.caption).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+                    .font(.detailText).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             }
         }.padding(Spacing.row).panel()
     }

@@ -10,6 +10,19 @@ final class EnvironmentViewModel {
     var source: DocumentDraft?
     var busy = false
     var error: String?
+    var issue: EnvironmentField.Issue?
+
+    func prepare(_ deployment: ContainerDeployment) {
+        error = nil
+        issue = nil
+        do { pending = try deployment.change(environment: rows) }
+        catch let invalid as EnvironmentField.Issue { issue = invalid }
+        catch { self.error = error.localizedDescription }
+    }
+
+    func revalidate() {
+        issue = issue?.rechecked { _ = try EnvironmentField.serialize(rows) }
+    }
 
     func open(_ path: String, in project: ComposeProject, on connection: SSHSession, workspace model: Workspace) {
         busy = true

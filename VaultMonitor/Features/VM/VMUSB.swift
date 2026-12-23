@@ -57,6 +57,15 @@ struct VMUSBRequest: Encodable, Sendable {
     enum Operation: String, Encodable, Sendable {
         case attachUSB, detachUSB, rememberUSB, forgetUSB, enableUSB
 
+        var symbol: String {
+            switch self {
+            case .attachUSB, .enableUSB: "cable.connector"
+            case .detachUSB: "eject"
+            case .rememberUSB: "power.circle"
+            case .forgetUSB: "power.circle.fill"
+            }
+        }
+
         var title: String {
             switch self {
             case .attachUSB: tr("Connect USB")

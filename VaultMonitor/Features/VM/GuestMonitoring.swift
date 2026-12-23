@@ -11,12 +11,13 @@ struct GuestMonitoring: View {
     let connection: SSHSession
     let guest: VMGuest
     let points: [VMPoint]
+    var openAgent: () -> Void = {}
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.row) {
-                if guest.active {
-                    GuestSummary(connection: connection, guest: guest).id(guest.stamp)
-                }
+                GuestSummary(connection: connection, guest: guest, openAgent: openAgent)
+                    .id(guest.stamp + guest.state + String(guest.boot))
                 MonitoringView(connection: connection, series: guest.id, live: points.map(\.sample))
             }
         }
@@ -26,6 +27,7 @@ struct GuestMonitoring: View {
 private struct GuestSummary: View {
     let connection: SSHSession
     let guest: VMGuest
+    let openAgent: () -> Void
     @Environment(Workspace.self) private var model
     @State private var details = Feed<GuestDetails>()
     @State private var preview = false
@@ -33,13 +35,22 @@ private struct GuestSummary: View {
 
     var body: some View {
         HStack(spacing: Spacing.panel) {
-            VStack(alignment: .leading, spacing: Spacing.small) {
-                Text(guest.allocation).font(.groupHeading)
-                Grid(alignment: .leading, horizontalSpacing: Spacing.row, verticalSpacing: 4) {
-                    info(tr("OS"), details.value?.os ?? "—")
-                    info("IP", details.value?.addresses.joined(separator: " · ").nonEmptyValue ?? "—")
-                    info(tr("QEMU uptime"), details.value?.uptime.map { Format.uptime($0) } ?? "—")
-                }.font(.panelText)
+            VStack(alignment: .leading, spacing: Spacing.compact) {
+                HStack(spacing: Spacing.control) {
+                    Glyph(name: "desktopcomputer")
+                    VStack(alignment: .leading, spacing: Spacing.tight) {
+                        Text(details.value?.os ?? guest.name).font(.groupHeading).lineLimit(1)
+                            .help(details.value?.os ?? guest.name).textSelection(.enabled)
+                        Text(guest.allocation).foregroundStyle(Palette.muted)
+                    }
+                }
+                Button(action: openAgent) {
+                    HStack(spacing: Spacing.small) {
+                        Text(tr("Guest Agent")).foregroundStyle(Palette.accent)
+                        StateLabel(guest.agentDisplayStatus)
+                        Image(systemName: "chevron.right").foregroundStyle(Palette.muted)
+                    }.font(.detailLabel)
+                }.buttonStyle(.plain)
                 if let error = details.error {
                     Text(error).font(.detailText).foregroundStyle(Palette.amber).lineLimit(2)
                 } else if details.value != nil && details.value?.os == nil {
@@ -47,7 +58,12 @@ private struct GuestSummary: View {
                         .font(.detailText).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            if guest.display != nil {
+            Grid(alignment: .leading, horizontalSpacing: Spacing.row, verticalSpacing: Spacing.small) {
+                info("IP", details.value?.addresses.joined(separator: " · ").nonEmptyValue ?? "—")
+                info(tr("QEMU uptime"), details.value?.uptime.map { Format.uptime($0) } ?? "—")
+                info(tr("Autostart"), guest.auto ? tr("Enabled") : tr("Disabled"))
+            }.font(.panelText).frame(maxWidth: .infinity, alignment: .leading)
+            if guest.active && guest.display != nil {
                 if preview && !model.access.locked {
                     VStack(spacing: 4) {
                         Group {
@@ -77,6 +93,7 @@ private struct GuestSummary: View {
         }
         .padding(Spacing.row).panel()
         .task(id: model.refreshID) {
+            guard guest.active else { return }
             await details.poll(every: 30) {
                 guard model.session === connection, !model.access.locked else { throw CancellationError() }
                 return try await VMRequest(.guestInfo, guest).send(connection, as: GuestDetails.self)

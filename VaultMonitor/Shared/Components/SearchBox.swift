@@ -3,14 +3,25 @@ import SwiftUI
 struct SearchBox: View {
     @Binding var query: String
     let hint: String
+    @FocusState private var focused: Bool
+
     var body: some View {
-        HStack {
-            Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)
+        HStack(spacing: Spacing.compact) {
+            Image(systemName: "magnifyingglass").font(.smallSymbol).foregroundStyle(Palette.muted).accessibilityHidden(true)
             TextField(hint, text: $query).textFieldStyle(.plain)
+                .font(.panelText).accessibilityLabel(hint).focused($focused)
             if !query.isEmpty {
-                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Palette.muted) }
-                    .buttonStyle(.plain).accessibilityLabel(tr("Clear search"))
+                IconButton("xmark.circle.fill", tr("Clear search"), size: LayoutMetrics.rowActionSize) {
+                    query = ""
+                    focused = true
+                }
             }
-        }.padding(.horizontal, Spacing.row).frame(height: LayoutMetrics.buttonHeight).toolbarSurface()
+        }
+        .padding(.leading, Spacing.row).padding(.trailing, query.isEmpty ? Spacing.row : Spacing.tight)
+        .frame(height: LayoutMetrics.toolbarItemHeight).toolbarSurface()
+        .overlay {
+            Capsule().strokeBorder(focused ? Palette.accent : Palette.border, lineWidth: focused ? 2 : 1)
+                .allowsHitTesting(false)
+        }
     }
 }

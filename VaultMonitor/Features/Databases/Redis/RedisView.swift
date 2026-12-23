@@ -5,35 +5,33 @@ struct RedisView: View {
     @Environment(Workspace.self) private var model
     @Bindable var vm: RedisViewModel
     @State private var selected: RedisKey?
-    @State private var adding = false
     @State private var dumps = false
     @State private var permissions = false
-    @State private var name = ""
-    @State private var value = ""
+    @State private var pending: RemoteChange?
+    @State private var problem: Redis.Issue?
+    @Binding var value: String
+    @State private var navigation = DraftNavigation()
+    private var dirty: Bool { vm.hasDraft || !value.isEmpty }
 
     var body: some View {
+        let database = navigation.selection($vm.db, dirty: dirty)
         VStack(spacing: Spacing.control) {
             HStack {
-                Picker("DB", selection: $vm.db) {
+                Picker("DB", selection: database) {
                     ForEach(Set([0] + Array((vm.keyspace.value ?? [:]).keys)).union([vm.db]).sorted(), id: \.self) { i in
                         Text("db\(i) · \(vm.keyspace.value?[i] ?? 0)").tag(i)
                     }
-                }.frame(width: 145)
-                Stepper("DB", value: $vm.db, in: 0...65535).labelsHidden()
+                }.fittedPicker(maxWidth: 145)
+                Stepper("DB", value: database, in: 0...65535).labelsHidden()
                 TextField(tr("Key pattern, e.g. cache:*"), text: $vm.pattern).formField().onSubmit { vm.search() }
                 Button(tr("Search")) { vm.search() }.buttonStyle(ActionStyle())
-                Button(adding ? tr("Cancel") : tr("New key")) { name = ""; value = ""; adding.toggle() }.buttonStyle(ActionStyle(primary: !adding))
-            }
-            if adding {
-                HStack {
-                    TextField(tr("Key"), text: $name).formField()
-                    SecureField(tr("String value"), text: $value).formField()
-                    Button(tr("Create")) {
-                        model.propose { try Redis.change(vm.db, key: name, value: value) }
-                        if model.pendingChange != nil { adding = false; name = ""; value = "" }
-                    }.buttonStyle(ActionStyle(primary: true)).disabled(name.isEmpty || model.changing)
+                if vm.adding {
+                    DraftCancel(dirty: dirty, onCancel: clearDraft)
+                } else {
+                    CreateButton(tr("New key")) { vm.adding = true }
                 }
-            }
+            }.disabled(vm.adding && model.changing)
+            if vm.adding { createForm }
             if let stats = vm.memory.value {
                 HStack(spacing: Spacing.row) {
                     Text(tr("Memory") + "  " + stats.size("used_memory")).fontWeight(.medium)
@@ -46,23 +44,31 @@ struct RedisView: View {
             } else if let error = vm.memory.error { Notice(text: error) }
             if let error = vm.meta.error { Notice(text: error) }
             if let error = vm.keyspace.error { Notice(text: error) }
-            RecordList(rows: vm.page.value?.keys ?? [], error: vm.page.error, loading: vm.page.loading) { key in
-                HStack(spacing: Spacing.row) {
-                    Button { selected = key } label: {
-                        HStack {
-                            Image(systemName: "key").foregroundStyle(Palette.accent)
-                            Text(verbatim: key.name).monospaced().lineLimit(1).truncationMode(.middle)
-                            Spacer()
-                        }.contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                    if let entry = vm.meta.value?[key.name] {
-                        Text(entry.kind).foregroundStyle(Palette.accent).frame(width: 62)
-                        Text("TTL · " + entry.expiry).frame(width: 160, alignment: .trailing)
-                        Text(entry.bytes.map { Format.bytes(Double($0)) } ?? "—").frame(width: 82, alignment: .trailing).monospacedDigit()
+            let grid = RecordGrid(columns: [
+                .init(tr("Key"), weight: 58, minimum: 130),
+                .init(tr("Type"), weight: 11, minimum: 74),
+                .init("TTL", weight: 20, minimum: 116, numeric: true),
+                .init(tr("Size"), weight: 11, minimum: 84, numeric: true)
+            ], actionsWidth: 60)
+            RecordList(rows: vm.page.value?.keys ?? [], error: vm.page.error, loading: vm.page.loading,
+                       filtered: !vm.query.isEmpty, header: { grid.header }) { key in
+                let entry = vm.meta.value?[key.name]
+                grid.row(open: { selected = key }) {
+                    HStack(spacing: Spacing.small) {
+                        Glyph(name: "key")
+                        Text(verbatim: key.name).font(.codeText).truncationMode(.middle).help(key.name)
                     }
-                    IconButton("info.circle", tr("Details")) { selected = key }
-                    IconButton("trash", tr("Delete")) { model.propose { try Redis.change(vm.db, key: key.name) } }.disabled(model.changing)
-                }.padding(9)
+                    Text(entry?.kind ?? "—").foregroundStyle(Palette.accent)
+                    Text(entry?.expiry ?? "—")
+                    Text(entry?.bytes.map { Format.bytes(Double($0)) } ?? "—")
+                } commands: {
+                    HStack(spacing: Spacing.tight) {
+                        IconButton("info.circle", tr("Details"), subject: key.name) { selected = key }
+                        IconButton("trash", tr("Delete"), subject: key.name) {
+                            model.propose { try vm.remove(key) }
+                        }.disabled(model.changing)
+                    }
+                }.recordInsets()
             }
             .task(id: "\(vm.db)·\(vm.cursor)·\(model.refreshID)·\(vm.query)") {
                 await vm.loadPage(on: connection, revision: model.refreshID)
@@ -81,12 +87,53 @@ struct RedisView: View {
         .task(id: model.refreshID) {
             await vm.loadMemory(on: connection, revision: model.refreshID)
         }
-        .onChange(of: vm.db) { adding = false; value = "" }
+        .confirmDiscard(navigation)
+        .onChange(of: vm.db) { clearDraft() }
+        .onDisappear {
+            if !value.isEmpty { vm.reenterValue = true }
+            value = ""
+            pending = nil
+        }
         .onChange(of: model.refreshID) { vm.positions = [0] }
         .task(id: model.refreshID) { await vm.loadDatabases(on: connection, revision: model.refreshID) }
         .sheet(isPresented: $dumps) { DatabaseDumps(target: DumpTarget(engine: .redis, target: String(vm.db)), connection: connection) }
         .sheet(isPresented: $permissions) { RedisAccessSheet(connection: connection) }
         .sheet(item: $selected) { key in RedisDetails(connection: connection, db: vm.db, key: key) }
+    }
+    private func clearDraft() {
+        vm.clearDraft()
+        value = ""
+        problem = nil
+    }
+
+    private var createForm: some View {
+        InlineForm(title: tr("New key"), message: problem?.message) {
+            HStack(alignment: .fieldCenter, spacing: Spacing.control) {
+                Field(label: tr("Key"), required: true) {
+                    TextField(tr("Key"), text: $vm.name).formField().formTarget(.key, problem)
+                }
+                Field(label: tr("String value")) { SecureField(tr("String value"), text: $value).formField() }
+                CreateButton(tr("Create")) {
+                    do {
+                        pending = try Redis.change(vm.db, key: vm.name, value: value)
+                        problem = nil
+                        vm.reenterValue = !value.isEmpty
+                        value = ""
+                    } catch let invalid as Redis.Issue { problem = invalid }
+                    catch { model.error = error.localizedDescription }
+                }.fieldControl().disabled(model.changing || (vm.reenterValue && value.isEmpty))
+            }
+            if vm.reenterValue && value.isEmpty && pending == nil {
+                HStack {
+                    Text(tr("Re-enter the value to retry.")).font(.detailText).foregroundStyle(Palette.muted)
+                    Button(tr("Use an empty value")) { vm.reenterValue = false }.buttonStyle(.link)
+                }
+            }
+        }
+        .onChange(of: vm.name) {
+            problem = problem?.rechecked { try Redis.checkKey(vm.name) }
+        }
+        .modifier(ConfirmSheetAction(action: $pending, connection: connection, dismissOnSuccess: false) { _ in clearDraft() })
     }
 }
 

@@ -32,10 +32,11 @@ final class NetworkTests: XCTestCase {
                     try await Task.sleep(for: .milliseconds(30))
                     host.layoutSubtreeIfNeeded()
                     let control = try XCTUnwrap(segmentedControl(in: host))
-                    let rect = control.convert(control.bounds, to: host)
+                    // Compare rendered edges after AppKit scales the native segmented control.
+                    let rect = host.backingAlignedRect(control.convert(control.bounds, to: host), options: .alignAllEdgesNearest)
                     XCTAssertEqual(control.segmentCount, 5)
                     XCTAssertEqual(host.fittingSize.height, frame.height, accuracy: 0.5)
-                    XCTAssertGreaterThan(rect.height, 24)
+                    XCTAssertEqual(rect.height, LayoutMetrics.toolbarItemHeight)
                     XCTAssertGreaterThanOrEqual(rect.minX, -0.5)
                     XCTAssertGreaterThanOrEqual(width - rect.maxX, 110)
                     if let previousFrame { XCTAssertEqual(rect, previousFrame, "\(language) \(width) \(tab)") }

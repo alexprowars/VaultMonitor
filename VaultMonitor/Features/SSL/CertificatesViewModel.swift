@@ -9,6 +9,14 @@ final class CertificatesViewModel {
     var domains = ""
     var email = ""
 
+    var hasDraft: Bool { creating && (!domains.isEmpty || !email.isEmpty) }
+
+    func clearDraft() {
+        creating = false
+        domains = ""
+        email = ""
+    }
+
     var filtered: [Certificate] {
         (feed.value ?? []).filter { query.isEmpty || ($0.domains + " " + $0.id).localizedCaseInsensitiveContains(query) }
     }

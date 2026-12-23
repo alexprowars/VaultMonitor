@@ -8,10 +8,19 @@ final class SQLViewModel {
     var selected = "" { didSet { if oldValue != selected { rows.reset() } } }
     var name = ""
     var host = "localhost"
+    var reenterPassword = false
     var adding = false
     let rows = Feed<[SQLRecord]>()
     let postgres: Bool
     var users: Bool { section == 1 }
+    var hasDraft: Bool { adding && (!name.isEmpty || host != "localhost" || reenterPassword) }
+
+    func clearDraft() {
+        adding = false
+        reenterPassword = false
+        name = ""
+        host = "localhost"
+    }
 
     init(postgres: Bool) { self.postgres = postgres }
 
@@ -40,7 +49,12 @@ final class SQLViewModel {
     }
 
     func remove(_ row: SQLRecord) throws -> RemoteChange {
-        if postgres { return try Postgres.change(row.name, user: users, removing: row) }
-        return try Database.change(name: row.name, host: users ? row.host : nil, removing: row)
+        let change = try postgres
+            ? Postgres.change(row.name, user: users, removing: row)
+            : Database.change(name: row.name, host: users ? row.host : nil, removing: row)
+        return change.requiring(rows) { [weak self, section] records in
+            guard let self, self.section == section, self.selected.isEmpty else { return false }
+            return records.contains { $0.id == row.id && !$0.protected }
+        }
     }
 }

@@ -1,6 +1,8 @@
 import Foundation
 
 struct CronJob: Identifiable, Sendable {
+    enum Input: Sendable { case schedule, command }
+    typealias Issue = FormIssue<Input>
     let id: Int
     let schedule, command: String
     let enabled: Bool
@@ -19,15 +21,16 @@ struct CronJob: Identifiable, Sendable {
     }
 
     func line() throws -> String {
-        guard !schedule.contains(where: \.isNewline), !command.contains(where: \.isNewline),
-              !command.utf8.contains(0), !command.trimmingCharacters(in: .whitespaces).isEmpty else {
-            throw Failure(tr("Enter the schedule and command without line breaks."))
-        }
         let fields = schedule.split(whereSeparator: \.isWhitespace)
         let macro = ["@reboot", "@yearly", "@annually", "@monthly", "@weekly", "@daily", "@midnight", "@hourly"]
         let value = fields.joined(separator: " ")
-        guard macro.contains(value) || (fields.count == 5 && fields.allSatisfy({ $0.wholeMatch(of: /[a-zA-Z0-9*,\/-]+/) != nil })) else {
-            throw Failure(tr("Enter five cron fields or a macro such as @daily."))
+        guard !schedule.contains(where: \.isNewline),
+              macro.contains(value) || (fields.count == 5 && fields.allSatisfy({ $0.wholeMatch(of: /[a-zA-Z0-9*,\/-]+/) != nil })) else {
+            throw Issue(.schedule, tr("Enter five cron fields or a macro such as @daily."))
+        }
+        guard !command.contains(where: \.isNewline), !command.utf8.contains(0),
+              !command.trimmingCharacters(in: .whitespaces).isEmpty else {
+            throw Issue(.command, tr("Enter a command on one line."))
         }
         return (enabled ? "" : Self.disabled) + value + " " + command
     }

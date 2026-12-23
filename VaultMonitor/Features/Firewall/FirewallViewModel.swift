@@ -11,6 +11,16 @@ final class FirewallViewModel {
     var adding = false
     var query = ""
 
+    var hasDraft: Bool { adding && (!port.isEmpty || !source.isEmpty || proto != "tcp" || policy != "allow") }
+
+    func clearDraft() {
+        adding = false
+        port = ""
+        source = ""
+        proto = "tcp"
+        policy = "allow"
+    }
+
     var filtered: [UFW.Rule] {
         (feed.value?.rules ?? []).filter {
             query.isEmpty || [$0.destination, $0.action, $0.source].joined(separator: " ").localizedCaseInsensitiveContains(query)
@@ -23,5 +33,10 @@ final class FirewallViewModel {
 
     func add(to data: UFW) throws -> RemoteChange {
         try data.add(port: port, proto: proto, action: policy, source: source)
+            .requiring(feed) { $0.port == data.port && $0.active == data.active }
+    }
+
+    func remove(_ rule: UFW.Rule, in data: UFW) throws -> RemoteChange {
+        try data.remove(rule).requiring(feed) { $0 == data }
     }
 }

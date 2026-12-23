@@ -89,10 +89,13 @@ struct TerminalPane: View {
                 IconButton("chevron.down", tr("Hide terminal panel (⌘J)")) { model.setTerminalDocked(false) }
             }
             if command == nil {
-                tabBar
-                IconButton("plus", tr("New SSH tab (⌘T)")) { model.newTab() }
+                TerminalTabStrip(terminal: model.terminal, address: connection.server.address) { tab in
+                    if tab.shell.finished || tab.shell.view == nil { model.closeTab(tab.id) }
+                    else { closing = tab }
+                }
+                IconButton("plus", tr("New SSH tab (⌘T)")) { model.newTab() }.pointerStyle(.link)
             } else {
-                Label(connection.server.address, systemImage: "terminal").font(.callout)
+                Label(connection.server.address, systemImage: "terminal").font(.panelText)
             }
             Spacer(minLength: 0)
             if shell.finished {
@@ -126,38 +129,67 @@ struct TerminalPane: View {
         .lineLimit(1).padding(.horizontal, 9).frame(height: 36).background(Palette.panel)
     }
 
-    private var tabBar: some View {
-        ScrollViewReader { reader in
-            ScrollView(.horizontal) {
-                HStack(spacing: 5) {
-                    ForEach(model.terminal.tabs) { tab in
-                        let selected = tab.id == model.terminal.active.id
-                        HStack(spacing: 7) {
-                            Button { model.terminal.select(tab.id) } label: {
-                                Label(tab.title, systemImage: tab.shell.guest != nil ? "desktopcomputer" : tab.command == nil ? "terminal" : "cube")
-                                    .font(.controlLabel).lineLimit(1)
-                                    .frame(maxWidth: 150).fixedSize(horizontal: true, vertical: false)
-                            }.buttonStyle(.plain)
-                            if tab.shell.finished { StatusDot(color: Palette.muted) }
-                            Button {
-                                if tab.shell.finished || tab.shell.view == nil { model.closeTab(tab.id) }
-                                else { closing = tab }
-                            } label: { Image(systemName: "xmark").font(.system(size: 10)).frame(width: 17, height: 20) }
-                            .buttonStyle(.plain).help(tr("Close tab"))
-                        }
-                        .padding(.leading, Spacing.control).padding(.trailing, 5).frame(height: 26)
-                        .background(selected ? Palette.selection : .clear, in: .rect(cornerRadius: 7))
-                        .foregroundStyle(selected ? Palette.text : Palette.muted)
-                        .id(tab.id).help("\(connection.server.address) · \(tab.shell.endpoint ?? tab.title)")
-                    }
-                }
-            }.scrollIndicators(.hidden)
-            .onChange(of: model.terminal.active.id, initial: true) { reader.scrollTo(model.terminal.active.id, anchor: .center) }
-        }.frame(maxWidth: CGFloat(model.terminal.tabs.count) * 157)
-    }
-
     private func resize(_ delta: CGFloat) {
         guard let view = shell.view else { return }
         view.font = .monospacedSystemFont(ofSize: min(28, max(10, view.font.pointSize + delta)), weight: .regular)
+    }
+}
+
+struct TerminalTabStrip: View {
+    let terminal: TerminalTabs
+    let address: String
+    let close: (TerminalTab) -> Void
+
+    var body: some View {
+        // Use the tabs' actual width until they overflow. The new-tab button
+        // stays outside the scrolling region so it is always reachable.
+        ViewThatFits(in: .horizontal) {
+            tabs.fixedSize(horizontal: true, vertical: false)
+            ScrollViewReader { reader in
+                ScrollView(.horizontal) { tabs }
+                    .scrollIndicators(.hidden)
+                    .onChange(of: terminal.active.id, initial: true) {
+                        reader.scrollTo(terminal.active.id, anchor: .center)
+                    }
+            }
+        }
+    }
+
+    private var tabs: some View {
+        HStack(spacing: 5) {
+            ForEach(terminal.tabs) { tab in
+                let selected = tab.id == terminal.active.id
+                HStack(spacing: 7) {
+                    Button { terminal.select(tab.id) } label: {
+                        Label(tab.title, systemImage: tab.shell.guest != nil ? "desktopcomputer" : tab.command == nil ? "terminal" : "cube")
+                            .font(.controlLabel).lineLimit(1)
+                            .frame(maxWidth: 150).fixedSize(horizontal: true, vertical: false)
+                    }.buttonStyle(.plain)
+                    if tab.shell.finished { StatusDot(color: Palette.muted) }
+                    Button { close(tab) } label: {
+                        Image(systemName: "xmark").font(.system(size: 10, weight: .medium))
+                    }
+                    .buttonStyle(TerminalCloseStyle()).pointerStyle(.link)
+                    .help(tr("Close tab")).accessibilityLabel(tr("Close tab") + " · " + tab.title)
+                }
+                .padding(.leading, Spacing.control).padding(.trailing, 5).frame(height: 26)
+                .background(selected ? Palette.selection : .clear, in: .rect(cornerRadius: 7))
+                .foregroundStyle(selected ? Palette.text : Palette.muted)
+                .id(tab.id).help("\(address) · \(tab.shell.endpoint ?? tab.title)")
+            }
+        }
+    }
+}
+
+private struct TerminalCloseStyle: ButtonStyle {
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(width: 20, height: 20)
+            .contentShape(Rectangle())
+            .background(Palette.text.opacity(configuration.isPressed ? 0.24 : hovered ? 0.14 : 0),
+                        in: RoundedRectangle(cornerRadius: 5))
+            .onHover { hovered = $0 }
     }
 }

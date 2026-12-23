@@ -21,6 +21,9 @@ struct RedisPage: Sendable {
 }
 
 enum Redis {
+    enum Input: Sendable { case key }
+    typealias Issue = FormIssue<Input>
+
     static let info = "redis-cli -e --raw INFO keyspace"
 
     static func counts(_ raw: String) -> [Int: Int] {
@@ -43,9 +46,13 @@ enum Redis {
         return try client(db) + " --json SCAN \(cursor) MATCH " + RemoteTool.quoted(pattern.isEmpty ? "*" : pattern) + " COUNT 100"
     }
 
-    static func change(_ db: Int, key: String, value: String? = nil) throws -> RemoteChange {
+    static func checkKey(_ key: String) throws {
         guard !key.isEmpty, key.utf8.count <= 4096, !key.utf8.contains(0),
-              !key.contains("\u{fffd}") else { throw Failure(tr("Invalid Redis key.")) }
+              !key.contains("\u{fffd}") else { throw Issue(.key, tr("Invalid Redis key.")) }
+    }
+
+    static func change(_ db: Int, key: String, value: String? = nil) throws -> RemoteChange {
+        try checkKey(key)
         let client = try client(db)
         if let value {
             let placeholder = "vm" + UUID().uuidString.replacingOccurrences(of: "-", with: "")

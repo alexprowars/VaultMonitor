@@ -14,6 +14,16 @@ struct SambaInventory: Decodable, Sendable {
     func setting(_ key: String) -> String { serverOptions?[key] ?? "" }
     var active: [String] { (users ?? []).filter { !$0.locked && $0.uid > 0 }.map(\.name) }
 
+    func contains(_ account: SambaUser) -> Bool {
+        account.uid > 0 && users?.contains {
+            $0.name == account.name && $0.uid == account.uid && $0.locked == account.locked
+        } == true
+    }
+
+    func contains(_ share: SambaShare, revision expected: String) -> Bool {
+        revision == expected && shares.contains { $0.id == share.id && $0.path == share.path }
+    }
+
     func validUsersIssue(_ list: String) -> String? {
         let names = SambaShare.tokens(list)
         guard list.utf8.count <= 4096, names.allSatisfy({ name in
@@ -32,7 +42,7 @@ struct SambaUser: Decodable, Identifiable, Sendable {
     var id: String { name }
 }
 
-struct SambaShare: Decodable, Identifiable, Sendable {
+struct SambaShare: Decodable, Identifiable, Sendable, Equatable {
     let name: String
     let options: [String:String]
     let editable: Bool

@@ -14,7 +14,7 @@ struct OPcacheView: View {
                 HStack {
                     Picker(tr("Pool"), selection: Binding(get: { choice.id }, set: { vm.selected = $0 })) {
                         ForEach(options) { Text($0.name).tag($0.id) }
-                    }.frame(maxWidth: 200)
+                    }.fittedPicker(maxWidth: 200)
                     Text(choice.endpoint).font(.codeText).foregroundStyle(Palette.muted).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     if vm.snapshot.loading { ProgressView().controlSize(.small) }
@@ -47,7 +47,7 @@ struct OPcacheView: View {
             else { Notice(text: tr("No local pool socket or loopback endpoint found.")) }
             Spacer(minLength: 0)
             Text(tr("Shared PHP-FPM cache · Updated every 10 seconds via FastCGI."))
-                .font(.caption).foregroundStyle(Palette.muted)
+                .font(.detailText).foregroundStyle(Palette.muted)
         }.task(id: version.id + model.refreshID.uuidString) {
             await vm.loadTargets(version.id, on: connection, revision: model.refreshID)
         }

@@ -36,13 +36,13 @@ struct RemoteFolderPicker: View {
 
     private func create() {
         guard !creating, let path = newPath, let createFolder else { return }
-        naming = false
         creating = true
         creationError = nil
         Task {
             defer { creating = false }
             do {
                 try await createFolder(path)
+                naming = false
                 folder.navigate(path)
             } catch { creationError = error.localizedDescription }
         }
@@ -53,15 +53,20 @@ struct RemoteFolderPicker: View {
             Text(tr("New folder")).font(.headline)
             Text(folder.path).font(.codeText).foregroundStyle(Palette.muted)
                 .lineLimit(1).truncationMode(.middle)
-            TextField(tr("Name"), text: $name).formField().focused($nameFocused)
-                .onSubmit { create() }
+            Field(label: tr("Name")) {
+                TextField(tr("Name"), text: $name).formField().focused($nameFocused)
+                    .onSubmit { create() }
+            }
+            if let creationError { FieldError(message: creationError).lineLimit(4).help(creationError) }
             HStack {
+                DraftCancel(dirty: !name.isEmpty, onCancel: { naming = false })
                 Spacer()
-                Button(tr("Cancel")) { naming = false }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
+                if creating { ProgressView().controlSize(.small) }
                 Button(tr("Create")) { create() }.buttonStyle(ActionStyle(primary: true))
                     .keyboardShortcut(.defaultAction).disabled(newPath == nil)
             }
         }.padding(Spacing.section).frame(width: 336).onAppear { nameFocused = true }
+            .disabled(creating).interactiveDismissDisabled(creating || !name.isEmpty)
     }
 
     var body: some View {
@@ -71,7 +76,7 @@ struct RemoteFolderPicker: View {
                 Spacer()
                 if creating { ProgressView().controlSize(.small) }
                 if createFolder != nil {
-                    Button { name = ""; naming = true } label: {
+                    Button { name = ""; creationError = nil; naming = true } label: {
                         Label(tr("New folder"), systemImage: "folder.badge.plus")
                     }.buttonStyle(ActionStyle()).disabled(!ready || !canCreateIn(folder.path))
                         .popover(isPresented: $naming) { namePrompt }
@@ -83,21 +88,21 @@ struct RemoteFolderPicker: View {
                 TextField("/", text: $folder.field).formField().onSubmit { go() }
                 IconButton("arrow.right", tr("Go")) { go() }.disabled(!insideRoot(folder.field))
             }
-            RecordList(rows: folder.rows.filter(\.directory), error: folder.error, loading: folder.loading) { entry in
+            RecordList(rows: folder.rows.filter(\.directory), error: folder.error, loading: folder.loading,
+                       header: { Text(tr("Directory")) }) { entry in
                 Button { folder.navigate(entry.path) } label: {
                     HStack {
-                        Image(systemName: "folder.fill").foregroundStyle(Palette.accent)
-                        Text(entry.name)
+                        Glyph(name: "folder.fill")
+                        Text(entry.name).font(.rowTitle).lineLimit(1).truncationMode(.middle).help(entry.path)
                         Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(Palette.muted)
-                    }.padding(Spacing.control).contentShape(Rectangle())
+                        Image(systemName: "chevron.right").font(.detailLabel).foregroundStyle(Palette.muted)
+                    }.recordInsets().contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }.frame(height: 260)
-            if let creationError { Notice(text: creationError) }
             HStack {
                 Toggle(tr("Show hidden"), isOn: $folder.hidden).toggleStyle(.checkbox)
                 Spacer()
-                Button(tr("Cancel")) { dismiss() }.buttonStyle(ActionStyle())
+                DraftCancel(dirty: false)
                 Button(tr("Select this folder")) { choose(folder.path); dismiss() }.buttonStyle(ActionStyle(primary: true))
                     .disabled(!ready || !canChoose(folder.path))
             }

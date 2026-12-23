@@ -36,9 +36,10 @@ struct UpdateSettings: View {
 
     var body: some View {
         SettingsGroup(title: tr("Software Updates")) {
-            Toggle(tr("Automatically check for VaultMonitor updates"),
-                   isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
+            SettingsToggle(title: tr("Automatically check for VaultMonitor updates"),
+                           isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
             CheckForUpdatesButton().buttonStyle(ActionStyle())
+                .frame(maxWidth: .infinity, minHeight: LayoutMetrics.settingsRowHeight.upperBound, alignment: .trailing)
         }
     }
 }

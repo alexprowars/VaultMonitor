@@ -38,22 +38,28 @@ struct DatabaseDumps: View {
                 }
             }
             Text(tr("Server files") + " · " + target.format).fontWeight(.semibold)
-            RecordList(rows: list.value?.files ?? [], error: list.error, loading: list.loading) { entry in
+            let grid = RecordGrid(columns: [
+                .init(tr("Name"), weight: 85, minimum: 112),
+                .init(tr("Size"), weight: 15, minimum: 84, numeric: true)
+            ])
+            RecordList(rows: list.value?.files ?? [], error: list.error, loading: list.loading,
+                       selected: selected?.id, header: { grid.header }) { entry in
                 Button {
                     selected = selected?.id == entry.id ? nil : entry
                     confirmation = ""
                 } label: {
-                    HStack(spacing: Spacing.control) {
-                        Image(systemName: selected?.id == entry.id ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(selected?.id == entry.id ? Palette.accent : Palette.muted)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(verbatim: entry.name).lineLimit(1).truncationMode(.middle)
-                            Text(Date(timeIntervalSince1970: Double(entry.modified)), format: .dateTime.day().month().year().hour().minute())
-                                .foregroundStyle(Palette.muted)
+                    grid.row {
+                        HStack(spacing: Spacing.small) {
+                            Glyph(name: selected?.id == entry.id ? "checkmark.circle.fill" : "circle",
+                                  color: selected?.id == entry.id ? Palette.accent : Palette.muted)
+                            VStack(alignment: .leading, spacing: Spacing.tight) {
+                                Text(verbatim: entry.name).font(.rowTitle).truncationMode(.middle).help(entry.name)
+                                Text(Date(timeIntervalSince1970: Double(entry.modified)), format: .dateTime.day().month().year().hour().minute())
+                                    .font(.detailText).foregroundStyle(Palette.muted)
+                            }
                         }
-                        Spacer()
-                        Text(Format.bytes(Double(entry.size))).monospacedDigit()
-                    }.padding(9).contentShape(Rectangle())
+                        Text(Format.bytes(Double(entry.size)))
+                    }.recordInsets(.detail).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
             if let issue { Notice(text: issue) }
@@ -62,13 +68,14 @@ struct DatabaseDumps: View {
                         tr("Existing data may be replaced. A recovery dump is created first. Only restore trusted files."))
                     .foregroundStyle(Palette.amber).fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
-                if selected != nil {
-                    Text(tr("Type to confirm") + " · " + expected).lineLimit(1).truncationMode(.middle).help(expected)
-                    TextField(expected, text: $confirmation).formField().frame(width: 145)
-                }
+            HStack(alignment: .bottom) {
+                DraftCancel(dirty: !confirmation.isEmpty, title: tr("Close"))
                 Spacer()
-                Button(tr("Close")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
+                if selected != nil {
+                    Field(label: tr("Type to confirm") + " · " + expected) {
+                        TextField(expected, text: $confirmation).formField()
+                    }.frame(maxWidth: 250).lineLimit(1).truncationMode(.middle).help(expected)
+                }
                 Button(tr("Restore")) { if let selected { prepare(selected) } }
                     .buttonStyle(ActionStyle(destructive: true)).disabled(selected == nil || confirmation != expected || model.changing || list.loading)
             }

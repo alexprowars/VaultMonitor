@@ -3,6 +3,32 @@ import Observation
 
 @MainActor @Observable
 final class SiteWizardModel {
+    enum Input: Sendable {
+        case domain, aliases, root, systemUser, pool, poolVersion, poolName, destination, dockerPort, port, entry
+        case wpAdmin, wpEmail, wpPassword, dbName, username, password, confirmation, email, terms, basicUser, basicPassword, upload, timeout
+
+        var step: Int {
+            switch self {
+            case .domain, .aliases, .root: 0
+            case .email, .terms, .basicUser, .basicPassword, .upload, .timeout: 2
+            default: 1
+            }
+        }
+    }
+
+    typealias Issue = FormIssue<Input>
+    var problem: Issue?
+
+    var dirty: Bool {
+        kind != .staticSite || !domain.isEmpty || !aliases.isEmpty || addWWW || canonical != "none" ||
+        !folder.isEmpty || !root.isEmpty || !certificate.isEmpty || tls || !forceHTTPS || http2 || http3 ||
+        upload != "64" || timeout != "60" || !allowed.isEmpty || basic || !basicUser.isEmpty ||
+        dedicatedUser || !systemUser.isEmpty || !poolName.isEmpty || !pool.isEmpty || installLaravel ||
+        !queue || !scheduler || processManager != .systemd || entry != "server.js" || port != "3000" ||
+        !destination.isEmpty || !wpAdmin.isEmpty || !wpEmail.isEmpty || !email.isEmpty || terms ||
+        !database.isEmpty || !dbName.isEmpty || createUser || !username.isEmpty
+    }
+
     let catalog = Feed<SiteCatalog>()
     let preview = Feed<SitePreview>()
     let coverage = Feed<CertificateCoverage>()
@@ -155,10 +181,12 @@ final class SiteWizardModel {
     }
 
     func validateSite() throws {
-        try domains.forEach { try SiteName.domain($0) }
-        try SiteName.validate(host)
+        for (index, domain) in domains.enumerated() {
+            try Issue.check(index == 0 ? .domain : .aliases) { try SiteName.domain(domain) }
+        }
+        try Issue.check(.domain) { try SiteName.validate(host) }
         guard domains.count <= 32, NginxSite.validPath(site.id), site.link.utf8.count <= 255 else {
-            throw Failure(tr("Check the domain list and site directory. Use up to 32 names."))
+            throw Issue(.aliases, tr("Check the domain list and site directory. Use up to 32 names."))
         }
         guard kind.needsFiles else { return }
         let path = directory
@@ -168,7 +196,7 @@ final class SiteWizardModel {
               path.dropFirst().split(separator: "/", omittingEmptySubsequences: false).allSatisfy({
                   $0.wholeMatch(of: /[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,254}/) != nil
               }) else {
-            throw Failure(tr("Choose a folder under /var/www or /srv, or use /home/<user>/www or a subfolder. Avoid spaces, hidden folders and symbolic links."))
+            throw Issue(.root, tr("Choose a folder under /var/www or /srv, or use /home/<user>/www or a subfolder. Avoid spaces, hidden folders and symbolic links."))
         }
     }
 
@@ -191,19 +219,19 @@ final class SiteWizardModel {
 
     private func validateLogin() throws {
         if database == "mysql" {
-            try Database.check(username, host: "localhost")
+            try Issue.check(.username) { try Database.check(username, host: "localhost") }
             guard !["root", "mysql", "mariadb.sys", "debian-sys-maint"].contains(username.lowercased()),
-                  !username.lowercased().hasPrefix("mysql.") else { throw Failure(tr("Protected account.")) }
+                  !username.lowercased().hasPrefix("mysql.") else { throw Issue(.username, tr("Protected account.")) }
         } else {
-            try Postgres.check(username)
+            try Issue.check(.username) { try Postgres.check(username) }
             guard !["postgres", "public", "current_role", "current_user", "session_user", "none"].contains(username.lowercased())
-            else { throw Failure(tr("This is a protected PostgreSQL role or database.")) }
+            else { throw Issue(.username, tr("This is a protected PostgreSQL role or database.")) }
         }
         guard !password.isEmpty, password.utf8.count <= 255,
               !password.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
-            throw Failure(tr("Enter a password without control characters."))
+            throw Issue(.password, tr("Enter a password without control characters."))
         }
-        guard password.utf8.elementsEqual(confirmation.utf8) else { throw Failure(tr("Passwords do not match.")) }
+        guard password.utf8.elementsEqual(confirmation.utf8) else { throw Issue(.confirmation, tr("Passwords do not match.")) }
     }
 
     func validateServices() throws {
@@ -215,49 +243,52 @@ final class SiteWizardModel {
         }
         if kind.usesPHP {
             if newPool {
-                guard !poolVersion.isEmpty else { throw Failure(tr("Select an installed PHP-FPM version.")) }
+                guard !poolVersion.isEmpty else { throw Issue(.poolVersion, tr("Select an installed PHP-FPM version.")) }
                 if !poolName.isEmpty && (poolName.lowercased() == "global" ||
                     poolName.wholeMatch(of: /[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,62}/) == nil) {
-                    throw Failure(tr("Use letters, numbers, underscores, dots or hyphens in the pool name."))
+                    throw Issue(.poolName, tr("Use letters, numbers, underscores, dots or hyphens in the pool name."))
                 }
             } else if selected == nil || selected?.live == false {
-                throw Failure(tr("Choose a running PHP-FPM pool."))
+                throw Issue(.pool, tr("Choose a running PHP-FPM pool."))
             }
         }
         if userAllowed && dedicatedUser && !systemUser.isEmpty &&
             (["root", "nobody", "www-data"].contains(systemUser) || systemUser.wholeMatch(of: /[a-z_][a-z0-9_-]{0,30}/) == nil) {
-            throw Failure(tr("Use a new Linux username with lowercase letters, digits, underscores or hyphens."))
+            throw Issue(.systemUser, tr("Use a new Linux username with lowercase letters, digits, underscores or hyphens."))
         }
         if kind == .node {
             guard let port = Int(port), (1024...65535).contains(port),
                   entry.wholeMatch(of: #/(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*/)*[a-zA-Z0-9_][a-zA-Z0-9_.-]*\.[cm]?js/#) != nil else {
-                throw Failure(tr("Enter a Node.js entry file and a port from 1024 to 65535."))
+                throw Issue((1024...65535).contains(Int(self.port) ?? -1) ? .entry : .port, tr("Enter a Node.js entry file and a port from 1024 to 65535."))
             }
         }
         if kind == .docker && !(catalog.value?.ports.contains { $0.port == dockerPort } ?? false) {
-            throw Failure(tr("Select a published container port."))
+            throw Issue(.dockerPort, tr("Select a published container port."))
         }
         if kind == .proxy || kind == .redirect {
             guard let url = URLComponents(string: destination), ["http", "https"].contains(url.scheme),
                   url.host != nil, url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else {
-                throw Failure(tr("Enter an HTTP or HTTPS address without credentials or a query."))
+                throw Issue(.destination, tr("Enter an HTTP or HTTPS address without credentials or a query."))
             }
         }
         if kind == .wordpress {
-            guard database == "mysql", withLogin,
-                  wpAdmin.wholeMatch(of: /[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,59}/) != nil,
-                  wpEmail.wholeMatch(of: /[a-zA-Z0-9_+.][a-zA-Z0-9_+.-]*@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}/) != nil,
-                  wpPassword.count >= 8, wpPassword.utf8.count <= 255,
+            let message = tr("Provide WordPress admin details and a password of at least 8 characters.")
+            guard database == "mysql", withLogin else { throw Failure(message) }
+            guard wpAdmin.wholeMatch(of: /[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,59}/) != nil else { throw Issue(.wpAdmin, message) }
+            guard wpEmail.wholeMatch(of: /[a-zA-Z0-9_+.][a-zA-Z0-9_+.-]*@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}/) != nil else {
+                throw Issue(.wpEmail, message)
+            }
+            guard wpPassword.count >= 8, wpPassword.utf8.count <= 255,
                   !wpPassword.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
-                throw Failure(tr("Provide WordPress admin details and a password of at least 8 characters."))
+                throw Issue(.wpPassword, message)
             }
         }
         if !database.isEmpty {
             guard ["mysql", "postgres"].contains(database),
                   dbName.wholeMatch(of: /[a-zA-Z_][a-zA-Z0-9_]{0,62}/) != nil,
-                  !dbName.lowercased().hasPrefix("pg_") else { throw Failure(tr("Use letters, digits and underscores for the new database name.")) }
+                  !dbName.lowercased().hasPrefix("pg_") else { throw Issue(.dbName, tr("Use letters, digits and underscores for the new database name.")) }
             guard !(Database.reserved + ["postgres", "template0", "template1"]).contains(dbName.lowercased()) else {
-                throw Failure(tr("Invalid or reserved database name."))
+                throw Issue(.dbName, tr("Invalid or reserved database name."))
             }
             if withLogin { try validateLogin() }
         }
@@ -267,16 +298,26 @@ final class SiteWizardModel {
         try validateSite()
         try validateServices()
         if tls && certificate.isEmpty {
-            _ = try Certificate.issue(domains.joined(separator: ","), email: email, accepted: terms)
+            do {
+                _ = try Certificate.issue(domains.joined(separator: ","), email: email, accepted: terms)
+            } catch let invalid as Certificate.Issue {
+                switch invalid.target {
+                case .domains: throw Issue(.domain, invalid.message)
+                case .email: throw Issue(.email, invalid.message)
+                case .terms: throw Issue(.terms, invalid.message)
+                }
+            }
         }
         guard let size = Int(upload), (1...4096).contains(size), let seconds = Int(timeout), (1...3600).contains(seconds) else {
-            throw Failure(tr("Use 1–4096 MB for uploads and 1–3600 seconds for timeouts."))
+            throw Issue((1...4096).contains(Int(upload) ?? -1) ? .timeout : .upload, tr("Use 1–4096 MB for uploads and 1–3600 seconds for timeouts."))
         }
         if basic {
-            guard basicUser.wholeMatch(of: /[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,62}/) != nil,
-                  (1...255).contains(basicPassword.utf8.count),
+            guard basicUser.wholeMatch(of: /[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,62}/) != nil else {
+                throw Issue(.basicUser, tr("Enter a valid Basic Auth username and password."))
+            }
+            guard (1...255).contains(basicPassword.utf8.count),
                   !basicPassword.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
-                throw Failure(tr("Enter a valid Basic Auth username and password."))
+                throw Issue(.basicPassword, tr("Enter a valid Basic Auth username and password."))
             }
         }
         let addresses = allowed.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map(String.init)
@@ -355,8 +396,21 @@ final class SiteWizardModel {
                               success: tr("Site enabled and Nginx reloaded.") + "\n" + summary)
     }
 
+    func revalidate() {
+        issue = nil
+        guard let problem else { return }
+        self.problem = problem.rechecked {
+            switch problem.target.step {
+            case 0: try validateSite()
+            case 1: try validateServices()
+            default: _ = try options()
+            }
+        }
+    }
+
     func next() {
         issue = nil
+        problem = nil
         do {
             switch step {
             case 0:
@@ -376,6 +430,9 @@ final class SiteWizardModel {
                 guard preview.value != nil, preview.error == nil else { return }
                 pending = try create()
             }
+        } catch let invalid as Issue {
+            step = invalid.target.step
+            problem = invalid
         } catch { issue = error.localizedDescription }
     }
 }

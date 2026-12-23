@@ -16,6 +16,25 @@ final class VMTemplateTests: XCTestCase {
                            root: true, kvm: true, supportsClipboard: false, snapshotOwner: nil, timestamp: 0)
     }
 
+    func testCreateRevalidatesTheOriginalStepWithoutMovingFocusOnUnrelatedEdits() throws {
+        let data = inventory()
+        var draft = VMRequest(.create)
+        var first: VMFieldIssue?
+        XCTAssertThrowsError(try draft.prepareEditor(in: data, step: 0)) { first = $0 as? VMFieldIssue }
+        let issue = try XCTUnwrap(first)
+        XCTAssertEqual(issue.target, .name)
+        draft.memory *= 2
+        let retained = issue.rechecked { _ = try draft.prepareEditor(in: data, step: 0) }
+        XCTAssertEqual(retained?.id, issue.id)
+        draft.name = "test-guest"
+        XCTAssertNil(issue.rechecked { _ = try draft.prepareEditor(in: data, step: 0) })
+        XCTAssertThrowsError(try draft.prepareEditor(in: data, step: 0)) {
+            XCTAssertEqual(($0 as? VMFieldIssue)?.target, .image)
+        }
+        draft.image = try XCTUnwrap(data.files.first).id
+        XCTAssertNil(try draft.prepareEditor(in: data, step: 0))
+    }
+
     func testBuiltinsApplyToTheSelectedHostWithoutGuessingAnImage() throws {
         for preset in VMTemplate.builtins {
             var draft = preset.draft(.create, inventory: inventory(), preferredPool: target.id)
@@ -31,6 +50,26 @@ final class VMTemplateTests: XCTestCase {
             let copy = preset.draft(.newTemplate, inventory: inventory(), preferredPool: target.id)
             XCTAssertNoThrow(try copy.change())
         }
+    }
+
+    @MainActor func testTemplateSectionsFollowFilteringWithoutMixingPoolsOrBuiltins() throws {
+        let vm = VMViewModel()
+        let data = inventory([
+            VMTemplate(id: "debian", name: "Alpha", pool: source.id),
+            VMTemplate(id: "debian", name: "Debian", pool: target.id)
+        ])
+        let rows = vm.templateRows(in: data)
+        XCTAssertEqual(Set(rows.map(\.id)).count, 2 + VMTemplate.builtins.count)
+        XCTAssertEqual(rows.compactMap(\.sectionTitle), [tr("Saved on server"), tr("Built-in presets")])
+        vm.query = "Debian"
+        let matches = vm.templateRows(in: data)
+        XCTAssertEqual(matches.map(\.id), [rows[1].id, rows[2].id])
+        XCTAssertEqual(matches.compactMap(\.sectionTitle), rows.compactMap(\.sectionTitle))
+        XCTAssertEqual(matches.first?.pool?.name, target.name)
+        vm.query = "ssd"
+        XCTAssertEqual(vm.templateRows(in: data).map(\.id), [rows[1].id])
+        vm.query = "unknown-template"
+        XCTAssertTrue(vm.templateRows(in: data).isEmpty)
     }
 
     func testVirtioVideoChoiceSurvivesDeploymentAndEditing() throws {

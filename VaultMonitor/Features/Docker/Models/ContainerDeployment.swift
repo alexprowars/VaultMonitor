@@ -1,6 +1,15 @@
 import Foundation
 
 struct EnvironmentField: Identifiable, Equatable, Sendable {
+    enum Input: Hashable, Sendable {
+        case key(UUID), value(UUID)
+        var row: UUID {
+            switch self {
+            case .key(let id), .value(let id): id
+            }
+        }
+    }
+    typealias Issue = FormIssue<Input>
     let id = UUID()
     var key, value: String
     var visible = false
@@ -16,8 +25,16 @@ struct EnvironmentField: Identifiable, Equatable, Sendable {
     static func serialize(_ rows: [Self]) throws -> [String] {
         var seen = Set<String>()
         return try rows.map { field in
-            guard !field.key.isEmpty, !field.key.contains("="), !field.key.contains("\0"), !field.value.contains("\0"),
-                  seen.insert(field.key).inserted else { throw Failure(tr("Variable names must be unique, nonempty and contain no equals sign.")) }
+            guard !field.key.isEmpty else { throw Issue(.key(field.id), tr("Enter a variable name.")) }
+            guard !field.key.contains("="), !field.key.contains("\0") else {
+                throw Issue(.key(field.id), tr("Remove the equals sign or null character from the name."))
+            }
+            guard seen.insert(field.key).inserted else {
+                throw Issue(.key(field.id), tr("This variable name is already in use."))
+            }
+            guard !field.value.contains("\0") else {
+                throw Issue(.value(field.id), tr("A value cannot contain a null character."))
+            }
             return field.key + "=" + field.value
         }
     }

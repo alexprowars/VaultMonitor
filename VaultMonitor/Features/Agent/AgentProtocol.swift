@@ -22,15 +22,15 @@ struct AgentStatus: Decodable, Sendable {
     var running: Bool { state == "active" }
     var canManage: Bool { (root || canSudo) && ["absent", "active", "inactive", "failed"].contains(state) }
 
-    var label: String {
+    var displayStatus: StatusPresentation {
         switch state {
-        case "absent": tr("Not installed")
-        case "active": healthy ? tr("Running") : tr("Check agent")
-        case "inactive": tr("Stopped")
-        case "failed": tr("Failed")
-        case "activating": tr("Starting…")
-        case "deactivating": tr("Stopping…")
-        default: tr("Unknown")
+        case "absent": .init(tr("Not installed"), .inactive)
+        case "active": healthy ? .init(tr("Running"), .active) : .init(tr("Check agent"), .warning)
+        case "inactive": .init(tr("Stopped"), .inactive)
+        case "failed": .serviceFailure
+        case "activating": .init(tr("Starting…"), .pending)
+        case "deactivating": .init(tr("Stopping…"), .pending)
+        default: .init(tr("Unknown"), .unknown)
         }
     }
 }

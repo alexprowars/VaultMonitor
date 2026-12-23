@@ -19,7 +19,7 @@ struct HardwareView: View {
                         pair(tr("Architecture"), data.architecture + " · " + tr("Logical CPUs") + " \(data.cpus)")
                         pair(tr("Memory"), Double(data.memory).map { Format.bytes($0) } ?? "")
                         Divider()
-                        Text(tr("Memory modules")).font(.headline)
+                        Text(tr("Memory modules")).font(.groupHeading)
                         if data.modules.isEmpty, let plan = model.sections.inventory?.plan(for: .dmi) {
                             InstallSoftwareButton(plan: plan, label: plan.title, beforeInstall: { model.utility = nil })
                         } else if data.modules.isEmpty {

@@ -2,7 +2,6 @@ import SwiftUI
 
 struct RedisAccessSheet: View {
     let connection: SSHSession
-    @Environment(\.dismiss) private var dismiss
     @State private var accounts = Feed<[RedisAccount]>()
     @State private var user = ""
     @State private var right = "get"
@@ -11,16 +10,15 @@ struct RedisAccessSheet: View {
     private var account: RedisAccount? { accounts.value?.first { $0.name == user } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.panel) {
-            Label("Redis · " + tr("Privileges"), systemImage: "person.badge.key.fill").font(.dialogTitle)
+        EditorSheet(title: "Redis · " + tr("Privileges"), symbol: "person.badge.key.fill", context: connection.server.name,
+                    width: LayoutMetrics.formWidth, height: 438, dirty: right != "get", message: issue) {
             if let error = accounts.error { Notice(text: error) }
             else if let account {
                 HStack {
                     Picker(tr("User"), selection: $user) {
                         ForEach(accounts.value ?? []) { Text(verbatim: $0.name).tag($0.name) }
                     }
-                    StateLabel(text: account.enabled ? tr("Enabled") : tr("Disabled"),
-                               color: account.enabled ? Palette.green : Palette.muted)
+                    StateLabel(.enabled(account.enabled))
                 }
                 ScrollView {
                     Text(verbatim: account.commands).textSelection(.enabled).monospaced().frame(maxWidth: .infinity, alignment: .leading)
@@ -32,16 +30,12 @@ struct RedisAccessSheet: View {
                     .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             } else if accounts.loading { ProgressView() }
             else { Text(tr("No editable Redis users. The current and default accounts are excluded.")) }
-            if let issue { Notice(text: issue) }
-            HStack {
-                Button(tr("Close")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
-                Spacer()
-                if let account {
-                    Button(tr("Revoke")) { prepare(account, true) }.buttonStyle(ActionStyle(destructive: true))
-                    Button(tr("Grant")) { prepare(account, false) }.buttonStyle(ActionStyle(primary: true))
-                }
+        } actions: {
+            if let account {
+                Button(tr("Revoke")) { prepare(account, true) }.buttonStyle(ActionStyle(destructive: true))
+                Button(tr("Grant")) { prepare(account, false) }.buttonStyle(ActionStyle(primary: true))
             }
-        }.sheetBody(width: 520)
+        }
         .modifier(ConfirmSheetAction(action: $pending, connection: connection))
         .task {
             await accounts.loadAccounts(on: connection)

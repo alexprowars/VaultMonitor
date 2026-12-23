@@ -9,15 +9,14 @@ struct WelcomeView: View {
     @Bindable var vm: ServersViewModel
 
     var body: some View {
-        let profiles = servers.map(\.value)
         VStack(spacing: 0) {
-            if profiles.isEmpty {
+            if servers.isEmpty {
                 firstServer
             } else {
-                serverPicker(profiles)
+                serverPicker
             }
         }
-        .frame(maxWidth: profiles.isEmpty ? 450 : 590, maxHeight: 590)
+        .frame(maxWidth: servers.isEmpty ? 450 : 590, maxHeight: 590)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -30,14 +29,13 @@ struct WelcomeView: View {
                 .font(.system(size: 14)).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
                 .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 405).padding(.top, 9)
-            Button { model.editor = Server() } label: {
-                Label(tr("Add Server"), systemImage: "plus").padding(.horizontal, Spacing.small)
-            }.buttonStyle(ActionStyle(primary: true)).padding(.top, 22)
+            CreateButton(tr("Add Server")) { model.editor = Server() }.padding(.top, Spacing.sheet)
         }
     }
 
-    private func serverPicker(_ profiles: [Server]) -> some View {
-        let matches = profiles.filter { $0.matches(vm.welcomeQuery) }
+    private var serverPicker: some View {
+        let matches = servers.filter { $0.value.matches(vm.welcomeQuery) }
+        let height = LayoutMetrics.tableHeaderHeight + CGFloat(min(servers.count, 8)) * LayoutMetrics.detailRowHeight
         return VStack(alignment: .leading, spacing: Spacing.panel) {
             HStack(spacing: Spacing.panel) {
                 Glyph(name: "server.rack", size: 48)
@@ -48,38 +46,10 @@ struct WelcomeView: View {
                 Spacer()
                 Button(tr("All Servers")) { model.page = .servers }.buttonStyle(ActionStyle())
             }
-            if profiles.count > 4 || !vm.welcomeQuery.isEmpty {
+            if servers.count > 4 || !vm.welcomeQuery.isEmpty {
                 SearchBox(query: $vm.welcomeQuery, hint: tr("Search by name or address"))
             }
-            Group {
-                if matches.isEmpty {
-                    EmptyMessage(icon: "magnifyingglass", title: tr("Server not found"), detail: tr("Try a different search."))
-                        .frame(height: min(180, CGFloat(profiles.count) * 60)).panel()
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: 0) {
-                            ForEach(matches) { server in
-                                HStack(spacing: Spacing.row) {
-                                    Image(systemName: "server.rack").font(.panelSymbol).foregroundStyle(Palette.symbol)
-                                    VStack(alignment: .leading, spacing: Spacing.tight) {
-                                        Text(server.name).font(.groupHeading)
-                                        Text(server.address).font(.callout).foregroundStyle(Palette.muted)
-                                    }.lineLimit(1).help(server.address)
-                                    Spacer()
-                                    Text(server.keyID == nil ? tr("macOS SSH") : tr("SSH Keys"))
-                                        .font(.callout).foregroundStyle(Palette.muted)
-                                    Button(tr("Connect")) {
-                                        model.request(server, encrypted: keys.first { $0.id == server.keyID }?.encrypted == true)
-                                    }.buttonStyle(ActionStyle()).disabled(model.connector.connecting != nil)
-                                }.frame(height: 59).padding(.horizontal, Spacing.section)
-                                if server.id != matches.last?.id { Divider() }
-                            }
-                        }
-                    }
-                    .frame(height: min(420, CGFloat(matches.count) * 60))
-                    .clipShape(RoundedRectangle(cornerRadius: 12)).panel()
-                }
-            }.frame(height: min(420, CGFloat(profiles.count) * 60), alignment: .top)
+            ServerList(profiles: matches, keys: keys).frame(maxHeight: height)
         }
     }
 }

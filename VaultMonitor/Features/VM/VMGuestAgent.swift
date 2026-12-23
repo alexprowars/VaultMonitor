@@ -22,6 +22,11 @@ struct VMGuestAgentInfo: Decodable, Sendable {
 
 extension VMGuest {
     var canAddAgentChannel: Bool { off && persistent && agentConfig == .missing }
+    var agentDisplayStatus: StatusPresentation {
+        if agentChannel == .conflict || agentChannel == .missing { return .init(agentStatus, .warning) }
+        guard running else { return displayStatus }
+        return .init(agentStatus, guestAgent == true ? .active : .warning)
+    }
     var agentStatus: String {
         if agentChannel == .conflict { return tr("Channel conflict") }
         if agentChannel == .missing { return tr("No channel") }

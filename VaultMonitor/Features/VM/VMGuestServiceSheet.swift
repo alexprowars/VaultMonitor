@@ -47,7 +47,7 @@ struct VMGuestServiceSheet: View {
                     .frame(maxWidth: .infinity).frame(height: 310).panel(Palette.field)
                 if shell.finished && shell.exitCode == 0 && service.expectsAgent {
                     if let response = verification.value {
-                        StateLabel(text: tr("Connected") + " · QEMU Guest Agent " + response.version, color: Palette.green)
+                        StateLabel(.init(tr("Connected") + " · QEMU Guest Agent " + response.version, .active))
                     } else if let problem = verification.error {
                         Notice(text: tr("The service command succeeded, but the agent did not respond.") + " " + problem)
                     } else {

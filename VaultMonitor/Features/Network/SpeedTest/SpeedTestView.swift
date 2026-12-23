@@ -11,13 +11,13 @@ struct SpeedTestView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 15) {
                 HStack {
-                    Label(connection.server.host, systemImage: "network").font(.headline)
+                    Label(connection.server.host, systemImage: "network").font(.groupHeading)
                     Spacer()
                     Text(tr("Port"))
                     TextField("5201", text: $test.port).formField().frame(width: 80)
                     Picker(tr("Duration"), selection: $test.seconds) {
                         ForEach([3,5,10], id: \.self) { Text(tr("\(String($0)) sec")).tag($0) }
-                    }.frame(width: 180)
+                    }.fittedPicker(maxWidth: 180)
                 }.disabled(test.running)
                 HStack(spacing: Spacing.row) {
                     metric(tr("Download"), "arrow.down", test.download, test.running && test.upload != nil)
@@ -66,7 +66,7 @@ struct SpeedTestView: View {
     private func metric(_ title: String, _ symbol: String, _ value: Double?, _ busy: Bool) -> some View {
         VStack(alignment: .leading, spacing: Spacing.control) {
             HStack { Label(title, systemImage: symbol); Spacer(); if busy { ProgressView().controlSize(.small) } }
-            Text(value.map { String(format: "%.1f Mbps", $0) } ?? "—").font(.title.bold().monospacedDigit()).foregroundStyle(Palette.accent)
+            Text(value.map { String(format: "%.1f Mbps", $0) } ?? "—").font(.metricValue.monospacedDigit()).foregroundStyle(Palette.accent)
         }.padding(Spacing.panel).panel(Palette.field)
     }
 }

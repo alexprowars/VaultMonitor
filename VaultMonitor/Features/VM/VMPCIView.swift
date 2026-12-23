@@ -4,11 +4,11 @@ extension VMView {
     @ViewBuilder func pciDevices(_ data: VMInventory) -> some View {
         if let info = data.pci {
             HStack(spacing: Spacing.control) {
-                guestPicker(data)
-                Spacer(minLength: 0)
+                Text("GPU / PCIe").font(.groupHeading)
                 if info.status.isEmpty {
-                    StateLabel(text: "IOMMU · VFIO", color: Palette.green).font(.detailText).fixedSize()
+                    StateLabel(.init("IOMMU · VFIO", .active)).font(.detailText).fixedSize()
                 }
+                Spacer(minLength: 0)
                 SearchBox(query: $vm.query, hint: tr("Search PCIe devices")).frame(maxWidth: 216)
                 IconButton("arrow.clockwise", tr("Refresh")) { model.refreshID = UUID() }
                     .barControl().disabled(vm.feed.loading)
@@ -39,8 +39,10 @@ extension VMView {
                     }
                 }
                 let groups = info.ordered(for: guest).filter { vm.matches($0.searchText) }
-                RecordList(rows: groups, error: nil, loading: vm.feed.loading) { group in
-                    VMPCIGroupRow(group: group, guest: guest, support: info, blocked: blocked) { operation in
+                let grid = RecordGrid.nameAndStatus("PCIe", actionsWidth: LayoutMetrics.rowActionSize)
+                RecordList(rows: groups, error: nil, loading: vm.feed.loading, filtered: !vm.query.isEmpty,
+                           header: { grid.header }) { group in
+                    VMPCIGroupRow(grid: grid, group: group, guest: guest, support: info, blocked: blocked) { operation in
                         model.propose {
                             try VMPCIRequest.change(operation, group: group, guest: guest, support: info)
                         }
@@ -58,6 +60,7 @@ extension VMView {
 }
 
 private struct VMPCIGroupRow: View {
+    let grid: RecordGrid
     let group: VMPCIGroup
     let guest: VMGuest
     let support: VMPCIInventory
@@ -67,22 +70,22 @@ private struct VMPCIGroupRow: View {
 
     private var assigned: Bool { group.managed && group.owner == guest.id }
     private var available: Bool { group.canAssign(to: guest, support: support) }
-    private var tint: Color {
-        if group.live && assigned { return Palette.green }
-        if !group.reason.isEmpty { return Palette.amber }
-        return assigned || available ? Palette.accent : Palette.muted
+    private var kind: StatusPresentation.Kind {
+        if group.live && assigned { return .active }
+        if !group.reason.isEmpty { return .warning }
+        return assigned || available ? .informational : .inactive
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.control) {
-            HStack(spacing: Spacing.control) {
+            grid.row {
                 Button { expanded.toggle() } label: {
                     HStack(spacing: Spacing.control) {
                         Image(systemName: expanded ? "chevron.down" : "chevron.right")
                             .font(.detailText).frame(width: 12).foregroundStyle(Palette.muted)
-                        Glyph(name: group.gpu ? "display" : "cpu", color: tint, size: 35)
+                        Glyph(name: group.gpu ? "display" : "cpu", color: kind.color)
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(group.primary?.title ?? group.label).font(.headline)
+                            Text(group.primary?.title ?? group.label).font(.rowTitle)
                                 .help(group.primary?.title ?? group.label)
                             HStack(spacing: Spacing.small) {
                                 Text(group.label)
@@ -95,14 +98,15 @@ private struct VMPCIGroupRow: View {
                 }.buttonStyle(.plain)
                 let status = !support.status.isEmpty && group.owner.isEmpty && group.reason.isEmpty ?
                     tr("Unavailable") : group.status(for: guest)
-                StateLabel(text: status, color: tint).font(.detailText).lineLimit(1).help(status)
+                StateLabel(.init(status, kind)).font(.detailText).lineLimit(1).help(status)
+            } commands: {
                 if assigned {
-                    Button(tr("Detach group")) { action(.detachPCI) }
-                        .buttonStyle(ActionStyle()).fixedSize().disabled(blocked || !group.canDetach(from: guest))
+                    IconButton("minus.circle", tr("Detach group"), subject: group.label) { action(.detachPCI) }
+                        .disabled(blocked || !group.canDetach(from: guest))
                 } else if group.owner.isEmpty && group.reason.isEmpty {
-                    Button(tr("Assign group")) { action(.attachPCI) }
-                        .buttonStyle(ActionStyle()).fixedSize().disabled(blocked || !available)
-                }
+                    IconButton("plus.circle", tr("Assign group"), subject: group.label) { action(.attachPCI) }
+                        .disabled(blocked || !available)
+                } else { Color.clear.frame(height: 1) }
             }
             if expanded {
                 Divider()
@@ -120,6 +124,6 @@ private struct VMPCIGroupRow: View {
                         .font(.detailText).foregroundStyle(Palette.muted).padding(.leading, 22)
                 }
             }
-        }.padding(Spacing.row)
+        }.recordInsets(expanded ? .multiline : .detail)
     }
 }

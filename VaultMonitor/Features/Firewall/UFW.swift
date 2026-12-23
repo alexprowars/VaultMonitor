@@ -16,8 +16,11 @@ enum NetworkAddress {
     }
 }
 
-struct UFW: Sendable {
-    struct Rule: Identifiable, Sendable {
+struct UFW: Sendable, Equatable {
+    enum Input: Sendable { case port, source }
+    typealias Issue = FormIssue<Input>
+
+    struct Rule: Identifiable, Sendable, Equatable {
         let id: Int
         let destination, action, source: String
         var allow: Bool { action.hasPrefix("ALLOW") || action.hasPrefix("LIMIT") }
@@ -54,16 +57,18 @@ struct UFW: Sendable {
     }
 
     func add(port text: String, proto: String, action: String, source: String) throws -> RemoteChange {
-        guard let number = Int(text), (1...65535).contains(number) else { throw Failure(tr("Enter a port between 1 and 65535.")) }
-        guard ["tcp","udp"].contains(proto), ["allow","deny","reject","limit"].contains(action),
-              source.isEmpty || NetworkAddress.valid(source, subnet: true) else { throw Failure(tr("Enter a valid IP address or CIDR.")) }
-        guard proto != "tcp" || number != port || action == "allow" else { throw Failure(tr("This rule could interrupt SSH access.")) }
+        guard let number = Int(text), (1...65535).contains(number) else { throw Issue(.port, tr("Enter a port between 1 and 65535.")) }
+        guard ["tcp","udp"].contains(proto), ["allow","deny","reject","limit"].contains(action) else {
+            throw Failure(tr("Refresh the rules and try again."))
+        }
+        guard proto != "tcp" || number != port || action == "allow" else { throw Issue(.port, tr("This rule could interrupt SSH access.")) }
+        guard source.isEmpty || NetworkAddress.valid(source, subnet: true) else { throw Issue(.source, tr("Enter a valid IP address or CIDR.")) }
         let rule = "\(action) in proto \(proto) from \(source.isEmpty ? "any" : source) to any port \(number)"
         return RemoteChange(title: tr("Add UFW rule?"), detail: rule, command: "\(Self.tool) \(rule)", success: tr("UFW rule added."))
     }
 
     func remove(_ rule: Rule) throws -> RemoteChange {
-        guard active, rules.contains(where: { $0.id == rule.id && $0.destination == rule.destination && $0.action == rule.action }) else {
+        guard active, rules.contains(rule) else {
             throw Failure(tr("Refresh the rules and try again."))
         }
         if rule.allow && !rule.action.hasSuffix(" OUT") && !rule.destination.contains("/udp") {

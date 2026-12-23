@@ -29,6 +29,7 @@ def backups(locations):
                 try:
                     info, files, token = manifest(path)
                     result.append(dict(id=path.name, stamp=token, name=str(info["name"]),
+                                       guestID=str(info.get("uuid", "")),
                                        date=int(info["date"]), mount=location["id"], device=location["device"],
                                        bytes=sum(p.stat().st_blocks * 512 for p in files)))
                 except (KeyError, OSError, ValueError, TypeError):

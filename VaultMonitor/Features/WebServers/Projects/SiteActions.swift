@@ -7,6 +7,7 @@ struct SiteActions: View {
     @Environment(Workspace.self) private var model
     @State private var dump: DumpTarget?
     @State private var linking = false
+    @State private var navigation = DraftNavigation()
     private var web: WebServersViewModel { model.sections.web }
     private var root: String? { data.summary?.webRoot }
 
@@ -22,6 +23,7 @@ struct SiteActions: View {
             default: EmptyView()
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+        .confirmDiscard(navigation)
             .padding(Spacing.panel).panel()
             .disabled(model.changing || web.nginx.busy)
             .sheet(item: $dump) { DatabaseDumps(target: $0, connection: connection) }
@@ -29,7 +31,7 @@ struct SiteActions: View {
     }
 
     @ViewBuilder private var settings: some View {
-        Text("Nginx").font(.headline)
+        Text("Nginx").font(.groupHeading)
         Text(vm.site.path).font(.codeText).textSelection(.enabled)
         if vm.site.enabled {
             Label(vm.site.linkPath, systemImage: "link").font(.codeDetail).textSelection(.enabled)
@@ -54,15 +56,13 @@ struct SiteActions: View {
     }
 
     @ViewBuilder private var ssl: some View {
-        Text(tr("Certificate")).font(.headline)
+        Text(tr("Certificate")).font(.groupHeading)
         if let info = data.summary, info.tls {
             Text(info.certificate ?? tr("Unknown")).font(.codeText).textSelection(.enabled)
-            if let date = info.expires {
-                HStack {
-                    Text(tr("Expires"))
-                    Text(Date(timeIntervalSince1970: date), format: .dateTime.day().month().year().hour().minute())
-                    Text(info.certificateStatus).foregroundStyle((info.days ?? 0) <= 30 ? Palette.amber : Palette.green)
-                }
+            HStack {
+                Text(tr("Expires"))
+                if let date = info.expiryDate { Text(date, format: .dateTime.day().month().year().hour().minute()) }
+                if let status = info.certificateStatus { StateLabel(status).monospacedDigit() }
             }
         } else {
             Text(tr("No explicit TLS configuration found for this domain.")).foregroundStyle(Palette.muted)
@@ -74,7 +74,7 @@ struct SiteActions: View {
     }
 
     @ViewBuilder private var databases: some View {
-        Text(tr("Databases")).font(.headline)
+        Text(tr("Databases")).font(.groupHeading)
         if data.metadataError == true {
             Notice(text: tr("Cannot read the site metadata. Check the JSON file and SSH account permissions."))
         } else if let link = data.database {
@@ -97,16 +97,19 @@ struct SiteActions: View {
 
     private func showDatabase(_ link: SiteDatabaseLink, users: Bool) {
         let databases = model.sections.databases
-        databases.engine = link.postgres ? 1 : 0
-        databases.sql.adding = false
-        databases.sql.section = users ? 1 : 0
-        databases.sql.query = users ? link.user ?? "" : ""
-        databases.sql.selected = users ? "" : link.name
-        model.page = .databases
+        let sql = link.postgres ? databases.postgres : databases.mysql
+        navigation.request(dirty: sql.hasDraft) {
+            databases.engine = link.postgres ? 1 : 0
+            sql.clearDraft()
+            sql.section = users ? 1 : 0
+            sql.query = users ? link.user ?? "" : ""
+            sql.selected = users ? "" : link.name
+            model.page = .databases
+        }
     }
 
     @ViewBuilder private var files: some View {
-        Text(tr("Document root")).font(.headline)
+        Text(tr("Document root")).font(.groupHeading)
         if let root {
             Text(root).font(.codeText).textSelection(.enabled)
             HStack {
@@ -128,7 +131,7 @@ struct SiteActions: View {
     }
 
     @ViewBuilder private var backups: some View {
-        Text(tr("Configuration versions")).font(.headline)
+        Text(tr("Configuration versions")).font(.groupHeading)
         Text(vm.site.path).font(.codeText).textSelection(.enabled)
         Button(tr("Change History")) {
             model.sections.versions.query = vm.site.path
@@ -142,11 +145,11 @@ struct SiteActions: View {
             Button(tr("Link database")) { vm.tab = .databases }.buttonStyle(ActionStyle())
         }
         Text(tr("Configuration history and dumps do not include site files."))
-            .font(.caption).foregroundStyle(Palette.muted)
+            .font(.detailText).foregroundStyle(Palette.muted)
     }
 
     @ViewBuilder private var deployment: some View {
-        Text(tr("Deployment")).font(.headline)
+        Text(tr("Deployment")).font(.groupHeading)
         if let root {
             Text(root).font(.codeText).textSelection(.enabled)
             if let releases = data.releases {
@@ -155,7 +158,7 @@ struct SiteActions: View {
                         Text(release.name).font(.codeText).lineLimit(1).truncationMode(.middle)
                         Spacer()
                         if release.name == releases.active {
-                            StateLabel(text: tr("Current release"), color: Palette.green)
+                            StateLabel(.init(tr("Current release"), .active))
                         } else {
                             Button(tr("Activate")) { model.propose { try vm.activate(release, in: data) } }
                                 .buttonStyle(ActionStyle()).disabled(vm.site.issue != nil)
@@ -195,16 +198,18 @@ private struct SiteDatabasePicker: View {
             Text(tr("Link database")).font(.dialogTitle)
             Text(data.domains.joined(separator: ", ")).lineLimit(1)
             PanelTabs(section: $engine, titles: ["MySQL / MariaDB", "PostgreSQL"])
-            RecordList(rows: sql.filtered.filter { !$0.protected }, error: sql.rows.error, loading: sql.rows.loading) { entry in
-                HStack {
-                    Text(entry.name).lineLimit(1)
-                    Spacer()
-                    Button(tr("Link database")) {
+            let grid = RecordGrid(columns: [.init(tr("Database"), weight: 1)], actionsWidth: LayoutMetrics.rowActionSize)
+            RecordList(rows: sql.filtered.filter { !$0.protected }, error: sql.rows.error, loading: sql.rows.loading,
+                       filtered: !sql.query.isEmpty, header: { grid.header }) { entry in
+                grid.row {
+                    Text(entry.name).font(.rowTitle).help(entry.name)
+                } commands: {
+                    IconButton("link", tr("Link database"), subject: entry.name) {
                         let link = SiteDatabaseLink(engine: engine == 0 ? "mysql" : "postgres", name: entry.name)
                         do { pending = try vm.link(link, to: data) }
                         catch { issue = error.localizedDescription }
-                    }.buttonStyle(ActionStyle()).disabled(model.changing)
-                }.padding(Spacing.compact)
+                    }.disabled(model.changing)
+                }.recordInsets()
             }.frame(height: 230)
             if let issue { Notice(text: issue) }
             Button(tr("Cancel")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
@@ -226,7 +231,7 @@ struct SiteLogView: View {
                 Button(tr("Nginx logs")) { model.openLogs(.journal("nginx.service")) }.buttonStyle(ActionStyle())
             }
             if let events = stats.events {
-                Text(tr("Last 100 requests · query strings omitted")).font(.caption).foregroundStyle(Palette.muted)
+                Text(tr("Last 100 requests · query strings omitted")).font(.detailText).foregroundStyle(Palette.muted)
                 let filtered = events.filter { query.isEmpty || $0.request.localizedCaseInsensitiveContains(query) || String($0.status).contains(query) }
                 if filtered.isEmpty { Text(tr("No matches")).foregroundStyle(Palette.muted) }
                 ForEach(filtered.indices, id: \.self) { i in

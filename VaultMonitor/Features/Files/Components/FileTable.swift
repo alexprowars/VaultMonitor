@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private final class FileListTable: NSTableView {
+private final class FileListTable: RecordTableView {
     var preview: (() -> Bool)?
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 49, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
@@ -45,22 +45,14 @@ struct FileTable: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSScrollView()
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.drawsBackground = false
         let table = FileListTable()
         table.allowsMultipleSelection = true
-        table.allowsColumnReordering = false
-        table.usesAlternatingRowBackgroundColors = true
-        table.style = .inset
-        table.backgroundColor = .clear
-        table.rowHeight = 24
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-        for (i, width) in [160.0, 76.0, 52.0].enumerated() {
+        for (i, width) in [160.0, 83.0, 59.0].enumerated() {
             let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(String(i)))
             column.minWidth = i == 0 ? 72 : width
             column.width = width
+            column.headerCell.alignment = i == 1 ? .right : .left
             column.resizingMask = i == 0 ? [.autoresizingMask, .userResizingMask] : []
             table.addTableColumn(column)
         }
@@ -84,12 +76,11 @@ struct FileTable: NSViewRepresentable {
         table.setDraggingSourceOperationMask(.copy, forLocal: true)
         let promised: [NSPasteboard.PasteboardType] = NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
         table.registerForDraggedTypes([.fileURL] + promised)
-        scroll.documentView = table
-        return scroll
+        return table.makeScrollView()
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
-        guard let table = scroll.documentView as? NSTableView else { return }
+        guard let table = scroll.documentView as? FileListTable else { return }
         let coordinator = context.coordinator
         let refresh = coordinator.first || coordinator.owner.rows != rows || coordinator.language != locale
         coordinator.owner = self
@@ -123,6 +114,10 @@ struct FileTable: NSViewRepresentable {
             guard !updating, let table = notification.object as? NSTableView else { return }
             owner.selection = Set(items(table.selectedRowIndexes).map(\.path))
         }
+        func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+            RecordTableRow()
+        }
+
         func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
             guard let column, owner.rows.indices.contains(row) else { return nil }
             let item = owner.rows[row], name = column.identifier.rawValue == "0"
@@ -133,15 +128,16 @@ struct FileTable: NSViewRepresentable {
                 cell = NSTableCellView()
                 cell.identifier = column.identifier
                 let field = NSTextField(labelWithString: "")
-                field.font = .systemFont(ofSize: 12)
+                field.font = name ? .systemFont(ofSize: 13, weight: .medium) : .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+                field.alignment = column.headerCell.alignment
                 field.lineBreakMode = .byTruncatingMiddle
                 field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
                 field.translatesAutoresizingMaskIntoConstraints = false
                 cell.addSubview(field)
                 cell.textField = field
                 NSLayoutConstraint.activate([
-                    field.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: name ? 22 : 0),
-                    field.trailingAnchor.constraint(equalTo: cell.trailingAnchor),
+                    field.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: name ? Spacing.row + 16 + Spacing.small : Spacing.small),
+                    field.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -Spacing.small),
                     field.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
                 ])
                 if name {
@@ -149,7 +145,7 @@ struct FileTable: NSViewRepresentable {
                     icon.translatesAutoresizingMaskIntoConstraints = false
                     cell.addSubview(icon)
                     cell.imageView = icon
-                    NSLayoutConstraint.activate([icon.leadingAnchor.constraint(equalTo: cell.leadingAnchor),
+                    NSLayoutConstraint.activate([icon.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: Spacing.row),
                         icon.widthAnchor.constraint(equalToConstant: 16), icon.heightAnchor.constraint(equalToConstant: 16),
                         icon.centerYAnchor.constraint(equalTo: cell.centerYAnchor)])
                 }

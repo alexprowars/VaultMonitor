@@ -13,7 +13,7 @@ struct ComposeView: View {
             if let project = vm.selected { details(project) }
             else {
                 HStack {
-                    Text(tr("Compose projects")).font(.headline)
+                    Text(tr("Compose projects")).font(.groupHeading)
                     Spacer()
                     Button(tr("Open project")) { adding = true }.buttonStyle(ActionStyle())
                     Button(tr("New project")) { creating = true }.buttonStyle(ActionStyle(primary: true))
@@ -22,18 +22,26 @@ struct ComposeView: View {
                 let rows = (vm.records.value ?? []).filter {
                     query.isEmpty || ($0.name + " " + $0.folder).localizedCaseInsensitiveContains(query)
                 }
-                RecordList(rows: rows, error: vm.records.error, loading: vm.records.loading) { project in
+                let grid = RecordGrid(columns: [
+                    .init(tr("Project"), weight: 72, minimum: 144),
+                    .init(tr("Status"), weight: 28, minimum: 114)
+                ], actionsWidth: 12)
+                RecordList(rows: rows, error: vm.records.error, loading: vm.records.loading,
+                           filtered: !query.isEmpty, header: { grid.header }) { project in
                     Button { select(project) } label: {
-                        HStack(spacing: Spacing.control) {
-                            Glyph(name: "shippingbox", size: 33)
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text(project.name).fontWeight(.semibold)
-                                Text(project.folder).foregroundStyle(Palette.muted).truncationMode(.middle)
+                        grid.row {
+                            HStack(spacing: Spacing.small) {
+                                Glyph(name: "shippingbox")
+                                VStack(alignment: .leading, spacing: Spacing.tight) {
+                                    Text(project.name).font(.rowTitle).help(project.name)
+                                    Text(project.folder).font(.detailText).foregroundStyle(Palette.muted)
+                                        .truncationMode(.middle).help(project.folder)
+                                }
                             }
-                            Spacer()
-                            Text(project.status).monospacedDigit()
-                            Image(systemName: "chevron.right").foregroundStyle(Palette.muted)
-                        }.lineLimit(1).padding(Spacing.row).contentShape(Rectangle())
+                            Text(project.status).help(project.status)
+                        } commands: {
+                            Image(systemName: "chevron.right").font(.detailLabel).foregroundStyle(Palette.muted)
+                        }.recordInsets(.detail).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }.task(id: model.refreshID) {
                     await vm.loadProjects(on: connection, revision: model.refreshID)
@@ -41,12 +49,9 @@ struct ComposeView: View {
             }
         }
         .sheet(isPresented: $creating) { ComposeCreator(connection: connection, projects: vm) }
-        .alert(tr("Open project"), isPresented: $adding) {
-            TextField(tr("Project name"), text: $vm.name)
-            TextField("/srv/app/compose.yaml", text: $vm.path)
-            Button(tr("Cancel"), role: .cancel) {}
-            Button(tr("Open")) { select(ComposeProject(name: vm.name, files: [vm.path])) }.disabled(vm.path.isEmpty || vm.name.isEmpty)
-        } message: { Text(tr("Use the existing project name and absolute path on the server.")) }
+        .sheet(isPresented: $adding) {
+            OpenComposeProject(server: connection.server.name, vm: vm, name: vm.name, path: vm.path)
+        }
     }
 
     private func select(_ project: ComposeProject) {
@@ -54,11 +59,45 @@ struct ComposeView: View {
         catch { model.error = error.localizedDescription }
     }
 
+    private struct OpenComposeProject: View {
+        let server: String
+        let vm: ComposeViewModel
+        @State var name: String
+        @State var path: String
+        @State private var error: String?
+        @Environment(\.dismiss) private var dismiss
+
+        var body: some View {
+            EditorSheet(title: tr("Open project"), symbol: "square.stack.3d.up", context: server,
+                        width: LayoutMetrics.promptWidth, height: 386, dirty: name != vm.name || path != vm.path,
+                        message: error) {
+                Field(label: tr("Project name")) { TextField("app", text: $name).formField() }
+                Field(label: tr("Path")) { TextField("/srv/app/compose.yaml", text: $path).formField() }
+                Text(tr("Use the existing project name and absolute path on the server.")).foregroundStyle(Palette.muted)
+            } actions: {
+                Button(tr("Open")) {
+                    let project = ComposeProject(name: name, files: [path])
+                    do {
+                        _ = try project.prefix
+                        vm.name = name
+                        vm.path = path
+                        vm.selected = project
+                        vm.services.reset()
+                        dismiss()
+                    } catch { self.error = error.localizedDescription }
+                }.buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
+                    .disabled(name.isEmpty || path.isEmpty)
+            }
+            .onChange(of: name) { error = nil }
+            .onChange(of: path) { error = nil }
+        }
+    }
+
     private func details(_ project: ComposeProject) -> some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack {
                 IconButton("chevron.left", tr("Back")) { vm.selected = nil }
-                Text(project.name).font(.headline)
+                Text(project.name).font(.groupHeading)
                 Spacer()
                 if vm.busy || model.changing { ProgressView().controlSize(.small) }
                 Button(tr("Test configuration")) { propose(.check, project) }.buttonStyle(ActionStyle())
@@ -69,7 +108,7 @@ struct ComposeView: View {
                     HStack {
                         Text(file).monospaced().lineLimit(1).truncationMode(.middle).textSelection(.enabled)
                         Spacer()
-                        IconButton("square.and.pencil", tr("Edit")) { vm.edit(file, project, allowNew: false, on: connection, workspace: model) }
+                        IconButton("square.and.pencil", tr("Edit"), subject: file) { vm.edit(file, project, allowNew: false, on: connection, workspace: model) }
                     }
                 }
             }.padding(Spacing.control).panel()
@@ -80,20 +119,27 @@ struct ComposeView: View {
                 Button(tr("Pull images")) { propose(.pull, project) }.buttonStyle(ActionStyle())
                 Button(tr("Update")) { propose(.update, project) }.buttonStyle(ActionStyle())
                 Spacer()
-                IconButton("doc.text", tr("Logs")) { logs(project, service: nil) }
+                IconButton("doc.text", tr("Logs"), subject: project.name) { logs(project, service: nil) }
             }
             let rows = (vm.services.value ?? []).filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
                 .map { Service(id: $0) }
-            RecordList(rows: rows, error: vm.services.error, loading: vm.services.loading) { item in
-                HStack {
-                    Label(item.id, systemImage: "cube")
-                    Spacer()
-                    IconButton("doc.text", tr("Logs")) { logs(project, service: item.id) }
-                    IconButton("arrow.down.circle", tr("Update")) { propose(.update, project, item.id) }
-                    IconButton("play.fill", tr("Start")) { propose(.up, project, item.id) }
-                    IconButton("stop.fill", tr("Stop")) { propose(.stop, project, item.id) }
-                    IconButton("arrow.clockwise", tr("Restart")) { propose(.restart, project, item.id) }
-                }.padding(9)
+            let grid = RecordGrid(columns: [.init(tr("Service"), weight: 1)], actionsWidth: 156)
+            RecordList(rows: rows, error: vm.services.error, loading: vm.services.loading,
+                       filtered: !query.isEmpty, header: { grid.header }) { item in
+                grid.row {
+                    HStack(spacing: Spacing.small) {
+                        Glyph(name: "cube")
+                        Text(item.id).font(.rowTitle).help(item.id)
+                    }
+                } commands: {
+                    HStack(spacing: Spacing.tight) {
+                        IconButton("doc.text", tr("Logs"), subject: item.id) { logs(project, service: item.id) }
+                        IconButton("arrow.down.circle", tr("Update"), subject: item.id) { propose(.update, project, item.id) }
+                        IconButton("play.fill", tr("Start"), subject: item.id) { propose(.up, project, item.id) }
+                        IconButton("stop.fill", tr("Stop"), subject: item.id) { propose(.stop, project, item.id) }
+                        IconButton("arrow.triangle.2.circlepath", tr("Restart"), subject: item.id) { propose(.restart, project, item.id) }
+                    }
+                }.recordInsets()
             }
         }.disabled(vm.busy || model.changing)
             .task(id: project.id + model.refreshID.uuidString) {
@@ -104,7 +150,7 @@ struct ComposeView: View {
     private struct Service: Identifiable { let id: String }
 
     private func propose(_ action: ComposeProject.Action, _ project: ComposeProject, _ service: String? = nil) {
-        model.propose { try project.change(action, service: service) }
+        model.propose { try vm.change(action, for: project, service: service) }
     }
     private func logs(_ project: ComposeProject, service: String?) {
         do {

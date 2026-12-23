@@ -1,6 +1,9 @@
 import Foundation
 
 struct Server: Identifiable, Equatable, Sendable {
+    enum Input: Sendable { case host, port, name, user, key }
+    typealias Issue = FormIssue<Input>
+
     var id = UUID()
     var name = ""
     var host = ""
@@ -34,7 +37,7 @@ struct Server: Identifiable, Equatable, Sendable {
         if let split = result.host.firstIndex(of: "@") {
             let login = String(result.host[..<split])
             guard !login.isEmpty, result.user.isEmpty || result.user == login else {
-                throw Failure(tr("Specify a single user in either the address or the User field."))
+                throw Issue(.host, tr("Specify a single user in either the address or the User field."))
             }
             result.user = login
             result.host = String(result.host[result.host.index(after: split)...])
@@ -44,11 +47,11 @@ struct Server: Identifiable, Equatable, Sendable {
         if number.isEmpty {
             result.port = imported ? 22 : nil
         } else {
-            guard let port = Int(number) else { throw Failure(tr("Enter a port between 1 and 65535.")) }
+            guard let port = Int(number) else { throw Issue(.port, tr("Enter a port between 1 and 65535.")) }
             result.port = port
         }
         if imported {
-            guard keyID != nil else { throw Failure(tr("Select or import a key.")) }
+            guard keyID != nil else { throw Issue(.key, tr("Select or import a key.")) }
         } else {
             result.keyID = nil
         }
@@ -61,17 +64,17 @@ struct Server: Identifiable, Equatable, Sendable {
         let validIPv6 = !host.utf8.contains(0) && inet_pton(AF_INET6, host, &ipv6) == 1
         let validHost = host.wholeMatch(of: /[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,252}/) != nil
         guard validIPv6 || validHost else {
-            throw Failure(tr("Enter an SSH alias, IP address or hostname without a protocol or port."))
+            throw Issue(.host, tr("Enter an SSH alias, IP address or hostname without a protocol or port."))
         }
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               name.count <= 80 || name == host, !name.contains(where: \.isNewline) else {
-            throw Failure(tr("Enter a server name of up to 80 characters."))
+            throw Issue(.name, tr("Enter a server name of up to 80 characters."))
         }
         if !user.isEmpty || keyID != nil {
             guard user.wholeMatch(of: /[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}/) != nil else {
-                throw Failure(tr("Enter a Linux username."))
+                throw Issue(.user, tr("Enter a Linux username."))
             }
         }
-        guard (1...65535).contains(effectivePort) else { throw Failure(tr("The port must be between 1 and 65535.")) }
+        guard (1...65535).contains(effectivePort) else { throw Issue(.port, tr("The port must be between 1 and 65535.")) }
     }
 }

@@ -2,6 +2,37 @@ import XCTest
 @testable import VaultMonitor
 
 final class ServiceTests: XCTestCase {
+    @MainActor func testInspectorUpdatesTheSameUnitAndRechecksPendingActions() throws {
+        let services = ServicesViewModel()
+        let inspector = InspectorViewModel()
+        let running = ServiceRow(id: "db.service", activeState: "active", substate: "running",
+                                 changedAt: 60, canStart: true, canStop: true, boot: "enabled")
+        let failed = ServiceRow(id: running.id, activeState: "failed", substate: "failed",
+                                changedAt: 120, canStart: true, canStop: true, boot: "disabled")
+        services.records.value = [running]
+        let restart = try inspector.serviceChange(.restart, for: running, in: services)
+        let boot = try services.bootChange(for: running)
+        XCTAssertTrue(restart.destructive)
+        XCTAssertTrue(restart.isAvailable())
+        XCTAssertTrue(boot.isAvailable())
+        XCTAssertEqual(running.elapsed(at: 59), "—")
+        XCTAssertEqual(running.elapsed(at: 120), Format.elapsed(60))
+        services.updateFromInspector(failed)
+        XCTAssertEqual(services.visible.first?.displayStatus, .serviceFailure)
+        XCTAssertEqual(services.visible.first?.bootTitle, tr("Disabled"))
+        XCTAssertFalse(restart.isAvailable())
+        XCTAssertFalse(boot.isAvailable())
+        let start = try inspector.serviceChange(.start, for: failed, in: services)
+        XCTAssertTrue(start.isAvailable())
+        inspector.unit.error = "offline"
+        XCTAssertFalse(start.isAvailable())
+        inspector.unit.error = nil
+        services.records.value = []
+        services.updateFromInspector(running)
+        XCTAssertTrue(services.visible.isEmpty)
+        XCTAssertFalse(start.isAvailable())
+    }
+
     @MainActor func testSupervisorActionsAreBoundToOneProcessAndPID() throws {
         let row = SupervisorProcess(id: "mail:worker_00", state: "RUNNING", detail: "0:10:02", pid: 1234)
         XCTAssertFalse(row.supports(.start))

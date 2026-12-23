@@ -41,8 +41,8 @@ struct VMPinning: View {
                 let sockets = Set(cores.map(\.socket))
                 ForEach(sockets.sorted(), id: \.self) { socket in
                     if sockets.count > 1 { Text(tr("Socket") + " \(socket)").font(.groupHeading) }
-                    let columns = cores.contains { $0.threads.count > 2 } ? 1 : 3
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
+                    let grid = cores.contains { $0.threads.count > 2 } ? GridItem(.flexible()) : GridItem(.adaptive(minimum: 150), spacing: 8)
+                    LazyVGrid(columns: [grid], spacing: 8) {
                         ForEach(cores.filter { $0.socket == socket }) { core in
                             HStack(spacing: Spacing.tight) {
                                 chip(tr("Core") + " \(core.core)", core.threads, core: true)

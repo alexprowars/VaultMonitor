@@ -30,15 +30,15 @@ struct SambaBonjourView: View {
                     Text(waiting ? tr("Searching…") : tr("No backup destinations found. Check Local Network access and mDNS."))
                 }.frame(maxWidth: .infinity, maxHeight: .infinity).panel()
             } else {
-                RecordList(rows: results, error: nil, loading: false) { endpoint in
+                RecordList(rows: results, error: nil, loading: false, header: { Text(tr("Name")) }) { endpoint in
                     HStack {
                         Glyph(name: "clock.arrow.circlepath", color: Palette.purple, size: 31)
                         VStack(alignment: .leading, spacing: Spacing.tight) {
-                            Text(endpoint.name).fontWeight(.semibold)
-                            Text(Self.shares(endpoint.txtRecord).joined(separator: " · ")).foregroundStyle(Palette.muted)
+                            Text(endpoint.name).font(.rowTitle)
+                            Text(Self.shares(endpoint.txtRecord).joined(separator: " · ")).font(.detailText).foregroundStyle(Palette.muted)
                         }.textSelection(.enabled)
                         Spacer()
-                    }.padding(Spacing.row)
+                    }.recordInsets(.detail)
                 }
             }
             HStack { Spacer(); Button(tr("Close")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction) }

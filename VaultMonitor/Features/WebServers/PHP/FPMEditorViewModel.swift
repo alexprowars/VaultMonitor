@@ -69,69 +69,71 @@ final class FPMEditorViewModel: Identifiable {
         return after.filter { (before[$0.key] ?? "") != $0.value }
     }
 
-    var warning: String? {
-        if let source, !source.editable { return tr("Open this configuration in the file editor. The pool cannot be modified individually.") }
+    var warning: String? { validation?.message }
+
+    var validation: FormIssue<String>? {
+        if let source, !source.editable { return FormIssue("name", tr("Open this configuration in the file editor. The pool cannot be modified individually.")) }
         if source == nil {
-            if name.isEmpty { return tr("Enter a pool name.") }
+            if name.isEmpty { return FormIssue("name", tr("Enter a pool name.")) }
             if name.wholeMatch(of: /[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,249}/) == nil || name.lowercased() == "global" {
-                return tr("Use letters, numbers, underscores, dots or hyphens in the pool name.")
+                return FormIssue("name", tr("Use letters, numbers, underscores, dots or hyphens in the pool name."))
             }
             if inventory.pools.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame || $0.file == file }) {
-                return tr("A pool or configuration file with this name already exists.")
+                return FormIssue("name", tr("A pool or configuration file with this name already exists."))
             }
         }
         let edits = changes
         if source == nil || edits["user"] != nil {
             guard let user = values["user"], !user.isEmpty, user != "root" else {
-                return tr("Check the system user and group. Pool workers cannot run as root.")
+                return FormIssue("user", tr("Check the system user and group. Pool workers cannot run as root."))
             }
         }
         for key in ["user", "group", "listen.owner", "listen.group"] {
             if let value = edits[key], !value.isEmpty,
                value.wholeMatch(of: /[a-zA-Z_][a-zA-Z0-9_.-]{0,62}\$?/) == nil {
-                return tr("Check the system user and group. Pool workers cannot run as root.")
+                return FormIssue(key, tr("Check the system user and group. Pool workers cannot run as root."))
             }
         }
         if tcp && address.isEmpty {
-            return tr("Enter a TCP address with a port from 1 to 65535.")
+            return FormIssue("listen", tr("Enter a TCP address with a port from 1 to 65535."))
         }
         if let address = edits["listen"] {
             if inventory.pools.contains(where: { $0.id != source?.id && $0["listen"] == address }) {
-                return tr("Another pool already uses this socket or address.")
+                return FormIssue("listen", tr("Another pool already uses this socket or address."))
             }
             if tcp {
                 guard address.wholeMatch(of: /(?:(?:[a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\]):)?[0-9]{1,5}/) != nil,
                       let port = address.split(separator: ":").last.flatMap({ Int($0) }), (1...65535).contains(port) else {
-                    return tr("Enter a TCP address with a port from 1 to 65535.")
+                    return FormIssue("listen", tr("Enter a TCP address with a port from 1 to 65535."))
                 }
             } else if !address.hasPrefix("/") || address.hasSuffix("/") || address.utf8.count > 107 {
-                return tr("Enter an absolute socket path of up to 107 bytes.")
+                return FormIssue("listen", tr("Enter an absolute socket path of up to 107 bytes."))
             }
         }
         if let permission = edits["listen.mode"], !permission.isEmpty, permission.wholeMatch(of: /0?[0-7]{3}/) == nil {
-            return tr("Enter socket permissions such as 0660.")
+            return FormIssue("listen.mode", tr("Enter socket permissions such as 0660."))
         }
         if edits.keys.contains(where: { $0 == "pm" || $0.hasPrefix("pm.") }) {
-            guard let max = Int(values["pm.max_children"] ?? ""), max > 0 else { return tr("pm.max_children must be positive.") }
+            guard let max = Int(values["pm.max_children"] ?? ""), max > 0 else { return FormIssue("pm.max_children", tr("pm.max_children must be positive.")) }
             if mode == "dynamic" {
                 let start = values["pm.start_servers"] ?? ""
                 guard let low = Int(values["pm.min_spare_servers"] ?? ""), let high = Int(values["pm.max_spare_servers"] ?? ""),
                       0 < low, low <= high, high <= max,
                       start.isEmpty || (low...high).contains(Int(start) ?? -1) else {
-                    return tr("Use 1 ≤ minimum spare ≤ start ≤ maximum spare ≤ max children.")
+                    return FormIssue("pm.min_spare_servers", tr("Use 1 ≤ minimum spare ≤ start ≤ maximum spare ≤ max children."))
                 }
             }
         }
         for (key, value) in edits where !value.isEmpty {
             if value.rangeOfCharacter(from: .controlCharacters.union(CharacterSet(charactersIn: ";#=\"\\"))) != nil {
-                return tr("Use a single value without extra configuration directives.")
+                return FormIssue(key, tr("Use a single value without extra configuration directives."))
             }
             if key == "pm.max_requests" || key == "php_admin_value[max_execution_time]" {
-                if value.wholeMatch(of: /[0-9]{1,10}/) == nil { return tr("Use a nonnegative integer.") + " · " + key }
+                if value.wholeMatch(of: /[0-9]{1,10}/) == nil { return FormIssue(key, tr("Use a nonnegative integer.") + " · " + key) }
             } else if key.hasSuffix("timeout") {
-                if value.wholeMatch(of: /[0-9]{1,9}[smhd]?/) == nil { return tr("Enter a duration such as 10s, 2m or 0.") }
+                if value.wholeMatch(of: /[0-9]{1,9}[smhd]?/) == nil { return FormIssue(key, tr("Enter a duration such as 10s, 2m or 0.")) }
             } else if key.hasPrefix("php_admin_value[") && !(key == "php_admin_value[memory_limit]" && value == "-1") {
-                if value.wholeMatch(of: /[0-9]{1,9}[kKmMgG]?/) == nil { return tr("Use a size such as 128M or 1G.") }
+                if value.wholeMatch(of: /[0-9]{1,9}[kKmMgG]?/) == nil { return FormIssue(key, tr("Use a size such as 128M or 1G.")) }
             }
         }
         return nil

@@ -35,6 +35,8 @@ final class SitesDashboardTests: XCTestCase {
         XCTAssertFalse(shop.attention)
         sites.query = ""
         XCTAssertEqual(sites.visible(statistics: true).first?.id, shop.id)
+        sites.filter = .enabled
+        XCTAssertEqual(sites.visible(statistics: true).map(\.id), ["shop.conf", "dev/foo"])
         sites.filter = .attention
         XCTAssertEqual(sites.visible(statistics: false).map(\.id), ["dev/foo", "legacy.conf"])
         sites.filter = .disabled

@@ -10,16 +10,17 @@ struct LogsView: View {
         let request = vm.request(revision: model.refreshID)
         let rows = vm.visible
         VStack(spacing: Spacing.control) {
-            HStack(spacing: Spacing.control) {
+            PanelToolbar {
                 Button { choosing = true } label: {
                     HStack {
                         Image(systemName: vm.journal ? "doc.text" : "cube")
                         Text(vm.source.title).truncationMode(.middle)
-                        Image(systemName: "chevron.down").font(.caption)
+                        Image(systemName: "chevron.down").font(.detailText)
                     }
-                }.buttonStyle(ActionStyle()).frame(maxWidth: 250, alignment: .leading)
+                }.buttonStyle(ActionStyle()).frame(minWidth: 160, maxWidth: 250, alignment: .leading)
                     .popover(isPresented: $choosing, arrowEdge: .bottom) { sourcePicker }
-                SearchBox(query: $vm.query, hint: tr("Search logs"))
+            } trailing: {
+                SearchBox(query: $vm.query, hint: tr("Search logs")).frame(minWidth: 180)
                 if vm.journal { Toggle(tr("Errors only"), isOn: $vm.errorsOnly).toggleStyle(.checkbox).fixedSize() }
                 IconButton(vm.paused ? "play.fill" : "pause.fill", vm.paused ? tr("Resume from the latest entries") : tr("Pause")) {
                     vm.paused.toggle()
@@ -48,8 +49,8 @@ struct LogsView: View {
                 }
             }
             HStack {
-                StateLabel(text: vm.paused ? tr("Pause") : vm.live.running ? tr("Live") : tr("Stream stopped"),
-                           color: vm.paused ? Palette.amber : vm.live.running ? Palette.green : Palette.muted)
+                StateLabel(vm.paused ? .init(tr("Pause"), .paused) :
+                            vm.live.running ? .init(tr("Live"), .active) : .init(tr("Stream stopped"), .inactive))
                 Text(tr("·  \(String(rows.count)) of \(String(vm.live.rows.count))")).monospacedDigit()
                 Spacer()
                 Text(tr("Up to 1,500 entries · Mac time"))
@@ -70,7 +71,8 @@ struct LogsView: View {
                 LazyVStack(alignment: .leading) {
                     ForEach((vm.units.value ?? []).filter { vm.unitQuery.isEmpty || $0.id.localizedCaseInsensitiveContains(vm.unitQuery) }) { unit in
                         Button { select(unit.id) } label: {
-                            StateLabel(text: unit.id, color: unit.running ? Palette.green : Palette.muted)
+                            StateLabel(.init(unit.id, unit.displayStatus.kind))
+                                .help(unit.status).accessibilityValue(unit.status)
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(5).contentShape(Rectangle())
                         }.buttonStyle(.plain)
                     }

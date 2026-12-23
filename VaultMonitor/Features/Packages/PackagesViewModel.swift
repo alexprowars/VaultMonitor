@@ -38,6 +38,18 @@ final class PackagesViewModel {
         }
     }
 
+    func isAvailable(_ action: Debian.PackageAction) -> Bool {
+        switch action {
+        case .refresh, .install, .installComponents: return true
+        case .remove(let name): return records.error == nil && records.value?.contains { $0.name == name } == true
+        case .upgradeAll: return !records.loading && records.error == nil && updateCount > 0
+        case .upgradeSelected(let names):
+            guard !records.loading, records.error == nil, !names.isEmpty else { return false }
+            let available = Set((records.value ?? []).compactMap { $0.update == nil ? nil : $0.name })
+            return available.isSuperset(of: names)
+        }
+    }
+
     func job(_ action: Debian.PackageAction) throws -> PackageJob {
         try PackageJob(title: action.title, command: action.command())
     }

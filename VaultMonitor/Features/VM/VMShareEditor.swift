@@ -4,7 +4,7 @@ struct VMShareEditor: View {
     let connection: SSHSession
     @State var draft: VMShareDraft
     @Environment(Workspace.self) private var model
-    @Environment(\.dismiss) private var dismiss
+    @State private var initial: VMShareRequest?
     @State private var browsing: VMMount?
     @State private var pending: RemoteChange?
     @State private var checking = false
@@ -37,18 +37,9 @@ struct VMShareEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.panel) {
-            HStack(spacing: Spacing.row) {
-                Glyph(name: "folder.badge.person.crop")
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(draft.request.ref.isEmpty ? tr("Share folder") : tr("Edit shared folder")).font(.dialogTitle)
-                    Text(connection.server.name + " · " + draft.guest.name).foregroundStyle(Palette.muted)
-                        .lineLimit(1).truncationMode(.middle)
-                }
-                Spacer()
-                if checking { ProgressView().controlSize(.small) }
-            }
-            Divider()
+        EditorSheet(title: draft.request.ref.isEmpty ? tr("Share folder") : tr("Edit shared folder"), symbol: "folder.badge.person.crop",
+                    context: connection.server.name + " · " + draft.guest.name,
+                    width: LayoutMetrics.formWidth, height: 510, dirty: initial.map { $0 != draft.request } == true, message: error ?? problem) {
             VStack(alignment: .leading, spacing: Spacing.row) {
                 hostFolder
                 HStack(alignment: .bottom, spacing: Spacing.row) {
@@ -76,18 +67,11 @@ struct VMShareEditor: View {
                     Notice(text: tr("The guest can change and delete files on the host. Share only with a trusted VM."))
                 }
             }.disabled(checking)
-            if let error { Notice(text: error) }
-            else if let problem {
-                Text(problem).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-            }
-            HStack {
-                Spacer()
-                Button(tr("Cancel")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
-                Button(tr("Save")) { check() }.buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
-                    .disabled(problem != nil || checking || !allowed)
-            }
-        }
-        .sheetBody(width: 560)
+        } actions: {
+            if checking { ProgressView().controlSize(.small) }
+            Button(tr("Save")) { check() }.buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
+                .disabled(problem != nil || checking || !allowed)
+        }.onAppear { if initial == nil { initial = draft.request } }
         .onChange(of: draft.request) { error = nil }
         .modifier(ConfirmSheetAction(action: $pending, connection: connection))
         .sheet(item: $browsing) { location in

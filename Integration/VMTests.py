@@ -399,6 +399,8 @@ def check():
             assert row("example")["memory"] == 2048
             action("adapter", **target("example"), network=conn.networkLookupByName("default").UUIDString())
             assert row("example")["networks"] == ["default"]
+            adapter, = row("example")["adapters"]
+            assert adapter["name"] == "default" and adapter["model"] == "virtio"
             action("adapter", **target("example"), network="")
             assert not row("example")["networks"]
             action("auto", **target("example"))
@@ -492,7 +494,7 @@ def check():
                     assert ("systemctl", "enable", "--now", timer.name) in calls
                     assert ("systemctl", "disable", "--now", timer.name) in calls
             copies = backups([{"id": str(base), "device": "test"}])
-            assert len(copies) == 1
+            assert len(copies) == 1 and copies[0]["guestID"] == row("example")["id"]
             bk = dict(id=copies[0]["id"], stamp=copies[0]["stamp"])
             action("restore", name="restored", **bk, **common)
             assert (base / "restored.qcow2").exists()

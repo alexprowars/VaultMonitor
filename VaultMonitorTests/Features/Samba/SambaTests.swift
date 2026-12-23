@@ -9,6 +9,32 @@ final class SambaTests: XCTestCase {
                        system: ["alex"], groups: ["team"], users: [user], shares: [])
     }
 
+    @MainActor func testSambaUserSearchOnlyReturnsSMBAccounts() {
+        let info = SambaInventory(revision: "42", guest: "nobody", admin: true, running: true, mdns: false,
+                                  system: ["alex", "local-only"], groups: ["team", "staff"], users: [user], shares: [])
+        let vm = SambaViewModel()
+        for query in ["", "alex", "TEAM"] {
+            vm.userQuery = query
+            XCTAssertEqual(vm.users(in: info).map(\.name), ["alex"])
+        }
+        for query in ["local-only", "staff"] {
+            vm.userQuery = query
+            XCTAssertTrue(vm.users(in: info).isEmpty)
+        }
+    }
+
+    func testShareCommandsTrackTheOriginalRevisionAndPath() {
+        let share = SambaShare(name: "Media", options: ["path": "/srv/media", "available": "yes", "read only": "yes",
+                                                       "valid users": "@team"], editable: true, days: 0)
+        let current = SambaInventory(revision: "42", guest: "nobody", admin: true, running: true, mdns: false,
+                                     system: ["alex"], groups: ["team"], users: [user], shares: [share])
+        let moved = SambaShare(name: share.name, options: ["path": "/srv/new"], editable: true, days: 0)
+        XCTAssertTrue(current.contains(share, revision: "42"))
+        XCTAssertFalse(current.contains(share, revision: "41"))
+        XCTAssertFalse(current.contains(moved, revision: "42"))
+        XCTAssertFalse(inventory.contains(share, revision: "42"))
+    }
+
     func testSidebarPositionAndAddress() throws {
         let pages = SidebarPreferences.pages
         XCTAssertEqual(pages[try XCTUnwrap(pages.firstIndex(of: .storage)) + 1], .samba)

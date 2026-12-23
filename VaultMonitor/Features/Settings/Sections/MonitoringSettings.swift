@@ -11,30 +11,37 @@ struct MonitoringSettings: View {
     var body: some View {
         AgentSettings()
         SettingsGroup(title: "SSH") {
-            Picker(tr("Connect at launch"), selection: $startupServer) {
-                Text(tr("Off")).tag("")
-                ForEach(servers) { profile in
-                    Text(profile.name + " · " + profile.value.address).tag(profile.id.uuidString)
-                }
-            }.lineLimit(1).disabled(servers.isEmpty)
-            Divider()
-            Toggle(tr("Automatically reconnect after a lost SSH connection"), isOn: $autoReconnect)
+            SettingsRow {
+                Text(tr("Connect at launch"))
+            } control: {
+                serverPicker
+            }
+            SettingsToggle(title: tr("Automatically reconnect after a lost SSH connection"), isOn: $autoReconnect)
         }
         SettingsGroup(title: tr("Menu Bar")) {
-            Toggle(tr("Show server CPU and RAM while connected"), isOn: $showMenuMetrics)
+            SettingsToggle(title: tr("Show server CPU and RAM while connected"), isOn: $showMenuMetrics)
         }
         SettingsGroup(title: tr("Overview refresh interval"),
                       detail: tr("Shorter intervals update the charts more often and increase SSH traffic.")) {
-            HStack(spacing: Spacing.small) {
-                ForEach(Preferences.intervals, id: \.self) { value in
-                    let selected = Preferences.interval(seconds) == value
-                    Button { seconds = value } label: {
-                        Text(tr("\(String(value)) sec")).monospacedDigit()
-                            .frame(maxWidth: .infinity).frame(height: 30).barControl(selected: selected)
-                            .foregroundStyle(selected ? Palette.accent : Palette.text)
-                    }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+            SettingsRow {
+                Text(tr("Interval"))
+            } control: {
+                PanelTabs(selection: Binding(get: { Preferences.interval(seconds) }, set: { seconds = $0 }),
+                          values: Preferences.intervals, label: tr("Overview refresh interval")) {
+                    tr("\(String($0)) sec")
                 }
             }
         }
+    }
+
+    private var serverPicker: some View {
+        let ids = servers.map { $0.id.uuidString }
+        let selection = Binding(get: { ids.contains(startupServer) ? startupServer : "" },
+                                set: { startupServer = $0 })
+        return FieldMenu(label: tr("Connect at launch"), selection: selection, values: [""] + ids,
+                         height: LayoutMetrics.settingsControlHeight.upperBound, wraps: true) { id in
+            guard let server = servers.first(where: { $0.id.uuidString == id }) else { return tr("Off") }
+            return server.name + " · " + server.value.address
+        }.frame(minWidth: 210).disabled(servers.isEmpty)
     }
 }

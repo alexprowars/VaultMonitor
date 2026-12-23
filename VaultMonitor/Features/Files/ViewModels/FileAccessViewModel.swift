@@ -7,9 +7,12 @@ extension Feed where Value == Accounts {
 }
 
 extension FileBrowser {
-    func setAccess(_ item: FileEntry, uid: UInt32, gid: UInt32, mode: UInt32, session: SSHSession?) {
+    func setAccess(_ item: FileEntry, uid: UInt32, gid: UInt32, mode: UInt32, session: SSHSession?,
+                   onSaved: @escaping @MainActor () -> Void = {}) {
         run(tr("Owner and permissions")) {
             try await FileStore.perform(session) { try $0.attributes(item, uid: uid, gid: gid, mode: mode) }
+            try Task.checkCancellation()
+            onSaved()
         }
     }
 }

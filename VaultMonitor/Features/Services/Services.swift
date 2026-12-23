@@ -29,7 +29,7 @@ extension Debian {
             switch self {
             case .start: "play.fill"
             case .stop: "stop.fill"
-            case .restart: "arrow.clockwise"
+            case .restart: "arrow.triangle.2.circlepath"
             }
         }
 
@@ -42,7 +42,7 @@ extension Debian {
     }
 }
 
-struct ServiceRow: Identifiable, Sendable {
+struct ServiceRow: Identifiable, Equatable, Sendable {
     let id: String
     let activeState, substate: String
     let changedAt: Double?
@@ -50,6 +50,17 @@ struct ServiceRow: Identifiable, Sendable {
     var boot = ""
     var autoStart: Bool { boot == "enabled" || boot == "enabled-runtime" }
     var configurable: Bool { boot == "enabled" || boot == "disabled" }
+    var bootTitle: String { boot.isEmpty ? "—" : Format.unitState(boot) }
+    var bootAction: String {
+        guard configurable else { return tr("Start at boot") }
+        return autoStart ? tr("Disable autostart") : tr("Enable autostart")
+    }
+
+    func elapsed(at uptime: Double?, compact: Bool = false) -> String {
+        guard let changedAt, let uptime, uptime >= changedAt else { return "—" }
+        return Format.elapsed(uptime - changedAt, compact: compact)
+    }
+
     func toggleBoot() throws -> RemoteChange {
         guard configurable else { throw Failure(tr("This unit cannot be enabled or disabled directly.")) }
         _ = try Debian.ServiceAction.start.command(for: id)
@@ -58,21 +69,17 @@ struct ServiceRow: Identifiable, Sendable {
         [ "$current" = "\(boot)" ] || exit 1
         systemctl --no-ask-password \(autoStart ? "disable" : "enable") -- \(id)
         """
-        return RemoteChange(title: (autoStart ? tr("Disable autostart") : tr("Enable autostart")) + " · " + id + "?",
+        return RemoteChange(title: bootAction + " · " + id + "?",
                             detail: tr("The current service state will remain unchanged."), command: command, destructive: autoStart)
     }
 
     var name: String { String(id.dropLast(".service".count)) }
     var running: Bool { activeState == "active" }
     var failed: Bool { activeState == "failed" }
-    var status: String {
-        if substate == "running" { return tr("Running") }
-        switch activeState {
-        case "active": return tr("Active")
-        case "inactive": return tr("Inactive")
-        case "failed": return tr("Failed")
-        default: return activeState.capitalized
-        }
+    var status: String { displayStatus.text }
+    var displayStatus: StatusPresentation {
+        .systemd(activeState, active: substate == "running" ? tr("Running") : tr("Active"),
+                 inactive: tr("Inactive"), failure: tr("Service failed"))
     }
     var symbol: String {
         switch name {

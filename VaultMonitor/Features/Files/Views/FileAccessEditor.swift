@@ -10,12 +10,14 @@ struct FileAccessEditor: View {
     @State private var gid = ""
     @State private var mode = ""
     @State private var confirm = false
+    @State private var submitted = false
     private var bits: UInt32? { mode.count == 3 ? UInt32(mode, radix: 8) : nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.panel) {
-            Label(tr("Owner and permissions"), systemImage: "lock").font(.dialogTitle)
-            Text(item.path).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+        let dirty = uid != (item.uid.map(String.init) ?? "") || gid != (item.gid.map(String.init) ?? "") || mode != item.permissions
+        EditorSheet(title: tr("Owner and permissions"), symbol: "lock",
+                    context: (connection?.server.name ?? tr("This Mac")) + " · " + item.path,
+                    width: LayoutMetrics.formWidth, height: 465, dirty: dirty) {
             HStack(alignment: .bottom) {
                 Field(label: tr("Owner") + " · UID") { number($uid, accounts.value?.users.map { ($0.id,$0.uid) } ?? []) }
                 Field(label: tr("Group") + " · GID") { number($gid, accounts.value?.groups.map { ($0.id,$0.gid) } ?? []) }
@@ -35,19 +37,20 @@ struct FileAccessEditor: View {
                                 let value = bits ?? 0
                                 mode = String(format: "%03o", on ? value | mask : value & ~mask)
                             })).toggleStyle(.checkbox).labelsHidden()
+                                .accessibilityLabel([tr("Owner"), tr("Group"), tr("Others")][row] + " · " +
+                                                    [tr("Read"), tr("Write"), tr("Execute")][column])
                         }
                     }
                 }
             }.padding(Spacing.section).frame(maxWidth: .infinity).panel()
             Text(tr("Applies to the selected item only. Ownership changes may clear special permission bits."))
                 .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Spacer()
-                Button(tr("Cancel")) { dismiss() }.buttonStyle(ActionStyle())
-                Button(tr("Apply")) { confirm = true }.buttonStyle(ActionStyle(primary: true))
-                    .disabled(bits == nil || UInt32(uid) == nil || UInt32(gid) == nil || model.files.busy)
-            }
-        }.sheetBody(width: 508)
+            if submitted, let error = model.files.notice { FieldError(message: error) }
+        } actions: {
+            if model.files.busy { ProgressView().controlSize(.small) }
+            Button(tr("Apply")) { confirm = true }.buttonStyle(ActionStyle(primary: true))
+                .disabled(bits == nil || UInt32(uid) == nil || UInt32(gid) == nil)
+        }.disabled(model.files.busy).interactiveDismissDisabled(model.files.busy || dirty)
             .task {
                 uid = item.uid.map(String.init) ?? ""
                 gid = item.gid.map(String.init) ?? ""
@@ -58,8 +61,9 @@ struct FileAccessEditor: View {
                 Button(tr("Cancel"), role: .cancel) {}
                 Button(tr("Apply")) {
                     guard let owner = UInt32(uid), let group = UInt32(gid), let bits else { return }
-                    model.files.setAccess(item, uid: owner, gid: group, mode: bits, session: connection)
-                    dismiss()
+                    guard !model.access.locked, connection == nil || connection === model.session else { return }
+                    submitted = true
+                    model.files.setAccess(item, uid: owner, gid: group, mode: bits, session: connection) { dismiss() }
                 }
             } message: { Text(item.path + "\nUID \(uid) · GID \(gid) · \(mode)") }
     }

@@ -14,16 +14,17 @@ struct SupervisorProcess: Decodable, Identifiable, Sendable {
         }
         return String(process)
     }
-    var status: String {
+    var status: String { displayStatus.text }
+    var displayStatus: StatusPresentation {
         switch state {
-        case "RUNNING": tr("Running")
-        case "STARTING": tr("Starting")
-        case "STOPPING": tr("Stopping")
-        case "STOPPED": tr("Stopped")
-        case "EXITED": tr("Exited")
-        case "BACKOFF": tr("Retrying")
-        case "FATAL": tr("Failed")
-        default: tr("Unknown")
+        case "RUNNING": .init(tr("Running"), .active)
+        case "STARTING": .init(tr("Starting"), .pending)
+        case "STOPPING": .init(tr("Stopping"), .pending)
+        case "STOPPED": .init(tr("Stopped"), .inactive)
+        case "EXITED": .init(tr("Exited"), .inactive)
+        case "BACKOFF": .init(tr("Retrying"), .failure)
+        case "FATAL": .serviceFailure
+        default: .init(tr("Unknown"), .unknown)
         }
     }
     var running: Bool { state == "RUNNING" }
@@ -70,6 +71,15 @@ final class SupervisorViewModel {
         (records.value ?? []).filter {
             query.isEmpty || $0.id.localizedCaseInsensitiveContains(query) || $0.status.localizedCaseInsensitiveContains(query)
                 || $0.state.localizedCaseInsensitiveContains(query) || $0.pid.map { String($0).contains(query) } == true
+                || ($0.state == "FATAL" && tr("Failed").localizedCaseInsensitiveContains(query))
+        }
+    }
+
+    func change(_ action: Debian.ServiceAction, for item: SupervisorProcess) throws -> RemoteChange {
+        try item.change(action).requiring { [weak self] in
+            guard let self, records.error == nil,
+                  let current = records.value?.first(where: { $0.id == item.id }) else { return false }
+            return current.pid == item.pid && current.state == item.state && current.supports(action)
         }
     }
 

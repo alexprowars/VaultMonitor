@@ -7,40 +7,50 @@ struct SettingsView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            navigation.frame(width: 207).background(Palette.sidebar)
+            navigation.frame(width: LayoutMetrics.settingsSidebarWidth).background(Palette.sidebar)
             Divider()
             VStack(spacing: 0) {
                 if let current = vm.current {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 20) {
-                            Text(current.title).font(.system(size: 21, weight: .bold)).tracking(-0.4)
+                        VStack(alignment: .leading, spacing: Spacing.panel) {
+                            Text(current.title).font(.settingsTitle).tracking(-0.4)
+                                .accessibilityAddTraits(.isHeader)
                             pane(current)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(Spacing.sheet)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Spacing.sheet)
+                        .padding(.vertical, Spacing.section)
                     }.id(current)
                 } else {
                     EmptyMessage(icon: "magnifyingglass", title: tr("No matching settings"), detail: tr("Try a different search."))
                 }
-                Divider()
+                Hairline()
                 HStack {
                     Text(tr("Changes are saved automatically.")).font(.detailText).foregroundStyle(Palette.muted)
                     Spacer()
-                    Button(tr("Done")) { dismiss() }.buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
-                }.padding(.horizontal, 22).frame(height: 58)
+                    Button(tr("Done")) { close(.done) }
+                        .buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
+                        .disabled(model.access.busy).accessibilityIdentifier("settings.done")
+                }.padding(.horizontal, Spacing.sheet).frame(height: LayoutMetrics.settingsFooterHeight)
             }
         }
         .font(.panelText).foregroundStyle(Palette.text)
-        .frame(width: 718, height: 440).background(Palette.canvas)
+        .frame(width: LayoutMetrics.settingsWindow.width, height: LayoutMetrics.settingsWindow.height)
+        .background(Palette.canvas)
         .modifier(AppTheme())
-        .onExitCommand { if vm.query.isEmpty { dismiss() } else { vm.query = "" } }
+        .onExitCommand { close(.escape) }
         .onChange(of: Localization.shared.selection.language) { vm.section = .general; vm.query = "" }
-        .interactiveDismissDisabled(model.access.busy)
+        .interactiveDismissDisabled(model.access.busy || !vm.query.isEmpty)
+    }
+
+    private func close(_ source: SettingsViewModel.Exit) {
+        if vm.requestClose(source, busy: model.access.busy) { dismiss() }
     }
 
     private var navigation: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            HStack(spacing: 9) {
-                Image(systemName: "gearshape").font(.title2).foregroundStyle(Palette.accent)
+        VStack(alignment: .leading, spacing: Spacing.section) {
+            HStack(spacing: Spacing.control) {
+                Image(systemName: "gearshape").font(.featureSymbol).foregroundStyle(Palette.accent)
                 Text(tr("Settings")).font(.dialogTitle)
             }.padding(.leading, Spacing.small)
             SearchBox(query: $vm.query, hint: tr("Search settings"))
@@ -52,7 +62,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .padding(.horizontal, Spacing.row).padding(.top, 23).padding(.bottom, Spacing.row)
+        .padding(.horizontal, Spacing.row).padding(.top, Spacing.sheet).padding(.bottom, Spacing.row)
     }
 
     @ViewBuilder private func pane(_ section: SettingsSection) -> some View {
@@ -67,18 +77,7 @@ struct SettingsView: View {
         case .sidebar: SidebarSettings()
         case .monitoring: MonitoringSettings()
         case .terminal: TerminalSettings()
-        case .security:
-            SettingsGroup(title: tr("App Lock")) {
-                AccessSettings()
-                if model.access.enabled {
-                    Divider()
-                    HStack {
-                        Button(tr("Lock VaultMonitor")) { model.lock() }.buttonStyle(ActionStyle())
-                        Spacer()
-                        Text("⇧⌘L").foregroundStyle(Palette.muted)
-                    }
-                }
-            }
+        case .security: AccessSettings()
         }
     }
 }

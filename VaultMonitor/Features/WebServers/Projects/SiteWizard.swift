@@ -4,76 +4,71 @@ struct SiteWizard: View {
     let connection: SSHSession
     let folders: [String]
     @Environment(Workspace.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State var vm = SiteWizardModel()
     @State private var packagePresenter = UUID()
 
     var body: some View {
         @Bindable var vm = vm
-        VStack(alignment: .leading, spacing: Spacing.panel) {
-            HStack {
-                Label(tr("New website"), systemImage: "globe").font(.dialogTitle)
-                Spacer()
-                Text(connection.server.name).foregroundStyle(Palette.muted)
+        let titles = [tr("Project"), tr("Application"), tr("HTTPS and access"), tr("Preview")]
+        EditorSheet(title: tr("New website"), symbol: "globe", context: connection.server.name + " · " + vm.host,
+                    page: vm.step, dirty: vm.dirty, message: vm.issue) {
+            WizardSteps(titles: titles, current: vm.step, invalid: vm.problem?.target.step)
+            switch vm.step {
+            case 0: site
+            case 1: application
+            case 2: nginx
+            default: review
             }
-            HStack(spacing: Spacing.compact) {
-                let titles = [tr("Project"), tr("Application"), tr("HTTPS and access"), tr("Preview")]
-                ForEach(titles.indices, id: \.self) { i in
-                    HStack(spacing: Spacing.small) {
-                        Image(systemName: i < vm.step ? "checkmark.circle.fill" : "\(i+1).circle.fill")
-                            .foregroundStyle(i <= vm.step ? Palette.accent : Palette.muted)
-                        Text(titles[i]).font(.controlLabel).fixedSize()
-                        if i < titles.count - 1 { Palette.border.frame(height: 1) }
-                    }
-                }
+        } actions: {
+            if vm.step > 0 {
+                Button(tr("Back")) {
+                    vm.step -= 1
+                    vm.issue = nil
+                    vm.problem = nil
+                    vm.preview.reset()
+                }.buttonStyle(ActionStyle())
             }
-            Divider()
-            ScrollView {
-                Group {
-                    switch vm.step {
-                    case 0: site
-                    case 1: application
-                    case 2: nginx
-                    default: review
-                    }
-                }.frame(maxWidth: .infinity, alignment: .topLeading).padding(.trailing, 8)
-            }.id(vm.step).frame(height: 355)
-            if let issue = vm.issue { Notice(text: issue) }
-            HStack {
-                Button(tr("Cancel")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
-                Spacer()
-                if vm.step > 0 {
-                    Button(tr("Back")) { vm.step -= 1; vm.issue = nil; vm.preview.reset() }.buttonStyle(ActionStyle())
-                }
-                Button(vm.step == 3 ? tr("Create site") : tr("Next")) { vm.next() }
-                    .buttonStyle(ActionStyle(primary: true)).disabled(model.changing || model.packageJob != nil || vm.host.isEmpty ||
-                        (vm.step == 1 && (vm.catalog.loading || vm.missingDependencies)) ||
-                        (vm.step == 2 && !vm.canReview) ||
-                        (vm.step == 3 && (vm.preview.value == nil || vm.preview.error != nil || vm.preview.loading)))
-            }
+            Button(vm.step == 3 ? tr("Create site") : tr("Next")) { vm.next() }
+                .buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
+                .disabled(model.changing || model.packageJob != nil ||
+                    (vm.step == 1 && (vm.catalog.loading || vm.missingDependencies)) ||
+                    (vm.step == 2 && !vm.canReview) ||
+                    (vm.step == 3 && (vm.preview.value == nil || vm.preview.error != nil || vm.preview.loading)))
         }
-        .sheetBody(width: 698)
-        .interactiveDismissDisabled(!vm.host.isEmpty)
         .onDisappear { vm.clearSecrets() }
         .task(id: model.refreshID) { await vm.load(on: connection) }
+        // Keep requests attached to the wizard while its scrolling page is replaced.
+        .task(id: vm.step == 2 ? vm.coverageKey : nil) {
+            if vm.step == 2 { await vm.checkCertificate(on: connection) }
+        }
+        .task(id: vm.step) {
+            if vm.step == 3 { await loadPreview() }
+        }
         .modifier(PackageExecutionSheet(connection: connection, presenter: packagePresenter))
         .modifier(ConfirmSheetAction(action: $vm.pending, connection: connection))
+    }
+
+    private func input<Value>(_ binding: Binding<Value>) -> Binding<Value> {
+        Binding(get: { binding.wrappedValue }, set: {
+            binding.wrappedValue = $0
+            vm.revalidate()
+        })
     }
 
     private var site: some View {
         @Bindable var vm = vm
         return VStack(alignment: .leading, spacing: Spacing.panel) {
-            HStack {
-                Picker(tr("Project type"), selection: $vm.kind) {
-                    ForEach(SiteKind.allCases, id: \.self) { Text($0.title).tag($0) }
-                }.fixedSize()
-                if vm.kind == .laravel {
-                    Picker("Laravel", selection: $vm.installLaravel) {
-                        Text(tr("Existing project")).tag(false)
-                        Text(tr("Install Laravel")).tag(true)
-                    }.labelsHidden().pickerStyle(.segmented).fixedSize()
+            HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                Field(label: tr("Project type")) {
+                    FieldMenu(label: tr("Project type"), selection: input($vm.kind), values: SiteKind.allCases) { $0.title }
                 }
-                Spacer()
+                if vm.kind == .laravel {
+                    Field(label: "Laravel") {
+                        FieldMenu(label: "Laravel", selection: input($vm.installLaravel), values: [false, true]) {
+                            $0 ? tr("Install Laravel") : tr("Existing project")
+                        }
+                    }
+                }
                 if vm.catalog.loading { ProgressView().controlSize(.small) }
             }
             if vm.installingLaravel {
@@ -82,26 +77,24 @@ struct SiteWizard: View {
                 hint(vm.kind.description)
             }
             if let error = vm.catalog.error { Notice(text: error) }
-            HStack(spacing: Spacing.row) {
-                Field(label: tr("Domain")) { TextField("example.org", text: $vm.domain).formField() }
+            HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                Field(label: tr("Domain"), required: true) { TextField("example.org", text: input($vm.domain)).formField().formTarget(.domain, vm.problem) }
                 Field(label: tr("Site directory")) {
-                    SiteDirectoryPicker(folders: folders, selection: $vm.folder)
-                        .frame(maxWidth: .infinity, minHeight: LayoutMetrics.fieldHeight, alignment: .leading)
+                    SiteDirectoryPicker(folders: folders, selection: input($vm.folder))
                 }.frame(width: 220)
             }
-            HStack(spacing: Spacing.row) {
+            HStack(alignment: .fieldCenter, spacing: Spacing.row) {
                 Field(label: tr("Domain aliases")) {
-                    TextField("shop.example.org, store.example.org", text: $vm.aliases).formField()
+                    TextField("shop.example.org, store.example.org", text: input($vm.aliases)).formField().formTarget(.aliases, vm.problem)
                 }
-                Toggle(vm.host.hasPrefix("www.") ? tr("Add non-www alias") : tr("Add www alias"), isOn: $vm.includeWWW)
-                    .padding(.top, 19)
+                Toggle(vm.host.hasPrefix("www.") ? tr("Add non-www alias") : tr("Add www alias"), isOn: input($vm.includeWWW))
             }
             if vm.canonical != "none" {
                 hint(tr("Removing this alias also turns off the www redirect."))
             }
             if vm.kind.needsFiles {
                 Field(label: vm.kind.framework || vm.kind == .node ? tr("Project directory") : tr("Document root")) {
-                    TextField("/var/www/" + (vm.host.isEmpty ? "example.org" : vm.host), text: $vm.root).formField()
+                    TextField("/var/www/" + (vm.host.isEmpty ? "example.org" : vm.host), text: input($vm.root)).formField().formTarget(.root, vm.problem)
                     if vm.kind.framework {
                         Text("→ " + vm.publicPath).font(.codeText).foregroundStyle(Palette.muted).textSelection(.enabled)
                     }
@@ -125,10 +118,12 @@ struct SiteWizard: View {
         return VStack(alignment: .leading, spacing: Spacing.panel) {
             if vm.kind.usesPHP { phpSettings }
             if vm.userAllowed {
-                HStack {
-                    Toggle(tr("Create a system user"), isOn: $vm.dedicatedUser)
+                HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                    Toggle(tr("Create a system user"), isOn: input($vm.dedicatedUser))
                     if vm.dedicatedUser {
-                        TextField(vm.suggestedName, text: $vm.systemUser).formField().frame(maxWidth: 240)
+                        Field(label: tr("System user")) {
+                            TextField(vm.suggestedName, text: input($vm.systemUser)).formField().formTarget(.systemUser, vm.problem)
+                        }.frame(maxWidth: 240)
                     }
                 }
                 if vm.dedicatedUser {
@@ -139,8 +134,8 @@ struct SiteWizard: View {
             case .laravel:
                 if vm.needsComposer { installOffer(.composer) }
                 HStack(spacing: Spacing.section) {
-                    Toggle(tr("Queue worker"), isOn: $vm.queue)
-                    Toggle(tr("Scheduler every minute"), isOn: $vm.scheduler)
+                    Toggle(tr("Queue worker"), isOn: input($vm.queue))
+                    Toggle(tr("Scheduler every minute"), isOn: input($vm.scheduler))
                 }
                 if vm.managesProcesses { processSettings }
                 hint(vm.installingLaravel
@@ -148,30 +143,31 @@ struct SiteWizard: View {
                      : tr("Grant write access to storage and bootstrap/cache."))
             case .wordpress:
                 if vm.catalog.value?.wordpress == false { Notice(text: tr("Install WP-CLI on the server first.")) }
-                HStack {
-                    Field(label: tr("WordPress administrator")) { TextField("admin", text: $vm.wpAdmin).formField() }
-                    Field(label: tr("Email")) { TextField("", text: $vm.wpEmail, prompt: Text(verbatim: "admin@example.org")).formField() }
-                    Field(label: tr("Admin password")) { SecureField(tr("Password"), text: $vm.wpPassword).formField() }
+                HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                    Field(label: tr("WordPress administrator"), required: true) { TextField("admin", text: input($vm.wpAdmin)).formField().formTarget(.wpAdmin, vm.problem) }
+                    Field(label: tr("Email"), required: true) { TextField("", text: input($vm.wpEmail), prompt: Text(verbatim: "admin@example.org")).formField().formTarget(.wpEmail, vm.problem) }
+                    Field(label: tr("Admin password"), required: true) { SecureField(tr("Password"), text: input($vm.wpPassword)).formField().formTarget(.wpPassword, vm.problem) }
                 }
             case .node:
                 if vm.catalog.value?.node == false { Notice(text: tr("Install Node.js on the server first.")) }
-                HStack {
-                    Field(label: tr("Entry file")) { TextField("server.js", text: $vm.entry).formField() }
-                    Field(label: tr("Local port")) { TextField("3000", text: $vm.port).formField() }.frame(width: 150)
+                HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                    Field(label: tr("Entry file"), required: true) { TextField("server.js", text: input($vm.entry)).formField().formTarget(.entry, vm.problem) }
+                    Field(label: tr("Local port"), required: true) { TextField("3000", text: input($vm.port)).formField().formTarget(.port, vm.problem) }.frame(width: 150)
                 }
                 processSettings
                 hint(tr("The service starts on 127.0.0.1 and restarts automatically. Install application dependencies first."))
             case .docker:
-                Picker(tr("Published port"), selection: $vm.dockerPort) {
-                    Text(tr("Select a container")).tag(0)
-                    ForEach(vm.catalog.value?.ports ?? [], id: \.port) { item in
-                        Text(item.name + " · 127.0.0.1:" + String(item.port)).tag(item.port)
-                    }
+                let ports = vm.catalog.value?.ports ?? []
+                Field(label: tr("Published port"), required: true) {
+                    FieldMenu(label: tr("Published port"), selection: input($vm.dockerPort), values: [0] + ports.map(\.port)) { port in
+                        guard let item = ports.first(where: { $0.port == port }) else { return tr("Select a container") }
+                        return item.name + " · 127.0.0.1:" + String(port)
+                    }.formTarget(.dockerPort, vm.problem)
                 }
                 hint(tr("Only unique TCP bindings on 127.0.0.1 or 0.0.0.0 are available."))
             case .proxy, .redirect:
-                Field(label: vm.kind == .redirect ? tr("Destination URL") : tr("Upstream URL")) {
-                    TextField(vm.kind == .redirect ? "https://example.org" : "http://127.0.0.1:8080", text: $vm.destination).formField()
+                Field(label: vm.kind == .redirect ? tr("Destination URL") : tr("Upstream URL"), required: true) {
+                    TextField(vm.kind == .redirect ? "https://example.org" : "http://127.0.0.1:8080", text: input($vm.destination)).formField().formTarget(.destination, vm.problem)
                 }
                 hint(vm.kind.description)
             default: EmptyView()
@@ -186,10 +182,11 @@ struct SiteWizard: View {
     private var processSettings: some View {
         @Bindable var vm = vm
         return VStack(alignment: .leading, spacing: Spacing.control) {
-            Picker(tr("Run with"), selection: $vm.processManager) {
-                Text("systemd").tag(SiteProcessManager.systemd)
-                Text("Supervisor").tag(SiteProcessManager.supervisor)
-            }.pickerStyle(.segmented).fixedSize()
+            Field(label: tr("Run with")) {
+                FieldMenu(label: tr("Run with"), selection: input($vm.processManager), values: [.systemd, .supervisor]) {
+                    $0 == .systemd ? "systemd" : "Supervisor"
+                }
+            }
             if vm.needsSupervisor {
                 installOffer(.supervisor)
             } else if vm.supervisorUnavailable {
@@ -223,14 +220,15 @@ struct SiteWizard: View {
     private var phpSettings: some View {
         @Bindable var vm = vm
         return VStack(alignment: .leading, spacing: Spacing.control) {
-            HStack {
-                Picker(tr("PHP version and pool"), selection: $vm.pool) {
-                    Text(tr("New dedicated pool")).tag("")
-                    if vm.catalog.value?.targets.isEmpty == false { Divider() }
-                    ForEach(vm.catalog.value?.targets ?? []) { target in
-                        Text(target.title + (target.live == false ? " · " + tr("Stopped") : ""))
-                            .tag(target.id).disabled(target.live == false)
-                    }
+            HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                let targets = vm.catalog.value?.targets ?? []
+                Field(label: tr("PHP version and pool")) {
+                    FieldMenu(label: tr("PHP version and pool"), selection: input($vm.pool),
+                              values: [""] + targets.map(\.id),
+                              unavailable: Set(targets.filter { $0.live == false }.map(\.id))) { id in
+                        guard let target = targets.first(where: { $0.id == id }) else { return tr("New dedicated pool") }
+                        return target.title + (target.live == false ? " · " + tr("Stopped") : "")
+                    }.formTarget(.pool, vm.problem)
                 }
                 if vm.catalog.loading { ProgressView().controlSize(.small) }
             }
@@ -241,13 +239,16 @@ struct SiteWizard: View {
                 hint(tr("No local PHP-FPM pools found."))
             }
             if vm.newPool {
-                HStack {
-                    Picker("PHP", selection: $vm.poolVersion) {
-                        if vm.poolVersion.isEmpty { Text("—").tag("") }
-                        ForEach(vm.catalog.value?.versions ?? [], id: \.self) { Text($0).tag($0) }
-                    }.fixedSize()
-                    Text(tr("Pool name"))
-                    TextField(vm.suggestedName, text: $vm.poolName).formField()
+                HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                    Field(label: "PHP", required: true) {
+                        FieldMenu(label: "PHP", selection: input($vm.poolVersion),
+                                  values: (vm.poolVersion.isEmpty ? [""] : []) + (vm.catalog.value?.versions ?? [])) {
+                            $0.isEmpty ? "—" : $0
+                        }.formTarget(.poolVersion, vm.problem)
+                    }
+                    Field(label: tr("Pool name")) {
+                        TextField(vm.suggestedName, text: input($vm.poolName)).formField().formTarget(.poolName, vm.problem)
+                    }
                 }
                 if vm.catalog.value?.versions.isEmpty == true { Notice(text: tr("Select an installed PHP-FPM version.")) }
             } else if let selected = vm.selected {
@@ -260,36 +261,42 @@ struct SiteWizard: View {
     private var database: some View {
         @Bindable var vm = vm
         return VStack(alignment: .leading, spacing: Spacing.control) {
-            HStack(spacing: Spacing.panel) {
-                Picker(tr("New database"), selection: $vm.database) {
-                    Text(vm.installingLaravel ? "SQLite" : tr("None")).tag("")
-                    Text("MySQL / MariaDB").tag("mysql")
-                    Text("PostgreSQL").tag("postgres")
-                }.fixedSize().disabled(vm.kind == .wordpress)
+            HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                Field(label: tr("New database")) {
+                    FieldMenu(label: tr("New database"), selection: input($vm.database), values: ["", "mysql", "postgres"]) {
+                        switch $0 {
+                        case "mysql": "MySQL / MariaDB"
+                        case "postgres": "PostgreSQL"
+                        default: vm.installingLaravel ? "SQLite" : tr("None")
+                        }
+                    }.disabled(vm.kind == .wordpress)
+                }
                 if !vm.database.isEmpty {
-                    TextField(tr("Database name"), text: $vm.dbName).formField()
+                    Field(label: tr("Database name"), required: true) {
+                        TextField(tr("Database name"), text: input($vm.dbName)).formField().formTarget(.dbName, vm.problem)
+                    }
                 }
             }
             if !vm.database.isEmpty {
                 if !vm.requiresLogin {
-                    Toggle(tr("Create a database user"), isOn: $vm.createUser).toggleStyle(.checkbox)
+                    Toggle(tr("Create a database user"), isOn: input($vm.createUser)).toggleStyle(.checkbox)
                 }
                 if vm.createUser {
-                    HStack(spacing: Spacing.control) {
-                        Field(label: tr("Database user")) {
-                            TextField("app_user", text: $vm.username).formField()
+                    HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                        Field(label: tr("Database user"), required: true) {
+                            TextField("app_user", text: input($vm.username)).formField().formTarget(.username, vm.problem)
                         }
-                        Field(label: tr("Password")) {
-                            SecureField(tr("Password"), text: $vm.password).formField()
+                        Field(label: tr("Password"), required: true) {
+                            SecureField(tr("Password"), text: input($vm.password)).formField().formTarget(.password, vm.problem)
                         }
-                        Field(label: tr("Confirm password")) {
-                            SecureField(tr("Confirm password"), text: $vm.confirmation).formField()
+                        Field(label: tr("Confirm password"), required: true) {
+                            SecureField(tr("Confirm password"), text: input($vm.confirmation)).formField().formTarget(.confirmation, vm.problem)
                         }
                     }
                     Text(vm.database == "mysql"
                          ? tr("The new local user (@localhost) gets all privileges on this database without grant options.")
                          : tr("The new login role gets database privileges and can use and create objects in the public schema."))
-                        .font(.caption).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+                        .font(.detailText).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text(tr("Creates an empty database using the server’s local client. Manage users and grants in Databases."))
                         .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
@@ -301,20 +308,25 @@ struct SiteWizard: View {
     private var nginx: some View {
         @Bindable var vm = vm
         return VStack(alignment: .leading, spacing: Spacing.panel) {
-            HStack {
-                Toggle("HTTPS", isOn: $vm.tls)
+            HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                Toggle("HTTPS", isOn: input($vm.tls))
                 if vm.tls {
-                    Picker(tr("Certificate"), selection: $vm.certificate) {
-                        Text(tr("New Let’s Encrypt certificate")).tag("")
-                        ForEach(vm.catalog.value?.certificates ?? [], id: \.self) { Text($0).tag($0) }
+                    Field(label: tr("Certificate")) {
+                        FieldMenu(label: tr("Certificate"), selection: input($vm.certificate),
+                                  values: [""] + (vm.catalog.value?.certificates ?? [])) {
+                            $0.isEmpty ? tr("New Let’s Encrypt certificate") : $0
+                        }
                     }
                 }
             }
             if vm.tls {
                 if vm.certificate.isEmpty {
-                    HStack {
-                        TextField(tr("Email"), text: $vm.email, prompt: Text(verbatim: "admin@example.org")).formField()
-                        Toggle(tr("I agree to the terms"), isOn: $vm.terms)
+                    HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                        Field(label: tr("Email"), required: true) {
+                            TextField(tr("Email"), text: input($vm.email), prompt: Text(verbatim: "admin@example.org")).formField().formTarget(.email, vm.problem)
+                        }
+                        RequiredToggle(title: tr("I agree to the terms"), isOn: input($vm.terms))
+                            .formTarget(.terms, vm.problem)
                         Link("Let’s Encrypt", destination: URL(string: "https://letsencrypt.org/repository/")!)
                     }
                     hint(tr("Certbot uses the webroot challenge. Point DNS to this server and make port 80 reachable."))
@@ -322,36 +334,44 @@ struct SiteWizard: View {
                     certificateDetails
                 }
                 HStack(spacing: Spacing.section) {
-                    Toggle("HTTP → HTTPS", isOn: $vm.forceHTTPS)
-                    Toggle("HTTP/2", isOn: $vm.http2).disabled(vm.catalog.value?.http2 != true)
-                    Toggle("HTTP/3", isOn: $vm.http3).disabled(vm.catalog.value?.http3 != true)
+                    Toggle("HTTP → HTTPS", isOn: input($vm.forceHTTPS))
+                    Toggle("HTTP/2", isOn: input($vm.http2)).disabled(vm.catalog.value?.http2 != true)
+                    Toggle("HTTP/3", isOn: input($vm.http3)).disabled(vm.catalog.value?.http3 != true)
                 }
                 if vm.http3 { hint(tr("HTTP/3 needs UDP port 443.")) }
             }
-            Picker(tr("Domain redirect"), selection: $vm.canonical) {
-                Text(tr("Off")).tag("none")
-                Text(tr("Remove www")).tag("bare")
-                Text(tr("Add www")).tag("www")
-            }.pickerStyle(.segmented)
-            HStack {
-                Field(label: tr("Maximum upload (MB)")) { TextField("64", text: $vm.upload).formField() }
-                Field(label: tr("Timeouts (seconds)")) { TextField("60", text: $vm.timeout).formField() }
+            Field(label: tr("Domain redirect")) {
+                FieldMenu(label: tr("Domain redirect"), selection: input($vm.canonical), values: ["none", "bare", "www"]) {
+                    switch $0 {
+                    case "bare": tr("Remove www")
+                    case "www": tr("Add www")
+                    default: tr("Off")
+                    }
+                }
             }
-            HStack {
-                Toggle("Basic Auth", isOn: $vm.basic)
+            HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                Field(label: tr("Maximum upload (MB)"), required: true) { TextField("64", text: input($vm.upload)).formField().formTarget(.upload, vm.problem) }
+                Field(label: tr("Timeouts (seconds)"), required: true) { TextField("60", text: input($vm.timeout)).formField().formTarget(.timeout, vm.problem) }
+            }
+            HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                Toggle("Basic Auth", isOn: input($vm.basic))
                 if vm.basic {
-                    TextField(tr("User"), text: $vm.basicUser).formField()
-                    SecureField(tr("Password"), text: $vm.basicPassword).formField()
+                    Field(label: tr("User"), required: true) {
+                        TextField(tr("User"), text: input($vm.basicUser)).formField().formTarget(.basicUser, vm.problem)
+                    }
+                    Field(label: tr("Password"), required: true) {
+                        SecureField(tr("Password"), text: input($vm.basicPassword)).formField().formTarget(.basicPassword, vm.problem)
+                    }
                 }
             }
             if vm.basic && (!vm.tls || !vm.forceHTTPS) {
                 Notice(text: tr("Enable HTTPS and redirect HTTP before using Basic Auth over a public network."))
             }
             Field(label: tr("Allowed IP addresses or CIDR networks")) {
-                TextField("192.0.2.10, 2001:db8::/32", text: $vm.allowed).formField()
+                TextField("192.0.2.10, 2001:db8::/32", text: input($vm.allowed)).formField()
                 hint(tr("Leave empty for unrestricted IP access. Otherwise all other addresses are denied."))
             }
-        }.task(id: vm.coverageKey) { await vm.checkCertificate(on: connection) }
+        }
     }
 
     @ViewBuilder private var certificateDetails: some View {
@@ -409,7 +429,7 @@ struct SiteWizard: View {
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
-        }.task { await loadPreview() }
+        }
     }
 
     private func loadPreview() async {

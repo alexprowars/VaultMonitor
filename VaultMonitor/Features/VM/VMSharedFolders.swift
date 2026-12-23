@@ -5,16 +5,12 @@ extension VMView {
         if let guest = vm.current, let support = data.shareSupport {
             let folders = guest.shares ?? []
             let editable = !blocked && guest.persistent && guest.off
-            HStack(spacing: Spacing.control) {
-                guestPicker(data)
-                Spacer(minLength: 0)
-                if guest.running { VMSSHButton(guest: guest) }
-                Button {
+            PanelToolbar {
+                Text(tr("Shared folders")).font(.groupHeading)
+            } trailing: {
+                CreateButton(tr("Add folder")) {
                     vm.shareEditor = VMShareDraft(guest: guest, mounts: data.mounts, support: support)
-                } label: {
-                    Label(tr("Add folder"), systemImage: "folder.badge.plus")
                 }
-                .buttonStyle(ActionStyle(primary: true))
                 .disabled(!editable || data.mounts.isEmpty || (!support.virtiofs && !support.nineP))
             }
             if !support.virtiofs, let plan = model.sections.inventory?.plan(for: .virtiofs) {
@@ -35,8 +31,13 @@ extension VMView {
                              detail: tr("Choose a host folder and give it a mount tag. After starting Linux, mount the folder here or copy the command."))
                     .panel()
             } else {
-                RecordList(rows: folders, error: nil, loading: vm.feed.loading) { share in
-                    shareRow(share, guest: guest, data: data, support: support, editable: editable)
+                let grid = RecordGrid(columns: [
+                    .init(tr("Directory"), weight: 64, minimum: 144),
+                    .init(tr("Driver"), weight: 15, minimum: 68),
+                    .init(tr("Access"), weight: 21, minimum: 76)
+                ], actionsWidth: LayoutMetrics.rowActionsWidth(3))
+                RecordList(rows: folders, error: nil, loading: vm.feed.loading, header: { grid.header }) { share in
+                    shareRow(share, guest: guest, data: data, support: support, editable: editable, grid: grid)
                 }
                 if guest.running && guest.guestAgent != true {
                     Text(tr("QEMU Guest Agent must be running and allow guest-exec. You can also copy the mount command."))
@@ -53,45 +54,49 @@ extension VMView {
     }
 
     private func shareRow(_ share: VMShare, guest: VMGuest, data: VMInventory,
-                          support: VMShareSupport, editable: Bool) -> some View {
+                          support: VMShareSupport, editable: Bool, grid: RecordGrid) -> some View {
         let canMount = !blocked && share.canMount(in: guest)
-        return HStack(spacing: Spacing.control) {
-            Glyph(name: share.readonly ? "folder" : "folder.badge.person.crop", size: 35)
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: Spacing.compact) {
-                    Text(share.managed ? share.destination : share.tag).font(.headline)
-                        .truncationMode(.middle).help(share.tag)
-                    Text(share.driver).font(.detailText).foregroundStyle(Palette.muted)
-                    Text(share.access).font(.detailText).foregroundStyle(share.readonly ? Palette.muted : Palette.amber)
-                }
-                Text(share.path).foregroundStyle(Palette.muted).truncationMode(.middle).help(share.path)
-            }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-            if let command = share.mountCommand, let fstab = share.fstab {
-                if canMount {
-                    Button(tr("Mount in Linux")) { changeShare(.mountShare, share, guest) }
-                        .buttonStyle(ActionStyle()).fixedSize()
-                }
-                IconButton("doc.on.doc", tr("Copy Linux mount command")) { copyShareText(command) }
-                MoreMenu(subject: share.tag) {
-                    Button(tr("Copy Linux mount command")) { copyShareText(command) }
-                    Button(tr("Copy /etc/fstab entry")) { copyShareText(fstab) }
-                    Button(tr("Unmount in Linux")) { changeShare(.unmountShare, share, guest) }.disabled(!canMount)
-                    Divider()
-                    Button(tr("Open in Files")) {
-                        model.files.remote.add(share.path)
-                        model.page = .files
-                    }
-                    Button(tr("Edit shared folder")) {
-                        vm.shareEditor = VMShareDraft(guest: guest, mounts: data.mounts, support: support, share: share)
-                    }.disabled(!editable)
-                    Button(tr("Detach folder"), role: .destructive) {
-                        changeShare(.detachShare, share, guest)
-                    }.disabled(!editable)
-                }
-            } else {
-                Text(tr("Managed externally")).foregroundStyle(Palette.muted)
+        return grid.row {
+            HStack(spacing: Spacing.small) {
+                Glyph(name: share.readonly ? "folder" : "folder.badge.person.crop")
+                VStack(alignment: .leading, spacing: Spacing.tight) {
+                    Text(share.managed ? share.destination : share.tag).font(.rowTitle).help(share.tag)
+                    Text(share.path).font(.detailText).foregroundStyle(Palette.muted).help(share.path)
+                }.truncationMode(.middle)
             }
-        }.padding(Spacing.row)
+            Text(share.driver).foregroundStyle(Palette.muted)
+            Text(share.access).foregroundStyle(share.readonly ? Palette.muted : Palette.amber).help(share.access)
+        } commands: {
+            HStack(spacing: Spacing.tight) {
+                if let command = share.mountCommand, let fstab = share.fstab {
+                    if canMount {
+                        IconButton("externaldrive.badge.plus", tr("Mount in Linux"), subject: share.tag) {
+                            changeShare(.mountShare, share, guest)
+                        }
+                    }
+                    IconButton("doc.on.doc", tr("Copy Linux mount command"), subject: share.tag) { copyShareText(command) }
+                    MoreMenu(subject: share.tag) {
+                        Button(tr("Copy Linux mount command")) { copyShareText(command) }
+                        Button(tr("Copy /etc/fstab entry")) { copyShareText(fstab) }
+                        Button(tr("Unmount in Linux")) { changeShare(.unmountShare, share, guest) }.disabled(!canMount)
+                        Divider()
+                        Button(tr("Open in Files")) {
+                            model.files.remote.add(share.path)
+                            model.page = .files
+                        }
+                        Button(tr("Edit shared folder")) {
+                            vm.shareEditor = VMShareDraft(guest: guest, mounts: data.mounts, support: support, share: share)
+                        }.disabled(!editable)
+                        Button(tr("Detach folder"), role: .destructive) {
+                            changeShare(.detachShare, share, guest)
+                        }.disabled(!editable)
+                    }
+                } else {
+                    Text(tr("Managed externally")).font(.detailText).foregroundStyle(Palette.muted)
+                        .lineLimit(2).multilineTextAlignment(.trailing).help(tr("Managed externally"))
+                }
+            }.frame(maxWidth: .infinity, alignment: .trailing)
+        }.recordInsets(.detail)
     }
 
     private func copyShareText(_ text: String) {

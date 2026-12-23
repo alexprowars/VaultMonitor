@@ -102,12 +102,30 @@ final class Workspace {
     func propose(_ make: () throws -> RemoteChange) {
         guard session != nil, !access.locked else { return }
         guard !changing else { error = tr("Wait for the previous operation to finish."); return }
-        do { pendingChange = try make() } catch { self.error = error.localizedDescription }
+        do {
+            let change = try make()
+            guard change.isAvailable() else { error = tr("Unavailable"); return }
+            pendingChange = change
+        } catch { self.error = error.localizedDescription }
     }
 
     func apply(_ change: RemoteChange, on connection: SSHSession, onSuccess: (@MainActor (String) -> Void)? = nil,
+               onFailure: (@MainActor (String) -> Void)? = nil,
                completion: @escaping @MainActor () -> Void = {}) {
-        guard session === connection, !changing, !access.locked else { return }
+        func fail(_ message: String) {
+            if let onFailure { onFailure(message) }
+            else { error = message }
+        }
+        guard session === connection, !changing, !access.locked else {
+            completion()
+            return
+        }
+        guard change.isAvailable() else {
+            pendingChange = nil
+            fail(tr("Unavailable"))
+            completion()
+            return
+        }
         changing = true
         pendingChange = nil
         Task {
@@ -126,6 +144,7 @@ final class Workspace {
                     }
                 }
                 guard session === connection, !access.locked else { return }
+                guard change.isAvailable() else { throw Failure(tr("Unavailable")) }
                 let output = try await connection.execute(change.command, timeout: change.timeout, input: change.input)
                 guard session === connection else { return }
                 if let title = change.resultMessage?(output) ?? change.success {
@@ -133,10 +152,12 @@ final class Workspace {
                     operationResult = title + (change.showOutput && !output.isEmpty ? "\n\n" + String(output.suffix(2048)) : "")
                 }
                 onSuccess?(output)
-                if case .details = inspection { inspection = nil }
+                // Invalidate snapshots only. Inspectors tied to a live record
+                // resolve the same selection when the refreshed list arrives.
+                if case .details(_, _, nil, _, _) = inspection { inspection = nil }
                 refreshID = UUID()
             } catch {
-                if session === connection { self.error = error.localizedDescription }
+                if session === connection { fail(error.localizedDescription) }
             }
         }
     }

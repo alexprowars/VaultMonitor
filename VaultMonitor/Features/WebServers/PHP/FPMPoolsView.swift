@@ -16,12 +16,18 @@ struct FPMPoolsView: View {
                     EmptyMessage(icon: "square.stack.3d.up", title: tr("No pools found"),
                                  detail: tr("Create a pool or review the files in pool.d.")).panel()
                 } else {
-                    RecordList(rows: vm.visiblePools(in: inventory), error: nil, loading: vm.pools.loading) { pool in
-                        row(pool, inventory)
+                    let grid = RecordGrid(columns: [
+                        .init(tr("Pool"), weight: 34, minimum: 110),
+                        .init(tr("Address"), weight: 54, minimum: 130),
+                        .init("PM", weight: 12, minimum: 68, numeric: true)
+                    ], actionsWidth: LayoutMetrics.rowActionsWidth(3))
+                    RecordList(rows: vm.visiblePools(in: inventory), error: nil, loading: vm.pools.loading,
+                               filtered: !vm.poolQuery.isEmpty, header: { grid.header }) { pool in
+                        row(pool, inventory, grid: grid)
                     }
                 }
                 Text(inventory.folder + "  ·  " + tr("Reload PHP-FPM to apply saved changes."))
-                    .font(.caption).foregroundStyle(Palette.muted).textSelection(.enabled)
+                    .font(.detailText).foregroundStyle(Palette.muted).textSelection(.enabled)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -31,35 +37,41 @@ struct FPMPoolsView: View {
         }
     }
 
-    private func row(_ pool: FPMPool, _ inventory: FPMInventory) -> some View {
+    private func row(_ pool: FPMPool, _ inventory: FPMInventory, grid: RecordGrid) -> some View {
         let identity = [pool["user"], pool["group"]].filter { !$0.isEmpty }.joined(separator: " · ")
-        return HStack(spacing: Spacing.control) {
-            Glyph(name: "square.stack.3d.up", size: 33)
+        return grid.row {
+            HStack(spacing: Spacing.small) {
+                Glyph(name: "square.stack.3d.up")
+                VStack(alignment: .leading, spacing: Spacing.tight) {
+                    Text(pool.name).font(.rowTitle)
+                    Text(pool.file).font(.detailText).foregroundStyle(Palette.muted)
+                }.help(inventory.folder + pool.file)
+            }
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(pool.name).font(.rowTitle)
-                Text(pool.file).font(.caption).foregroundStyle(Palette.muted)
-            }.frame(minWidth: 75, maxWidth: 168, alignment: .leading).help(inventory.folder + pool.file)
-            VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(pool["listen"]).font(.caption.monospaced()).help(pool["listen"]).textSelection(.enabled)
+                Text(pool["listen"]).font(.codeDetail).help(pool["listen"]).textSelection(.enabled)
                 Label(identity.isEmpty ? "—" : identity, systemImage: "person")
-                    .font(.caption).foregroundStyle(Palette.muted)
-            }.frame(minWidth: 80, maxWidth: .infinity, alignment: .leading)
+                    .font(.detailText).foregroundStyle(Palette.muted)
+            }
             VStack(alignment: .trailing, spacing: Spacing.tight) {
                 Text(pool["pm"])
                 Label(pool["pm.max_children"].isEmpty ? "—" : pool["pm.max_children"], systemImage: "cpu")
-                    .font(.caption).foregroundStyle(Palette.muted).help("pm.max_children")
+                    .font(.detailText).foregroundStyle(Palette.muted).help("pm.max_children")
             }.frame(minWidth: 68, alignment: .trailing)
-            Button(tr("Settings")) {
-                editor = FPMEditorViewModel(inventory: inventory, source: pool)
-            }.buttonStyle(ActionStyle()).fixedSize().disabled(!pool.editable)
-                .help(pool.editable ? tr("Pool settings") : tr("Open this configuration in the file editor. The pool cannot be modified individually."))
-            IconButton("doc.text", tr("Edit configuration") + " · " + pool.file) {
-                vm.open("pool.d/" + pool.file, version, on: connection, workspace: model)
-            }.barControl().disabled(!version.pools.contains(pool.file))
-            IconButton("trash", tr("Delete pool")) {
-                model.propose { try inventory.delete(pool) }
-            }.barControl().disabled(!pool.editable)
-        }.padding(Spacing.control).lineLimit(1).truncationMode(.middle)
+        } commands: {
+            HStack(spacing: Spacing.tight) {
+                IconButton("slider.horizontal.3", tr("Pool settings"), subject: pool.name) {
+                    editor = FPMEditorViewModel(inventory: inventory, source: pool)
+                }.disabled(!pool.editable)
+                    .help(pool.editable ? tr("Pool settings") + " · " + pool.name :
+                            tr("Open this configuration in the file editor. The pool cannot be modified individually."))
+                IconButton("doc.text", tr("Edit configuration"), subject: pool.file) {
+                    vm.open("pool.d/" + pool.file, version, on: connection, workspace: model)
+                }.disabled(!version.pools.contains(pool.file))
+                IconButton("trash", tr("Delete pool"), subject: pool.name) {
+                    model.propose { try inventory.delete(pool) }
+                }.disabled(!pool.editable)
+            }.frame(maxWidth: .infinity, alignment: .trailing)
+        }.recordInsets(.detail).lineLimit(1).truncationMode(.middle)
             .disabled(model.changing || vm.opening || vm.pools.loading)
     }
 }

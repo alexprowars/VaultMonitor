@@ -1,27 +1,5 @@
 import Foundation
 
-enum VMSection: String, CaseIterable, Identifiable {
-    case machines, monitoring, images, templates, storage, shares, usb, pci, networks, snapshots, backups, agent, console
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .machines: tr("Machines")
-        case .monitoring: tr("Monitoring")
-        case .images: tr("Images")
-        case .templates: tr("Templates")
-        case .storage: tr("Storage")
-        case .shares: tr("Shared folders")
-        case .usb: "USB"
-        case .pci: "GPU / PCIe"
-        case .networks: tr("Networks")
-        case .snapshots: tr("Snapshots")
-        case .backups: tr("Backups")
-        case .agent: tr("Guest Agent")
-        case .console: tr("Console")
-        }
-    }
-}
-
 struct VMDisplay: Codable, Equatable, Sendable {
     let kind: String
     let port: Int
@@ -31,6 +9,11 @@ struct VMDrive: Decodable, Identifiable, Sendable {
     let device, kind, path: String
     var discard: Bool?
     var id: String { device }
+}
+
+struct VMAdapter: Decodable, Sendable {
+    let name: String
+    let model, mac: String?
 }
 
 struct VMGuest: Decodable, Identifiable, Sendable {
@@ -43,6 +26,8 @@ struct VMGuest: Decodable, Identifiable, Sendable {
     let networks: [String]
     let display: VMDisplay?
     let vncClipboard: Bool?
+    var firmware: String?
+    var adapters: [VMAdapter]?
     var videoModel: String?
     var sshUser: String?
     var shares: [VMShare]?
@@ -55,16 +40,17 @@ struct VMGuest: Decodable, Identifiable, Sendable {
     var usesUSB: Bool { usbAssigned == true || (usbSaved ?? 0) > 0 }
     var off: Bool { state == "off" }
     var running: Bool { state == "running" }
-    var status: String {
+    var status: String { displayStatus.text }
+    var displayStatus: StatusPresentation {
         switch state {
-        case "running": tr("Running")
-        case "off": tr("Powered off")
-        case "paused": tr("Paused")
-        case "shutdown": tr("Shutting down")
-        case "crashed": tr("Crashed")
-        case "suspended": tr("Suspended")
-        case "blocked": tr("Blocked")
-        default: state
+        case "running": .init(tr("Running"), .active)
+        case "off": .init(tr("Powered off"), .inactive)
+        case "paused": .init(tr("Paused"), .paused)
+        case "shutdown": .init(tr("Shutting down"), .pending)
+        case "crashed": .init(tr("Crashed"), .failure)
+        case "suspended": .init(tr("Suspended"), .paused)
+        case "blocked": .init(tr("Blocked"), .warning)
+        default: .init(state, .unknown)
         }
     }
     var allocation: String { "\(cpu) vCPU · " + Format.bytes(Double(memory) * 1024 * 1024) }
@@ -134,6 +120,7 @@ struct VMSnapshot: Decodable, Identifiable, Sendable {
 }
 
 struct VMBackup: Decodable, Identifiable, Sendable {
+    var guestID: String?
     let id, stamp, name, mount, device: String
     let date, bytes: Double
     var path: String { (mount == "/" ? "/var/lib/vaultmonitor" : mount + "/VirtualMachines") + "/backups/" + id }
@@ -157,6 +144,21 @@ struct VMInventory: Decodable, Sendable {
     var usb: [VMUSBDevice]?
     var pci: VMPCIInventory?
     var availablePools: [VMPool] { pools.filter(\.usable) }
+
+    // A name can be reused. Copies without a source UUID stay in the host archive.
+    func backups(for guest: VMGuest?) -> [VMBackup] {
+        guard let guest else { return backups }
+        return backups.filter { $0.guestID == guest.id }
+    }
+
+    func jobs(for guest: VMGuest?) -> [VMJob] {
+        guard let guest else { return jobs }
+        return jobs.filter { $0.id == guest.id }
+    }
+
+    func owner(of file: VMFile) -> VMGuest? {
+        machines.first { $0.disks.contains { $0.path == file.id } }
+    }
 }
 
 struct VMPoint {
@@ -270,7 +272,31 @@ enum VMAction: String, Codable, Identifiable {
     }
 }
 
-struct VMRequest: Encodable, Identifiable {
+enum VMInput: Hashable, Sendable {
+    case name, image, user, key, address, mount, path, network, pool, size
+    case cpu, memory, model, pins, shares, weight, percent, softMiB
+    case disk(Int, VMDiskLimit.Field), nic(Int, VMNetworkLimit.Field)
+
+    var tab: VMResourceTab? {
+        switch self {
+        case .cpu, .memory, .model, .pool, .size: .hardware
+        case .pins: .pinning
+        case .shares, .weight, .percent, .softMiB: .priorities
+        case .disk: .disks
+        case .nic: .network
+        default: nil
+        }
+    }
+
+    var step: Int {
+        if self == .network || tab == .network { return 2 }
+        return tab == nil ? 0 : 1
+    }
+}
+
+typealias VMFieldIssue = FormIssue<VMInput>
+
+struct VMRequest: Encodable, Identifiable, Equatable {
     var op: VMAction
     var template: VMTemplate.Reference?
     var id = "", stamp = "", token = "", name = "", section = ""
@@ -335,33 +361,33 @@ struct VMRequest: Encodable, Identifiable {
         }
         if [.create, .clone, .restore, .newPool, .newDisk, .newNetwork, .snapshot].contains(op) {
             guard name.wholeMatch(of: /[A-Za-z0-9][A-Za-z0-9_.-]{0,62}/) != nil else {
-                throw Failure(tr("Use 1–63 letters, digits, dots, underscores or hyphens. Start with a letter or digit."))
+                throw VMFieldIssue(.name, tr("Use 1–63 letters, digits, dots, underscores or hyphens. Start with a letter or digit."))
             }
         }
         if [.create, .clone, .restore, .newDisk, .newTemplate, .captureTemplate, .editTemplate, .deleteTemplate].contains(op) && pool.isEmpty {
-            throw Failure(tr("Choose an active directory pool in Storage."))
+            throw VMFieldIssue(.pool, tr("Choose an active directory pool in Storage."))
         }
-        if [.newPool, .backup, .schedule].contains(op) && mount.isEmpty { throw Failure(tr("Choose a mounted filesystem.")) }
-        if (op == .attach || op == .agentISO || (op == .create && mode != "template")) && image.isEmpty { throw Failure(tr("Choose an image or disk.")) }
+        if [.newPool, .backup, .schedule].contains(op) && mount.isEmpty { throw VMFieldIssue(.mount, tr("Choose a mounted filesystem.")) }
+        if (op == .attach || op == .agentISO || (op == .create && mode != "template")) && image.isEmpty { throw VMFieldIssue(.image, tr("Choose an image or disk.")) }
         if (op == .create || preset) && mode == "cloud" {
-            guard !windows, user.wholeMatch(of: /[a-z_][a-z0-9_-]{0,30}/) != nil else { throw Failure(tr("Enter a valid Linux user name.")) }
+            guard !windows, user.wholeMatch(of: /[a-z_][a-z0-9_-]{0,30}/) != nil else { throw VMFieldIssue(.user, tr("Enter a valid Linux user name.")) }
         }
         if op == .create && mode == "cloud" {
             let parts = key.split(separator: " ")
             guard !key.contains("PRIVATE KEY"), !key.contains(where: \.isNewline), parts.count >= 2,
                   ["ssh-ed25519", "ssh-rsa", "ecdsa-sha2-nistp256"].contains(String(parts[0])),
                   Data(base64Encoded: String(parts[1])) != nil, !user.isEmpty, !windows else {
-                throw Failure(tr("Enter an SSH public key and Linux user."))
+                throw VMFieldIssue(.key, tr("Enter an SSH public key and Linux user."))
             }
         }
         var payload = self
         payload.installGuestAgent = (op == .create || preset) && mode == "cloud" && installGuestAgent
         if payload.installGuestAgent && op == .create && network.isEmpty {
-            throw Failure(tr("Select a network so Cloud-init can download QEMU Guest Agent."))
+            throw VMFieldIssue(.network, tr("Select a network so Cloud-init can download QEMU Guest Agent."))
         }
         if op == .newPool {
             let volume = VMMount(id: mount, device: mountDevice, available: 0)
-            guard let path = volume.poolDirectory(poolPath) else { throw Failure(volume.pathHint) }
+            guard let path = volume.poolDirectory(poolPath) else { throw VMFieldIssue(.path, volume.pathHint) }
             payload.poolPath = path
         }
         var detail = [subject, name, device, image, payload.poolPath, op == .newPool ? "" : mount, address].filter { !$0.isEmpty }
@@ -403,7 +429,7 @@ struct VMRequest: Encodable, Identifiable {
             detail.append([mode.uppercased(), mode != "bridge" && dhcp ? "DHCP" : "", tr("Autostart")].filter { !$0.isEmpty }.joined(separator: " · "))
         }
         if [.resize, .grow, .newDisk].contains(op) || ((op == .create || preset) && mode == "iso") {
-            guard (1...65536).contains(size) else { throw Failure(tr("Check the VM settings, hardware limits and selected resources.")) }
+            guard (1...65536).contains(size) else { throw VMFieldIssue(.size, tr("Use a disk capacity from 1 to 65536 GiB.")) }
             detail.append("\(size) GiB")
         }
         if op == .schedule { detail.append(String(format: "%02d:00", hour)) }

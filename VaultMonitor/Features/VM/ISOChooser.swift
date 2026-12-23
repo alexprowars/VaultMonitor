@@ -10,7 +10,19 @@ struct ISOChooser: View {
     @State var catalog = Feed<ISOCatalog>()
     @State private var refresh = UUID()
     @State private var selected: ISOCatalog.Image?
-    @State private var catalogName = ""
+    @State private var names: [String: String] = [:]
+    @State private var selections: [ISOSource: String] = [:]
+    private var catalogName: String {
+        guard let selected else { return "" }
+        return names[selected.id] ?? selected.name
+    }
+    private var catalogInput: Binding<String> {
+        Binding(get: { catalogName }, set: { name in
+            guard let selected else { return }
+            names[selected.id] = name == selected.name ? nil : name
+        })
+    }
+    private var dirty: Bool { !link.isEmpty || !customName.isEmpty || !checksum.isEmpty || !names.isEmpty }
     @State var link = ""
     @State var customName = ""
     @State private var checksum = ""
@@ -62,9 +74,7 @@ struct ISOChooser: View {
                 Text(Format.bytes(currentPool?.available ?? pool.available) + " " + tr("available"))
                     .foregroundStyle(Palette.muted).monospacedDigit().fixedSize()
             }
-            Picker(tr("Source"), selection: $source) {
-                ForEach(ISOSource.allCases) { Text($0.title).tag($0) }
-            }.panelTabStyle()
+            PanelTabs(selection: $source, values: ISOSource.allCases, label: tr("Source")) { $0.title }
             if custom {
                 Field(label: tr("Direct ISO link")) {
                     TextField(text: $link, prompt: Text(verbatim: "https://example.org/installer.iso")) {
@@ -80,7 +90,7 @@ struct ISOChooser: View {
             }
             if custom || selected != nil {
                 Field(label: tr("File name")) {
-                    TextField("installer.iso", text: custom ? $customName : $catalogName).formField()
+                    TextField("installer.iso", text: custom ? $customName : catalogInput).formField()
                 }
                 if custom {
                     Field(label: tr("SHA-256 (optional)")) {
@@ -102,7 +112,7 @@ struct ISOChooser: View {
             }
             Divider()
             HStack(spacing: Spacing.row) {
-                Button(tr("Cancel")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
+                DraftCancel(dirty: dirty)
                 Spacer()
                 Text(tr("Keep the SSH session connected.")).font(.detailText).foregroundStyle(Palette.muted)
                 Button(tr("Download to server")) { start() }.buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
@@ -116,7 +126,10 @@ struct ISOChooser: View {
             catalog.reset()
             guard !custom else { return }
             await catalog.poll { try await distro.catalog(on: connection) }
-            if !Task.isCancelled, let first = catalog.value?.images.first { select(first) }
+            if !Task.isCancelled, let images = catalog.value?.images,
+               let preferred = images.first(where: { $0.id == selections[distro] }) ?? images.first {
+                select(preferred)
+            }
         }
     }
 
@@ -163,7 +176,7 @@ struct ISOChooser: View {
 
     private func select(_ image: ISOCatalog.Image) {
         selected = image
-        catalogName = image.name
+        selections[source] = image.id
     }
 
     private func start() {
@@ -229,10 +242,10 @@ struct ISODownloadBar: View {
                 Text(tr("Connecting…")).foregroundStyle(Palette.muted)
             }
         case .complete:
-            StateLabel(text: download.checkingHash ? tr("SHA-256 verified") : tr("Downloaded without checksum verification"),
-                       color: download.checkingHash ? Palette.green : Palette.amber)
-        case .failed: StateLabel(text: tr("Failed"), color: Palette.red)
-        case .cancelled: StateLabel(text: tr("Cancelled"), color: Palette.muted)
+            StateLabel(download.checkingHash ? .init(tr("SHA-256 verified"), .healthy) :
+                       .init(tr("Downloaded without checksum verification"), .warning))
+        case .failed: StateLabel(.init(tr("Failed"), .failure))
+        case .cancelled: StateLabel(.init(tr("Cancelled"), .inactive))
         }
     }
 }

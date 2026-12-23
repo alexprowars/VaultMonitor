@@ -22,7 +22,7 @@ struct VMImportSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.panel) {
+        VStack(alignment: .leading, spacing: Spacing.control) {
             HStack(spacing: Spacing.row) {
                 Glyph(name: "square.and.arrow.down")
                 VStack(alignment: .leading, spacing: 3) {
@@ -33,18 +33,19 @@ struct VMImportSheet: View {
                 if draft.loading || checking { ProgressView().controlSize(.small) }
                 Text(connection.server.name).foregroundStyle(Palette.muted).lineLimit(1).truncationMode(.middle)
             }
-            Divider()
+            Hairline()
+            WizardSteps(titles: [tr("Source"), tr("Resources")], current: draft.preview == nil ? 0 : 1,
+                        invalid: draft.error == nil ? nil : draft.preview == nil ? 0 : 1)
             Group {
                 if let info = draft.preview {
                     configuration(info)
                 } else {
                     browser
                 }
-            }.frame(height: 388, alignment: .top)
+            }.frame(maxHeight: .infinity, alignment: .top)
             status.frame(height: 46, alignment: .leading)
             HStack(spacing: Spacing.control) {
-                Button(tr("Cancel")) { dismiss() }
-                    .buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
+                DraftCancel(dirty: draft.dirty)
                     .disabled(draft.transfers.pending > 0)
                 Spacer()
                 if draft.preview != nil {
@@ -62,8 +63,9 @@ struct VMImportSheet: View {
                 }
             }
         }
+        .frame(height: LayoutMetrics.editorHeight - 2 * Spacing.sheet)
         .sheetBody(width: 650)
-        .interactiveDismissDisabled(draft.transfers.pending > 0)
+        .interactiveDismissDisabled(draft.transfers.pending > 0 || draft.dirty)
         .task(id: draft.revision) {
             if draft.preview == nil { await draft.load(on: connection) }
         }
@@ -317,7 +319,7 @@ struct VMImportBar: View {
             Glyph(name: "square.and.arrow.down", size: 32)
             VStack(alignment: .leading, spacing: Spacing.small) {
                 HStack {
-                    Text(job.request.name).font(.headline).lineLimit(1).truncationMode(.middle)
+                    Text(job.request.name).font(.groupHeading).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     if let index = job.progress?.index, index > 0, job.count > 1 {
                         Text("\(index) / \(job.count)").monospacedDigit().foregroundStyle(Palette.muted)

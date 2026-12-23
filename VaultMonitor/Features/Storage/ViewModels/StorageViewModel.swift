@@ -24,6 +24,16 @@ final class StorageViewModel {
         await units.poll(every: 25, revision: revision, freshFor: 25) { try await MountUnit.fetch(connection) }
     }
 
+    func change(_ action: PartitionAction, for disk: DiskRecord) throws -> RemoteChange {
+        try action.change().requiring(disks) { $0.contains(disk) }
+            .requiring { [weak self] in
+                guard let self, action.available, self.partitionActions(for: disk).contains(action) else { return false }
+                // A plain unmount can also be offered on hosts without systemd.
+                if case .unmount(let request) = action, request.units.isEmpty { return true }
+                return self.units.error == nil
+            }
+    }
+
     func partitionActions(for disk: DiskRecord) -> [PartitionAction] {
         guard disk.type == "part" else { return [] }
         let configured = (units.value ?? []).filter(\.configured)
@@ -46,10 +56,7 @@ final class StorageViewModel {
         (filesystems.value ?? []).filter { matches("\($0.target) \($0.source) \($0.filesystem)") }
     }
 
-    struct DiskGroup: Identifiable {
-        let id: String
-        var rows: [DiskRecord] = []
-    }
+    typealias DiskGroup = RecordGroup<DiskRecord>
 
     var visibleDiskGroups: [DiskGroup] {
         var groups: [DiskGroup] = []
@@ -58,7 +65,12 @@ final class StorageViewModel {
         for disk in disks.value ?? [] {
             if disk.depth == 0 || groups.isEmpty { groups.append(DiskGroup(id: disk.id)) }
             if matches("\(disk.name) \(disk.model) \(disk.filesystem) \(disk.mounts.joined(separator: " "))") {
-                groups[groups.count - 1].rows.append(disk)
+                let index = groups.count - 1
+                // Keep the device visible when the search matches only descendants.
+                if groups[index].rows.isEmpty && disk.depth > 0 {
+                    groups[index].title = "/dev" + groups[index].id
+                }
+                groups[index].rows.append(disk)
             }
         }
         return groups.filter { !$0.rows.isEmpty }

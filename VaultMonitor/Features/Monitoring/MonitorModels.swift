@@ -80,16 +80,23 @@ struct MonitorHistory: Decodable, Sendable {
     let points: [MonitorSample]
     var end: Date { Date(timeIntervalSince1970: Double(now) / 1000) }
 
+    // The host's hourly trace has minute summaries. Allow two steps plus timestamp jitter.
+    static let gapThreshold: TimeInterval = 121
+
     func tail(before first: Date, uptime: Double, received: Date) -> [MonitorSample] {
         let offset = received.timeIntervalSince(end)
-        let cutoff = first.addingTimeInterval(-min(uptime, 300))
+        let boot = first.addingTimeInterval(-uptime)
+        let cutoff = first.addingTimeInterval(-ActivityRange.retention)
         var result: [MonitorSample] = []
         var next = first
         for sample in points.reversed() {
             let date = sample.date.addingTimeInterval(offset)
             if date >= first { continue }
-            guard sample.segment == points.last?.segment, date >= cutoff, next.timeIntervalSince(date) < 121 else { break }
+            guard sample.segment == points.last?.segment, date >= boot,
+                  next.timeIntervalSince(date) < Self.gapThreshold else { break }
             result.append(MonitorSample(date: date, segment: sample.segment, values: sample.values))
+            // Minute summaries rarely land on the exact left edge of the rolling window.
+            if date <= cutoff { break }
             next = date
         }
         return result.reversed()

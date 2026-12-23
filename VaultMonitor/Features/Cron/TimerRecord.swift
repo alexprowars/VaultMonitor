@@ -1,9 +1,15 @@
 import Foundation
 
 struct TimerRecord: Identifiable, Sendable {
+    enum Input: Sendable { case calendar }
+    typealias Issue = FormIssue<Input>
     let id, state, next, last, service, enabled: String
     let calendar: [String]
     let managed: Bool
+    var displayStatus: StatusPresentation {
+        .systemd(state, active: tr("Active timer"), inactive: tr("Inactive timer"))
+    }
+
     // list-unit-files includes templates. Passing even one uninstantiated
     // template to systemctl show fails the query for all timers.
     static let command = #"""
@@ -64,7 +70,7 @@ struct TimerRecord: Identifiable, Sendable {
         var validation = ""
         if let value = expression?.trimmingCharacters(in: .whitespaces) {
             guard value.wholeMatch(of: /[a-zA-Z0-9*][a-zA-Z0-9*.,:~\/_+ -]{0,179}/) != nil else {
-                throw Failure(tr("Enter a systemd calendar expression on one line."))
+                throw Issue(.calendar, tr("Enter a systemd calendar expression on one line."))
             }
             validation = "systemd-analyze calendar -- '\(value)' >/dev/null || exit 1"
             payload += "[Timer]\nOnCalendar=\nOnCalendar=\(value)\n"

@@ -44,21 +44,29 @@ struct DockerBrowser: View {
                     }
             } else {
                 let rows = (list.value ?? []).filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
-                RecordList(rows: rows, error: list.error, loading: list.loading) { entry in
+                let grid = RecordGrid(columns: [
+                    .init(tr("Name"), weight: 76, minimum: 120),
+                    .init(tr("Size"), weight: 12, minimum: 86, numeric: true),
+                    .init(tr("Mode"), weight: 12, minimum: 62)
+                ], actionsWidth: 12)
+                RecordList(rows: rows, error: list.error, loading: list.loading, filtered: !search.isEmpty,
+                           header: { grid.header }) { entry in
                     Button {
                         let path = FilePath.join(directory, entry.name)
                         if entry.folder { directory = path; search = ""; list = Feed<[ContainerFile]>() }
                         else { file = path; text = Feed<String>() }
                     } label: {
-                        HStack(spacing: Spacing.control) {
-                            Image(systemName: entry.folder ? "folder.fill" : entry.file ? "doc.text" : "link")
-                                .frame(width: 19).foregroundStyle(entry.folder ? Palette.accent : Palette.muted)
-                            Text(verbatim: entry.name).lineLimit(1).truncationMode(.middle)
-                            Spacer()
-                            if entry.file { Text(Format.bytes(Double(entry.size))).monospacedDigit() }
-                            Text(entry.mode).monospaced().foregroundStyle(Palette.muted).frame(width: 55)
-                            Image(systemName: "chevron.right").foregroundStyle(Palette.muted)
-                        }.padding(.horizontal, Spacing.row).padding(.vertical, Spacing.compact).contentShape(Rectangle())
+                        grid.row {
+                            HStack(spacing: Spacing.small) {
+                                Glyph(name: entry.folder ? "folder.fill" : entry.file ? "doc.text" : "link",
+                                      color: entry.folder ? Palette.accent : Palette.muted)
+                                Text(verbatim: entry.name).font(.rowTitle).truncationMode(.middle).help(entry.name)
+                            }
+                            Text(entry.file ? Format.bytes(Double(entry.size)) : "—")
+                            Text(entry.mode).font(.codeText).foregroundStyle(Palette.muted)
+                        } commands: {
+                            Image(systemName: "chevron.right").font(.detailLabel).foregroundStyle(Palette.muted)
+                        }.recordInsets().contentShape(Rectangle())
                     }.buttonStyle(.plain).disabled(!entry.folder && (!entry.file || entry.size > 524288))
                 }.task(id: directory + reload.uuidString) {
                     let path = directory

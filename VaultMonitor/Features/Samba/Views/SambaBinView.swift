@@ -17,34 +17,42 @@ struct SambaBinView: View {
                 HStack {
                     Picker(tr("Share"), selection: Binding(get: { share.name }, set: { vm.selected = $0; vm.query = "" })) {
                         ForEach(folders) { item in Text(item.name).tag(item.name) }
-                    }.frame(maxWidth: 250)
+                    }.fittedPicker(maxWidth: 250)
                     Spacer()
-                    SearchBox(query: $vm.query, hint: tr("File or user")).frame(maxWidth: 220)
                     Button(tr("Edit share")) { edit(share) }.buttonStyle(ActionStyle()).disabled(!share.editable)
                 }
                 if share.managedBin {
                     Label(share.days == 0 ? tr("Automatic cleanup is off.") : tr("Cron will permanently remove recycled files older than \(String(share.days)) days."),
                           systemImage: "calendar").foregroundStyle(Palette.muted)
-                    RecordList(rows: vm.filtered,
-                               error: vm.files.error, loading: vm.files.loading) { entry in
-                        HStack(spacing: Spacing.row) {
-                            Glyph(name: "doc", size: 33)
-                            VStack(alignment: .leading, spacing: Spacing.tight) {
-                                Text(entry.original).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-                                Text(entry.file).foregroundStyle(Palette.muted).lineLimit(1).truncationMode(.middle)
+                    let grid = RecordGrid.fileHistory(actionsWidth: LayoutMetrics.rowActionSize)
+                    RecordList(rows: vm.filtered, error: vm.files.error, loading: vm.files.loading,
+                               filtered: !vm.query.isEmpty, header: { grid.header }) { entry in
+                        grid.row {
+                            HStack(spacing: Spacing.small) {
+                                Glyph(name: "doc")
+                                VStack(alignment: .leading, spacing: Spacing.tight) {
+                                    Text(entry.original).font(.rowTitle).help(entry.original)
+                                    Text(entry.file).font(.detailText).foregroundStyle(Palette.muted).help(entry.file)
+                                }.truncationMode(.middle)
                             }
-                            Spacer()
-                            Text(Format.bytes(Double(entry.size))).monospacedDigit()
+                            Text(Format.bytes(Double(entry.size)))
                             Text(Date(timeIntervalSince1970: entry.modified), format: .dateTime.day().month().year().hour().minute())
                                 .foregroundStyle(Palette.muted)
-                            Button(tr("Restore")) {
+                        } commands: {
+                            IconButton("arrow.uturn.backward", tr("Restore"), subject: entry.original) {
                                 model.propose {
                                     try SambaRequest(action: "restore", revision: info.revision, name: share.name, file: entry.file, stamp: entry.stamp)
                                         .change(tr("Restore file?"), entry.file + "\n→ " + FilePath.join(share.path, entry.original)
                                                 + "\n" + tr("Existing files will not be overwritten."))
+                                        .requiring(vm.files) { files in
+                                            files.contains { $0.id == entry.id && $0.stamp == entry.stamp }
+                                        }
+                                        .requiring(model.sections.samba.inventory) { [revision = info.revision] inventory in
+                                            inventory.contains(share, revision: revision)
+                                        }
                                 }
-                            }.buttonStyle(ActionStyle()).disabled(model.changing || vm.files.loading)
-                        }.padding(Spacing.row)
+                            }.disabled(model.changing || vm.files.loading)
+                        }.recordInsets(.detail)
                     }.task(id: share.name + info.revision + model.refreshID.uuidString) {
                         await vm.load(share, info: info, on: connection, revision: model.refreshID)
                     }

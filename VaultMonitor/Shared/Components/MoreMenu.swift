@@ -6,29 +6,29 @@ struct MoreMenu<Content: View>: View {
     var toolbar = false
     @ViewBuilder let content: () -> Content
     @State private var hovered = false
+    @Environment(\.commandPlacement) private var placement
+    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
         let title = subject.map { tr("Actions") + " · " + $0 } ?? tr("More")
         Menu(content: content) {
             let dots = Image(systemName: "ellipsis")
-                .font(.system(size: 14, weight: .semibold))
+                .font(.smallSymbol.weight(.semibold))
                 .rotationEffect(.degrees(90))
                 .fixedSize()
-                .frame(width: toolbar ? LayoutMetrics.toolbarControlHeight : LayoutMetrics.iconButtonSize,
-                       height: toolbar ? LayoutMetrics.toolbarItemHeight : LayoutMetrics.iconButtonSize)
-                .contentShape(Rectangle())
             if toolbar {
-                dots.background(hovered ? Palette.chrome : .clear, in: Capsule())
+                dots.frame(width: LayoutMetrics.toolbarControlHeight, height: LayoutMetrics.toolbarItemHeight)
+                    .contentShape(Rectangle())
+                    .background(hovered && enabled ? Palette.chrome : .clear, in: Capsule())
+            } else if placement == .row {
+                dots.commandIcon(size: placement.size, hovered: hovered && enabled)
             } else {
-                dots.barControl().overlay {
-                    RoundedRectangle(cornerRadius: LayoutMetrics.fieldRadius)
-                        .fill(Palette.text.opacity(hovered ? 0.05 : 0))
-                }
+                dots.frame(width: placement.size, height: placement.size).barControl()
             }
         }
         .barMenu().fixedSize()
-        .onHover { hovered = $0 }
+        .onHover { hovered = $0 }.opacity(enabled ? 1 : 0.35)
         .accessibilityLabel(title)
-        .help(hint ?? title)
+        .help(hint.map { title + "\n" + $0 } ?? title)
     }
 }

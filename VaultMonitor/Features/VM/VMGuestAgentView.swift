@@ -27,10 +27,7 @@ struct VMGuestAgentView: View {
             VStack(alignment: .leading, spacing: Spacing.panel) {
                 status
                 VStack(alignment: .leading, spacing: Spacing.row) {
-                    Picker(tr("Guest OS"), selection: windowsMode) {
-                        Text("Linux").tag(false)
-                        Text("Windows").tag(true)
-                    }.panelTabStyle().fixedSize()
+                    PanelTabs(selection: windowsMode, titles: ("Linux", "Windows"), label: tr("Guest OS"))
                     if windowsMode.wrappedValue { windowsSetup } else { linuxSetup }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(Spacing.section).panel()
             }.frame(maxWidth: .infinity, alignment: .leading)
@@ -63,8 +60,7 @@ struct VMGuestAgentView: View {
                 }
                 Spacer(minLength: 0)
                 if report.loading { ProgressView().controlSize(.small) }
-                StateLabel(text: connected && report.error != nil ? tr("No response") : guest.agentStatus,
-                           color: connected && report.error == nil ? Palette.green : guest.running ? Palette.amber : Palette.muted)
+                StateLabel(connected && report.error != nil ? .init(tr("No response"), .warning) : guest.agentDisplayStatus)
             }
             if let error = report.error, connected {
                 Notice(text: error)
@@ -90,7 +86,7 @@ struct VMGuestAgentView: View {
     @ViewBuilder private var linuxSetup: some View {
         HStack(spacing: Spacing.row) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Debian · Ubuntu · Fedora").font(.headline)
+                Text("Debian · Ubuntu · Fedora").font(.groupHeading)
                 if ssh.user.isEmpty {
                     hint(tr("Set the guest SSH account to manage the service."))
                 } else {
@@ -190,7 +186,7 @@ struct VMGuestAgentView: View {
                     .disabled(!editable || image == nil || (!drives.isEmpty && drive == nil) || drive?.path == image?.id)
             }
         } else {
-            Button(tr("Storage")) { vm.section = .storage }.buttonStyle(ActionStyle())
+            Button(tr("Storage")) { vm.navigate(to: .storage) }.buttonStyle(ActionStyle())
         }
         Divider()
         hint(tr("Attach the VirtIO ISO while the VM is off. Start Windows and install the VirtIO serial driver from vioserial if needed. Run this installer as administrator on 64-bit Windows."))
@@ -198,7 +194,7 @@ struct VMGuestAgentView: View {
             Text("guest-agent\\qemu-ga-x86_64.msi").font(.codeDetail).textSelection(.enabled)
             Spacer()
             if guest.running {
-                Button(tr("Console")) { vm.section = .console }.buttonStyle(ActionStyle())
+                Button(tr("Console")) { vm.navigate(to: .console) }.buttonStyle(ActionStyle())
             }
         }
         hint(tr("Manage the service in services.msc. To uninstall, use Installed apps in Windows."))
@@ -209,6 +205,6 @@ struct VMGuestAgentView: View {
     }
 
     private func submit(_ request: VMRequest) {
-        model.propose { try request.change() }
+        model.propose { try vm.rowChange(request) }
     }
 }

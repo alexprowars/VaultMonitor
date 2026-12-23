@@ -37,6 +37,28 @@ final class VMImportTests: XCTestCase {
         XCTAssertEqual(draft.target.poolPath, pool.path)
     }
 
+    @MainActor func testImportBackAndReinspectRetainsEditsOnlyForSameSourceRevision() {
+        let draft = VMImportDraft(pool: pool)
+        draft.select(.init(name: "107.vma", stamp: "file", bytes: 1000, directory: false))
+        func inspect(_ stamp: String) {
+            draft.configure(VMImportPreview(kind: "Proxmox", name: "node", stamp: stamp, cpu: 4, memory: 8192,
+                                            efi: true, windows: false, disks: [.init(file: "disk", format: "raw", size: 4000)]))
+        }
+        inspect("revision")
+        XCTAssertFalse(draft.dirty)
+        draft.name = "custom"
+        draft.cpu = "6"
+        draft.preview = nil
+        inspect("revision")
+        XCTAssertEqual(draft.name, "custom")
+        XCTAssertEqual(draft.cpu, "6")
+        XCTAssertTrue(draft.dirty)
+        draft.preview = nil
+        inspect("changed")
+        XCTAssertEqual(draft.name, "node")
+        XCTAssertFalse(draft.dirty)
+    }
+
     func testResultMustMatchAllImportedDisks() throws {
         let place = VMImportLocation(pool)
         let request = VMImportRequest(source: place, target: place, stamp: "export", name: "lab", cpu: 2, memory: 1024,

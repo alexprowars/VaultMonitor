@@ -28,13 +28,15 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     private var keywords: [String] {
         switch self {
-        case .general: [tr("External editor"), tr("App Language"), tr("System Language"), tr("Language, English, Russian"), "English", "Русский", "language", "язык"]
+        case .general: [tr("External editor"), tr("Choose editor…"), tr("Local copies"), tr("Show in Finder"),
+                        tr("App Language"), tr("System Language"), tr("Language, English, Russian"), "English", "Русский", "language", "язык"]
         case .appearance: [tr("Theme"), tr("Light, dark, system"), tr("Use Liquid Glass in the toolbar and search fields")]
         case .sidebar: [tr("Visible sections")] + Page.allCases.map(\.title)
-        case .monitoring: ["VaultMonitor Agent", tr("Monitoring agent"), "SQLite", tr("Overview refresh interval"), tr("CPU, charts, metrics"), tr("Menu Bar"), "RAM",
+        case .monitoring: ["VaultMonitor Agent", tr("Monitoring agent"), "SQLite", tr("Overview refresh interval"), tr("Interval"),
+                           tr("CPU, charts, metrics"), tr("Menu Bar"), "RAM", tr("Show server CPU and RAM while connected"),
                            "SSH", tr("Connect at launch"), tr("Automatically reconnect after a lost SSH connection")]
         case .terminal: [tr("Default font size"), tr("Text, size, font, SSH")]
-        case .security: [tr("App Lock"), "Touch ID", tr("Password, fingerprint, lock")]
+        case .security: [tr("App Lock"), tr("Protect VaultMonitor with Touch ID"), tr("Lock VaultMonitor"), "Touch ID", tr("Password, fingerprint, lock")]
         }
     }
 

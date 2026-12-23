@@ -142,12 +142,17 @@ case "$SSH_ORIGINAL_COMMAND" in
         printf '%s\n' '{"stage":"checking","percent":0}' '{"stage":"writing","percent":53}' '{"stage":"comparing","percent":100}'
         printf '%s\n' '{"stage":"complete","path":"/mnt/Hole/VirtualMachines/images/lab.qcow2","before":2000000000,"after":900000000,"changed":true,"switched":false}' ;;
       *'"op":"inventory"'*)
+        cpu=2 memory=2048 editable=true
+        case "$request" in
+          *'"id":"34cea679-a858-4171-937d-032b4d70d4d8"'*) cpu=4 memory=8192 ;;
+          *'"id":"017fd297-0ae9-450d-bdeb-12481d869ce1"'*) editable=false ;;
+        esac
         tuning='{"model":"host-passthrough","pins":[[0,12],[1,13]],"shares":200,"percent":150,"softMiB":1024,"weight":400,"disks":[{"read":80,"write":40,"readIOPS":3000,"writeIOPS":2000}],"nics":[]}'
         cat <<JSON
 {
   "resourceInfo":{"host":{"stamp":"caps","models":["host-passthrough","host-model","EPYC","default"],"hostModel":"EPYC",
     "cores":[{"socket":0,"core":0,"threads":[0,12]},{"socket":0,"core":1,"threads":[1,13]},{"socket":0,"core":2,"threads":[2,14]},{"socket":0,"core":3,"threads":[3,15]},{"socket":0,"core":4,"threads":[4,16]},{"socket":0,"core":5,"threads":[5,17]},{"socket":0,"core":6,"threads":[6,18]},{"socket":0,"core":7,"threads":[7,19]},{"socket":0,"core":8,"threads":[8,20]},{"socket":0,"core":9,"threads":[9,21]},{"socket":0,"core":10,"threads":[10,22]},{"socket":0,"core":11,"threads":[11,23]}],"maximum":256,"unified":true,"tc":true,"controllers":["io","memory","cpu"]},
-    "editable":true,"locked":[],"disks":["vda","vdb"],"nics":["default"],"cpu":2,"memory":2048,"tuning":$tuning},
+    "editable":$editable,"locked":[],"disks":["vda","vdb"],"nics":["default"],"cpu":$cpu,"memory":$memory,"tuning":$tuning},
   "shareSupport":{"virtiofs":true,"nineP":true,"virtioReadonly":true},
   "pci":{"status":"","groups":[
     {"id":"111111111111111111111111","number":16,"token":"pci0","owner":"","ownerName":"","live":false,"managed":false,"reason":"","members":[{"name":"NVIDIA Corporation GeForce RTX 4060 Ti","code":"10de:2803","kind":"gpu","driver":"nvidia","reason":"","slot":"0000:01:00.0"},{"name":"NVIDIA Corporation High Definition Audio","code":"10de:22bd","kind":"media","driver":"snd_hda_intel","reason":"","slot":"0000:01:00.1"}]},
@@ -167,6 +172,7 @@ case "$SSH_ORIGINAL_COMMAND" in
   ],
   "machines": [
     {"id":"017fd297-0ae9-450d-bdeb-12481d869ce1","stamp":"token","name":"debian-build","state":"running","boot":1,"videoModel":"virtio",
+     "firmware":"BIOS","adapters":[{"name":"default","model":"virtio","mac":"52:54:00:11:12:ab"}],
      "usbReady":true,"usbAssigned":true,"usbSaved":1,
      "pciAssigned":true,"pciManaged":true,"pciGuest":true,
      "guestAgent":true,"agentConfig":"ready","agentChannel":"ready","windowsHint":false,"shares":[
@@ -176,6 +182,7 @@ case "$SSH_ORIGINAL_COMMAND" in
      "disk":256,"net":32,"disks":[{"device":"vda","kind":"disk","path":"/mnt/Hole/VirtualMachines/images/debian.qcow2"}],
      "networks":["default"],"vncClipboard":true,"display":{"kind":"vnc","port":$display}},
     {"id":"34cea679-a858-4171-937d-032b4d70d4d8","stamp":"token2","name":"windows-lab","state":"off","boot":-1,"videoModel":"vga",
+     "firmware":"UEFI","adapters":[],
      "usbReady":true,"usbAssigned":false,"usbSaved":1,
      "pciAssigned":false,"pciManaged":false,"pciGuest":true,
      "agentChannel":"ready","agentConfig":"ready","windowsHint":true,

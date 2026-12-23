@@ -8,30 +8,34 @@ struct ConfigHistoryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.row) {
             HStack {
-                Label(tr("Configuration versions"), systemImage: "doc.on.doc").font(.headline)
+                Label(tr("Configuration versions"), systemImage: "doc.on.doc").font(.groupHeading)
                 Spacer()
                 if vm.opening { ProgressView().controlSize(.small) }
                 SearchBox(query: $vm.query, hint: tr("Search")).frame(maxWidth: 250)
             }
             Text(tr("Previous versions of Nginx, PHP, Samba and Compose files are saved on this server for your SSH account. Separate .env files are excluded."))
                 .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-            RecordList(rows: vm.visible, error: vm.versions.error, loading: vm.versions.loading) { entry in
-                HStack(spacing: Spacing.control) {
-                    Glyph(name: "doc.badge.clock", size: 33)
-                    VStack(alignment: .leading, spacing: Spacing.tight) {
-                        Text(entry.path).fontWeight(.semibold).lineLimit(1).truncationMode(.middle).help(entry.path)
-                        HStack(spacing: Spacing.compact) {
-                            Text(entry.title + " · " + Format.bytes(Double(entry.size)) + " ·")
-                            Text(Date(timeIntervalSince1970: entry.time), format: .dateTime.day().month().year().hour().minute().second())
-                                .monospacedDigit()
-                        }.font(.caption).foregroundStyle(Palette.muted).lineLimit(1)
+            let grid = RecordGrid.fileHistory(actionsWidth: LayoutMetrics.rowActionSize)
+            RecordList(rows: vm.visible, error: vm.versions.error, loading: vm.versions.loading,
+                       filtered: !vm.query.isEmpty, header: { grid.header }) { entry in
+                grid.row {
+                    HStack(spacing: Spacing.small) {
+                        Glyph(name: "doc.badge.clock")
+                        VStack(alignment: .leading, spacing: Spacing.tight) {
+                            Text(entry.path).font(.rowTitle).truncationMode(.middle).help(entry.path)
+                            Text(entry.title).font(.detailText).foregroundStyle(Palette.muted)
+                        }
                     }
-                    Spacer()
-                    Button(tr("Compare & restore")) { vm.review(entry, on: connection, workspace: model) }
-                        .buttonStyle(ActionStyle()).disabled(model.changing || vm.opening)
-                }.padding(Spacing.control)
+                    Text(Format.bytes(Double(entry.size)))
+                    Text(Date(timeIntervalSince1970: entry.time), format: .dateTime.day().month().year().hour().minute().second())
+                        .foregroundStyle(Palette.muted)
+                } commands: {
+                    IconButton("clock.arrow.circlepath", tr("Compare & restore"), subject: entry.path) {
+                        vm.review(entry, on: connection, workspace: model)
+                    }.disabled(model.changing || vm.opening)
+                }.recordInsets(.detail)
             }
-            Text("~/.local/share/vaultmonitor/versions").font(.caption.monospaced()).foregroundStyle(Palette.muted)
+            Text("~/.local/share/vaultmonitor/versions").font(.codeDetail).foregroundStyle(Palette.muted)
         }.task(id: model.refreshID) { await vm.load(on: connection, revision: model.refreshID) }
     }
 }

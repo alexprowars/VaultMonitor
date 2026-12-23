@@ -8,7 +8,7 @@ private func number(_ item: Any?) -> Double? {
     return value
 }
 
-struct DiskRecord: Identifiable, Sendable {
+struct DiskRecord: Identifiable, Sendable, Equatable {
     let id, name, device, type, filesystem, model: String
     let size: Double?
     let depth: Int
@@ -60,9 +60,13 @@ struct MountRecord: Identifiable, Sendable {
     static func parse(_ output: String) throws -> [Self] {
         let data = try JSONSerialization.jsonObject(with: Data(output.utf8)) as? Object
         guard let mounts = data?["filesystems"] as? [Object] else { throw Failure(tr("Could not read the findmnt output.")) }
-        return mounts.enumerated().compactMap { index, node -> Self? in
+        var occurrences: [String: Int] = [:]
+        return mounts.compactMap { node -> Self? in
             guard let target = node["target"] as? String, let source = node["source"] as? String else { return nil }
-            return Self(id: "\(index)-\(target)", target: target, source: source, filesystem: node["fstype"] as? String ?? "",
+            let filesystem = node["fstype"] as? String ?? ""
+            let key = [target, source, filesystem].joined(separator: "\0")
+            occurrences[key, default: 0] += 1
+            return Self(id: key + "\0" + String(occurrences[key, default: 0]), target: target, source: source, filesystem: filesystem,
                         size: number(node["size"]), used: number(node["used"]), available: number(node["avail"]))
         }
     }

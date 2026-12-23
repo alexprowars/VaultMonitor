@@ -144,7 +144,7 @@ private struct VNCFilePane: View {
             HStack(spacing: Spacing.small) {
                 Label(remote ? connection.server.name : tr("This Mac"),
                       systemImage: remote ? "desktopcomputer" : "laptopcomputer")
-                    .font(.headline).lineLimit(1).truncationMode(.middle)
+                    .font(.groupHeading).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
                 if tab.loading { ProgressView().controlSize(.mini) }
                 Button { copy(selected) } label: {

@@ -9,12 +9,19 @@ final class DockerViewModel {
             guard section != oldValue else { return }
             resetChecks()
             query = ""
-            name = ""
             resources = Feed()
         }
     }
     var query = ""
-    var name = ""
+    private var drafts: [DockerSection: String] = [:]
+    var name: String {
+        get { drafts[section] ?? "" }
+        set { drafts[section] = newValue }
+    }
+
+    func finishCreation(_ value: String, in section: DockerSection) {
+        if drafts[section] == value { drafts[section] = nil }
+    }
     var runningOnly = false
     let compose = ComposeViewModel()
     private(set) var inspecting = false
@@ -26,13 +33,19 @@ final class DockerViewModel {
 
     var visibleContainers: [ContainerRow] {
         (containers.value ?? []).filter {
-            (!runningOnly || $0.state == "running") &&
-            matches([$0.name, $0.image, $0.ports, $0.state, $0.stateTitle, $0.health, $0.statusTitle])
+            (!runningOnly || $0.isRunning) &&
+            matches([$0.name, $0.image, $0.ports, $0.state, $0.stateTitle, $0.health, $0.statusTitle,
+                     $0.health == "unhealthy" ? tr("Unhealthy") : "", $0.exitInfo?.title ?? ""])
         }
     }
 
     var visibleResources: [DockerResource] {
         (resources.value ?? []).filter { matches([$0.name, $0.subtitle, $0.detail]) }
+    }
+
+    func isCurrent(_ item: ContainerRow, matchingPorts: Bool = false) -> Bool {
+        guard containers.error == nil, let row = containers.value?.first(where: { $0.id == item.id }) else { return false }
+        return row.state == item.state && (!matchingPorts || row.ports == item.ports)
     }
 
     private func matches(_ parts: [String]) -> Bool {
@@ -81,6 +94,13 @@ final class DockerViewModel {
             } catch { result = .unknown(error.localizedDescription) }
             guard !Task.isCancelled, token == checkID else { return }
             updates[item.id] = result
+        }
+    }
+
+    func change(for item: DockerResource, remove: Bool) throws -> RemoteChange {
+        try change(item.reference, remove: remove, title: item.name).requiring { [weak self, weak resources] in
+            guard let resources, self?.resources === resources, resources.error == nil else { return false }
+            return resources.value?.contains { $0.id == item.id } == true
         }
     }
 

@@ -25,6 +25,14 @@ final class ComposeViewModel {
         }
     }
 
+    func change(_ action: ComposeProject.Action, for project: ComposeProject, service: String?) throws -> RemoteChange {
+        try project.change(action, service: service).requiring { [weak self] in
+            guard let self, selected?.id == project.id else { return false }
+            guard let service else { return true }
+            return services.error == nil && services.value?.contains(service) == true
+        }
+    }
+
     func loadServices(_ project: ComposeProject, on connection: SSHSession, revision: UUID) async {
         await services.poll(revision: revision, freshFor: 10) {
             let output = try await connection.execute(project.prefix + " config --services")

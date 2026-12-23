@@ -6,7 +6,7 @@ struct VNCDisplayPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.row) {
             HStack {
-                Label(tr("Display"), systemImage: "display").font(.headline)
+                Label(tr("Display"), systemImage: "display").font(.groupHeading)
                 Spacer()
                 if let metrics = viewer.metrics {
                     Text(metrics.resolution + "   ·   \(metrics.fps) FPS").monospacedDigit()
@@ -59,7 +59,7 @@ struct VNCDisplayPanel: View {
         if let m = viewer.metrics {
             switch m.resize {
             case .applied:
-                StateLabel(text: tr("Applied") + " · " + m.resolution, color: Palette.green)
+                StateLabel(.init(tr("Applied") + " · " + m.resolution, .active))
             case .waiting:
                 hint(tr("Requesting resolution") + " · " + m.target)
             case .unavailable:
@@ -68,7 +68,7 @@ struct VNCDisplayPanel: View {
                 HStack(spacing: Spacing.control) {
                     VStack(alignment: .leading, spacing: Spacing.tight) {
                         Text(m.target + " · " + tr("Not applied")).font(.controlLabel).foregroundStyle(Palette.amber)
-                        hint(tr("Check VirtIO-GPU in Console and the guest display driver."))
+                        hint(tr("Check VirtIO-GPU in VM settings → Display and the guest display driver."))
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     Button(tr("Retry"), action: viewer.retryResize).buttonStyle(ActionStyle()).fixedSize()
                 }

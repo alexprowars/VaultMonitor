@@ -13,7 +13,7 @@ struct VMInspector: View {
                 Glyph(name: "desktopcomputer", color: Palette.symbol)
                 VStack(alignment: .leading) {
                     Text(guest.name).font(.dialogTitle).textSelection(.enabled)
-                    StateLabel(text: guest.status, color: guest.running ? Palette.green : Palette.muted)
+                    StateLabel(guest.displayStatus)
                 }
                 Spacer()
                 VMSSHButton(guest: guest)
@@ -36,28 +36,27 @@ struct VMInspector: View {
                 ForEach(guest.disks) { drive in field(drive.device, drive.path) }
             }
             Button {
-                vm.selected = guest.id
-                vm.section = .agent
+                vm.navigate(to: .agent, guestID: guest.id)
             } label: {
                 HStack {
                     Text("QEMU Guest Agent")
                     Spacer()
-                    StateLabel(text: guest.agentStatus, color: guest.running && guest.guestAgent == true ? Palette.green : Palette.muted)
+                    StateLabel(guest.agentDisplayStatus)
                     Image(systemName: "chevron.right").foregroundStyle(Palette.muted)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
             if guest.active { VMPlots(points: vm.history[id] ?? [], expanded: true) }
             HStack {
                 ForEach(guest.power) { op in
-                    IconButton(op.symbol, op.title) { model.propose { try VMRequest(op, guest).change() } }
+                    IconButton(op.symbol, op.title) { model.propose { try vm.rowChange(VMRequest(op, guest)) } }
+                        .disabled(model.changing || vm.diskBusy || vm.feed.value?.writable != true)
                 }
                 Spacer()
-                IconButton("slider.horizontal.3", tr("VM resources")) { vm.open(.edit, guest: guest) }
-                    .disabled(!guest.persistent)
-                IconButton("chart.xyaxis.line", tr("Monitoring")) { vm.selected = guest.id; vm.section = .monitoring }
-                Button(tr("Console")) { vm.selected = guest.id; vm.section = .console }
+                IconButton("gearshape", tr("VM settings")) { vm.navigate(to: .processor, guestID: guest.id) }
+                IconButton("chart.xyaxis.line", tr("Monitoring")) { vm.navigate(to: .monitoring, guestID: guest.id) }
+                Button(tr("Console")) { vm.navigate(to: .console, guestID: guest.id) }
                     .buttonStyle(ActionStyle(primary: true))
-            }.disabled(model.changing || vm.diskBusy || vm.feed.value?.writable != true)
+            }
         } else { PanelMessage(message: vm.feed.error ?? tr("No entries")) }
     }
 

@@ -53,24 +53,20 @@ struct Accounts: Sendable {
         Set(group.members + users.filter { $0.gid == group.gid }.map(\.id)).sorted()
     }
 
+    static func checkName(_ input: String) throws {
+        guard input.wholeMatch(of: /[a-z_][a-z0-9_-]{0,31}/) != nil else {
+            throw Failure(tr("Start with a lowercase Latin letter or _. Use up to 32 lowercase letters, digits, underscores or hyphens."))
+        }
+    }
+
     enum Action {
-        case createUser, createGroup, deleteUser, deleteGroup, join(String), leave(String)
+        case createGroup, deleteUser, deleteGroup, join(String), leave(String)
 
         func change(name: String, in records: Accounts) throws -> RemoteChange {
-            func check(_ input: String) throws {
-                guard input.wholeMatch(of: /[a-z_][a-z0-9_-]{0,31}/) != nil else {
-                    throw Failure(tr("Start with a lowercase Latin letter or _. Use up to 32 lowercase letters, digits, underscores or hyphens."))
-                }
-            }
-            try check(name)
+            try Accounts.checkName(name)
             let user = records.users.first { $0.id == name }
             let group = records.groups.first { $0.id == name }
             switch self {
-            case .createUser:
-                guard user == nil else { throw Failure(tr("This user already exists.")) }
-                return RemoteChange(title: tr("Create user \(name)?"),
-                                    detail: tr("A home directory will be created. Password login will remain disabled."),
-                                    command: "/usr/sbin/useradd -m -s /bin/bash -- \(name)")
             case .createGroup:
                 guard group == nil else { throw Failure(tr("This group already exists.")) }
                 return RemoteChange(title: tr("Create group \(name)?"), detail: tr("A local group will be created."),
@@ -84,7 +80,7 @@ struct Accounts: Sendable {
                 return RemoteChange(title: tr("Delete group \(name)?"), detail: tr("Files will retain the numeric GID \(String(group.gid))."),
                                     command: "/usr/sbin/groupdel -- \(name)", destructive: true)
             case .join(let target), .leave(let target):
-                try check(target)
+                try Accounts.checkName(target)
                 guard let user, user.regular, let destination = records.groups.first(where: { $0.id == target }),
                       destination.gid != user.gid else { throw Failure(tr("You cannot change a primary group or a system account.")) }
                 let adding: Bool

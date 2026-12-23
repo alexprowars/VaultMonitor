@@ -11,18 +11,20 @@ struct MacBackupsView: View {
             Label(tr("Mac backups") + " · " + share.name, systemImage: "clock.arrow.circlepath").font(.dialogTitle)
             Text(tr("Allocated disk space and the latest file modification in each backup bundle. This is not a backup verification."))
                 .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-            RecordList(rows: data.value ?? [], error: data.error, loading: data.loading) { entry in
-                HStack {
-                    Glyph(name: "desktopcomputer", size: 33)
-                    VStack(alignment: .leading, spacing: Spacing.tight) {
-                        Text((entry.name as NSString).deletingPathExtension).fontWeight(.semibold)
-                        Text(entry.name).foregroundStyle(Palette.muted).lineLimit(1)
+            let grid = RecordGrid.fileHistory()
+            RecordList(rows: data.value ?? [], error: data.error, loading: data.loading, header: { grid.header }) { entry in
+                grid.row {
+                    HStack(spacing: Spacing.small) {
+                        Glyph(name: "desktopcomputer")
+                        VStack(alignment: .leading, spacing: Spacing.tight) {
+                            Text((entry.name as NSString).deletingPathExtension).font(.rowTitle)
+                            Text(entry.name).font(.detailText).foregroundStyle(Palette.muted)
+                        }.truncationMode(.middle).help(entry.name)
                     }
-                    Spacer()
-                    Text(Format.bytes(Double(entry.bytes))).monospacedDigit()
-                    Text(Date(timeIntervalSince1970: entry.modified),format: .dateTime.day().month().year().hour().minute())
+                    Text(Format.bytes(Double(entry.bytes)))
+                    Text(Date(timeIntervalSince1970: entry.modified), format: .dateTime.day().month().year().hour().minute())
                         .foregroundStyle(Palette.muted)
-                }.padding(Spacing.row)
+                }.recordInsets(.detail)
             }.frame(height: 275)
             HStack { Spacer(); Button(tr("Close")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction) }
         }.sheetBody(width: 650).task {

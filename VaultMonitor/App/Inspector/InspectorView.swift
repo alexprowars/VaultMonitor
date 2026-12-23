@@ -8,10 +8,10 @@ struct InspectorView: View {
     var body: some View {
         ScrollView {
             InspectorContents(connection: connection, latest: latest)
-                .id(model.inspection?.id).padding(Spacing.panel)
+                .id(model.inspection?.id).padding(Spacing.section)
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .panel().clipShape(RoundedRectangle(cornerRadius: 12))
+        .panel().clipShape(RoundedRectangle(cornerRadius: LayoutMetrics.panelRadius))
     }
 }
 
@@ -26,39 +26,53 @@ private struct InspectorContents: View {
             case .guest(let id):
                 VMInspector(connection: connection, id: id)
             case .service(let item):
-                serviceInfo(vm.unit.value?.service ?? item)
-                    .task(id: model.refreshID) {
-                        await vm.monitor(item, on: connection)
-                    }
+                let services = model.page == .dashboard ? model.sections.serviceSummary : model.sections.services
+                let row = services.records.value?.first { $0.id == item.id }
+                if row == nil && services.records.value != nil && services.records.error == nil {
+                    title(item.name, item.symbol)
+                    Notice(text: tr("The service is unavailable."))
+                } else {
+                    serviceInfo(row ?? vm.unit.value?.service ?? item, list: services)
+                        .onChange(of: vm.unit.updated) {
+                            if let unit = vm.unit.value?.service, unit.id == item.id { services.updateFromInspector(unit) }
+                        }
+                        .task(id: model.refreshID) {
+                            await vm.monitor(item, on: connection)
+                        }
+                }
             case .container(let item):
-                containerInfo(vm.current.value ?? item)
-                    .task(id: model.refreshID) {
-                        await vm.monitor(item, on: connection)
-                    }
+                let containers = model.sections.docker.containers
+                if let row = containers.value?.first(where: { $0.id == item.id }) {
+                    containerInfo(row)
+                } else if containers.loading && containers.value == nil {
+                    ProgressView(tr("Loading…"))
+                } else {
+                    title(item.name, "cube")
+                    Notice(text: containers.error ?? tr("The container no longer exists."))
+                }
             case .process(let item):
                 let row = vm.process.value ?? item
-                title(row.name, "waveform.path.ecg", status: row.state)
+                title(row.name, "waveform.path.ecg", status: .init(row.state, .neutral))
                 fields([("PID", String(row.id)), (tr("User"), row.user), ("CPU", Format.percent(row.cpu)),
                         (tr("Memory"), Format.bytes(row.memory))])
                 if let error = vm.process.error { Notice(text: error) }
                 if item.id > 1 {
                     Button(tr("Terminate Process")) {
                         model.propose {
-                            let check = try Debian.verifyProcess(item.id)
-                            return RemoteChange(title: tr("Terminate \(item.name)?"), detail: "PID \(item.id) · SIGTERM",
-                                                command: try Debian.terminate(item.id), destructive: true,
-                                                processCheck: (check, item))
+                            try model.sections.processes.termination(of: item)
+                                .requiring { [weak process = vm.process] in process != nil && process?.error == nil }
                         }
-                    }.buttonStyle(ActionStyle(destructive: true)).disabled(vm.process.error != nil)
+                    }.buttonStyle(ActionStyle(destructive: true))
+                    .disabled(vm.process.error != nil || !model.sections.processes.canTerminate(item))
                     .task(id: model.refreshID) {
                         await vm.monitor(item, on: connection)
                     }
                 }
-            case .details(let name, let symbol, let values):
-                title(name, symbol)
+            case .details(let name, let symbol, _, let status, let values):
+                title(name, symbol, status: status?())
                 fields(values())
             case nil:
-                title(connection.server.name, "server.rack", status: tr("Connected"), active: true)
+                title(connection.server.name, "server.rack", status: .init(tr("Connected"), .active))
                 fields([(tr("Address"), connection.server.address), (tr("OS"), latest?.os ?? "—"), (tr("Kernel"), latest?.kernel ?? "—"),
                         (tr("Uptime"), latest.map { Format.uptime($0.uptime) } ?? "—"), ("CPU", Format.percent(latest?.cpu)),
                         (tr("Memory"), Format.percent(latest?.memoryPercent)), (tr("Disk"), Format.percent(latest?.diskPercent))])
@@ -69,12 +83,14 @@ private struct InspectorContents: View {
         }.frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
-    private func title(_ text: String, _ icon: String, status: String? = nil, active: Bool = false) -> some View {
-        HStack(spacing: 9) {
+    private func title(_ text: String, _ icon: String, status: StatusPresentation? = nil,
+                       health: StatusPresentation? = nil) -> some View {
+        HStack(spacing: Spacing.compact) {
             Glyph(name: icon, color: Palette.symbol)
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 Text(text).font(.dialogTitle).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
-                if let status { StateLabel(text: status, color: active ? Palette.green : Palette.muted) }
+                if let status { StateLabel(status) }
+                if let health { StateLabel(health).font(.detailText) }
             }
             Spacer(minLength: 0)
             IconButton("sidebar.right", tr("Hide Inspector")) { model.inspectorVisible = false }
@@ -85,7 +101,7 @@ private struct InspectorContents: View {
         VStack(spacing: 0) {
             ForEach(values.indices, id: \.self) { i in
                 let field = values[i]
-                Palette.grid.frame(height: 1)
+                Hairline()
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
                     Text(field.0).foregroundStyle(Palette.muted).frame(width: 87, alignment: .leading)
                     Text(field.1.isEmpty ? "—" : field.1).textSelection(.enabled).monospacedDigit()
@@ -96,42 +112,42 @@ private struct InspectorContents: View {
         }
     }
 
-    @ViewBuilder private func serviceInfo(_ item: ServiceRow) -> some View {
+    @ViewBuilder private func serviceInfo(_ item: ServiceRow, list: ServicesViewModel) -> some View {
         let f = vm.unit.value?.fields ?? [:]
         let ram = f["MemoryCurrent"].flatMap(Double.init).flatMap { $0 >= 0 && $0 < 1e19 ? Format.bytes($0) : nil }
-        let elapsed = item.changedAt.flatMap { start in latest.map { Format.elapsed($0.uptime - start) } }
-        title(item.name, item.symbol, status: item.status, active: item.running)
-        fields([(tr("Service"), item.id), (tr("Start at boot"), Format.unitState(f["UnitFileState"] ?? "—")),
-                (tr("Time in state"), elapsed ?? "—"), ("PID", f["MainPID"] ?? "—"), (tr("Memory"), ram ?? "—"),
+        title(item.name, item.symbol, status: item.displayStatus)
+        fields([(tr("Service"), item.id), (tr("Start at boot"), item.bootTitle),
+                (tr("Time in state"), item.elapsed(at: latest?.uptime)), ("PID", f["MainPID"] ?? "—"), (tr("Memory"), ram ?? "—"),
                 ("CPU · PID", Format.percent(f["CPU"].flatMap(Double.init)))])
         if let message = vm.unit.error { Notice(text: message) }
         HStack(spacing: Spacing.small) {
             ForEach(Debian.ServiceAction.allCases.filter { item.supports($0) }) { action in
                 Button(action.label) {
-                    model.propose {
-                        RemoteChange(title: "\(action.label) \(item.id)?", detail: tr("This may interrupt related applications."),
-                                     command: try action.command(for: item.id), destructive: action != .start)
-                    }
-                }.buttonStyle(ActionStyle(primary: action != .stop))
+                    model.propose { try vm.serviceChange(action, for: item, in: list) }
+                }.buttonStyle(ActionStyle(primary: action != .stop)).disabled(!list.canRun(action, for: item))
             }
         }.disabled(model.changing || vm.unit.error != nil)
         RecentLogs(connection: connection, source: .journal(item.id))
     }
 
     @ViewBuilder private func containerInfo(_ item: ContainerRow) -> some View {
+        let docker = model.sections.docker
+        let current: @MainActor () -> Bool = { [weak docker] in docker?.isCurrent(item) == true }
         let samples = model.dockerHistory.samples(for: item.id)
         let running = item.state == "running"
-        title(item.name, "cube", status: item.stateTitle, active: running)
-        fields([(tr("Image"), item.image), (tr("Status"), item.statusTitle), (tr("Ports"), item.ports),
+        title(item.name, "cube", status: item.displayStatus, health: item.healthStatus)
+        fields([(tr("Image"), item.image), (tr("Status"), item.runtimeTitle), (tr("Ports"), item.ports),
                 (tr("Memory"), samples.last?.ram ?? "—"), (tr("Network"), samples.last?.network ?? "—"),
                 (tr("Disk"), samples.last?.disk ?? "—")])
-        if let message = vm.current.error ?? model.dockerHistory.error { Notice(text: message) }
+        if let message = docker.containers.error ?? model.dockerHistory.error { Notice(text: message) }
         if running { ResourceGraphs(samples: samples, height: 46) }
         HStack {
-            ContainerControls(item: item)
+            ContainerControls(item: item, isAvailable: current)
             Spacer()
-            Button(tr("Terminal")) { model.openShell(in: item) }.buttonStyle(ActionStyle(primary: true)).disabled(!running)
-        }.disabled(vm.current.error != nil)
+            Button(tr("Terminal")) {
+                if current() { model.openShell(in: item) }
+            }.buttonStyle(ActionStyle(primary: true)).disabled(!running)
+        }.disabled(!current())
         RecentLogs(connection: connection, source: .container(id: item.id, name: item.name))
     }
 }
@@ -144,9 +160,9 @@ private struct RecentLogs: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Palette.grid.frame(height: 1)
+            Hairline()
             HStack {
-                Text(tr("Recent Logs")).font(.headline)
+                Text(tr("Recent Logs")).font(.groupHeading)
                 Spacer()
                 Button(tr("View All →")) { model.openLogs(source) }.buttonStyle(.plain).foregroundStyle(Palette.accent)
             }
@@ -161,7 +177,7 @@ private struct RecentLogs: View {
                         Text(row.message).lineLimit(4).textSelection(.enabled)
                             .foregroundStyle((row.priority ?? 7) <= 3 ? Palette.red : Palette.text)
                     }.font(.codeDetail)
-                    Palette.grid.frame(height: 1)
+                    Hairline()
                 }
             } else { ProgressView().controlSize(.small) }
         }.task(id: model.refreshID) {

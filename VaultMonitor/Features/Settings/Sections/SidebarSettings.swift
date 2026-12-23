@@ -15,28 +15,30 @@ enum SidebarPreferences {
 
 struct SidebarSettings: View {
     @AppStorage(Preferences.sidebarKey) private var hidden = ""
+    private let pages = SidebarPreferences.pages + [.servers]
+
     var body: some View {
         SettingsGroup(title: tr("Visible sections"), detail: tr("Hidden sections remain available from the Server menu. Shortcuts stay the same.")) {
-            LazyVGrid(columns: [.init(.flexible(), alignment: .leading), .init(.flexible(), alignment: .leading)], spacing: 11) {
-                ForEach(SidebarPreferences.pages + [.servers]) { page in
-                    row(page.rawValue, page.title, page.symbol)
+            ForEach(0..<((pages.count + 1) / 2), id: \.self) { index in
+                HStack(spacing: Spacing.section) {
+                    row(pages[index * 2])
+                    if index * 2 + 1 < pages.count {
+                        row(pages[index * 2 + 1])
+                    } else {
+                        Color.clear.frame(height: 0)
+                    }
                 }
             }
-            Divider()
-            HStack {
-                Spacer()
-                Button(tr("Show all")) { hidden = "" }.buttonStyle(ActionStyle())
-                    .disabled(Page.allCases.allSatisfy { SidebarPreferences.visible($0.rawValue, in: hidden) })
-            }
+            Button(tr("Show all")) { hidden = "" }.buttonStyle(ActionStyle())
+                .disabled(pages.allSatisfy { SidebarPreferences.visible($0.rawValue, in: hidden) })
+                .frame(maxWidth: .infinity, minHeight: LayoutMetrics.settingsRowHeight.upperBound, alignment: .trailing)
         }
     }
-    private func row(_ id: String, _ title: String, _ icon: String) -> some View {
-        Toggle(isOn: Binding(get: { SidebarPreferences.visible(id, in: hidden) },
-                             set: { hidden = SidebarPreferences.updating(hidden, id: id, visible: $0) })) {
-            HStack(spacing: Spacing.small) {
-                Image(systemName: icon).foregroundStyle(Palette.accent).frame(width: 19)
-                Text(title)
-            }
-        }.toggleStyle(.checkbox)
+
+    private func row(_ page: Page) -> some View {
+        let visible = Binding(get: { SidebarPreferences.visible(page.rawValue, in: hidden) },
+                              set: { hidden = SidebarPreferences.updating(hidden, id: page.rawValue, visible: $0) })
+        return SettingsToggle(title: page.title, symbol: page.symbol, isOn: visible)
+            .frame(maxWidth: .infinity)
     }
 }

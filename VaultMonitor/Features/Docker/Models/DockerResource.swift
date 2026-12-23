@@ -55,7 +55,9 @@ enum DockerSection: String, CaseIterable, Identifiable {
 
 struct DockerResource: Identifiable, Sendable {
     let name, reference, subtitle, detail: String
-    var id: String { reference + "|" + name }
+    // A tag may point to a different image after a pull.
+    var imageID: String? = nil
+    var id: String { reference + "|" + name + (imageID.map { "|" + $0 } ?? "") }
 
     static func parse(_ output: String, section: DockerSection) throws -> [Self] {
         var seen = Set<String>()
@@ -69,7 +71,8 @@ struct DockerResource: Identifiable, Sendable {
             case .images:
                 let repo = field("Repository"), tag = field("Tag")
                 let ref = repo == "<none>" || tag == "<none>" ? id : "\(repo):\(tag)"
-                resource = Self(name: ref, reference: ref, subtitle: field("CreatedSince"), detail: field("Size"))
+                resource = Self(name: ref, reference: ref, subtitle: field("CreatedSince"), detail: field("Size"),
+                                imageID: id.isEmpty ? nil : id)
             case .volumes:
                 resource = Self(name: name, reference: name, subtitle: field("Driver"), detail: field("Scope"))
             case .networks:

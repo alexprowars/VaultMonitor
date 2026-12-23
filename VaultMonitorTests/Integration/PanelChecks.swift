@@ -36,8 +36,26 @@ extension ConnectionTests {
         let kvm = try ServerSoftware("ID=debian\nVERSION_ID=13\ntool=x86-64\ntool=kvm\npkg=libvirt-daemon-system\npkg=python3-libvirt\npkg=python3\nVM_SOFTWARE_END")
         for section in VMSection.allCases {
             let vm = VMViewModel()
-            vm.section = section
-            try await panel(VMView(connection: connection, vm: vm), loading: vm.feed, installing: kvm)
+            vm.navigate(to: section)
+            try await panel(VMView(connection: connection, vm: vm), loading: vm.feed, installing: kvm) {
+                if section == .processor {
+                    try await self.waitUntil("VM processor settings") { vm.processor != nil }
+                    let running = try XCTUnwrap(vm.current)
+                    let stopped = try XCTUnwrap(vm.feed.value?.machines.first(where: { $0.off }))
+                    XCTAssertEqual(vm.processor?.report.editable, false)
+                    XCTAssertEqual(vm.processor?.draft.id, running.id)
+                    vm.navigate(to: .processor, guestID: stopped.id)
+                    try await self.waitUntil("Switch VM in settings") { vm.processor?.draft.id == stopped.id }
+                    let edit = try XCTUnwrap(vm.processor)
+                    XCTAssertTrue(edit.report.editable)
+                    XCTAssertFalse(edit.dirty)
+                    XCTAssertEqual(edit.draft.cpu, stopped.cpu)
+                    XCTAssertEqual(edit.draft.memory, stopped.memory)
+                    vm.navigate(to: .processor, guestID: running.id)
+                    try await self.waitUntil("Switch back to running VM") { vm.processor?.draft.id == running.id }
+                    XCTAssertEqual(vm.processor?.report.editable, false)
+                }
+            }
             XCTAssertEqual(vm.current?.name, "debian-build", vm.feed.error ?? "")
             XCTAssertEqual(vm.poolID, "pool")
             if [.machines, .console, .images, .templates, .shares, .usb, .pci, .agent].contains(section) {

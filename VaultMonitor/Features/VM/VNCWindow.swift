@@ -354,7 +354,7 @@ private struct VNCContent: View {
     private var clipboardPanel: some View {
         let clipboard = viewer.clipboard
         return VStack(alignment: .leading, spacing: Spacing.row) {
-            Label(tr("Clipboard"), systemImage: "clipboard").font(.headline)
+            Label(tr("Clipboard"), systemImage: "clipboard").font(.groupHeading)
             if clipboard.available {
                 Toggle(tr("Sync text while this window is active"),
                        isOn: Binding(get: { clipboard.automatic }, set: clipboard.sync))
@@ -366,7 +366,7 @@ private struct VNCContent: View {
                         .disabled(!clipboard.canCopy)
                 }
             } else {
-                Text(tr("Shut down the VM, enable VNC clipboard in Console, then start the VM."))
+                Text(tr("Shut down the VM, enable VNC clipboard in VM settings → Display, then start the VM."))
                 Text(tr("Requires a guest desktop with the SPICE agent. On Debian or Ubuntu, install spice-vdagent inside the VM."))
                     .foregroundStyle(Palette.muted)
             }
@@ -376,7 +376,7 @@ private struct VNCContent: View {
             Button(tr("Type one line")) {
                 if viewer.typeLine() { showingClipboard = false }
             }.buttonStyle(ActionStyle())
-            if let notice = clipboard.notice { Text(notice).font(.callout).foregroundStyle(Palette.muted) }
+            if let notice = clipboard.notice { Text(notice).font(.panelText).foregroundStyle(Palette.muted) }
         }.fixedSize(horizontal: false, vertical: true).padding(Spacing.section).frame(width: 350)
     }
 
@@ -392,7 +392,7 @@ private struct VNCContent: View {
                 .multilineTextAlignment(.center).foregroundStyle(Palette.muted)
             Button(tr("Close"), action: close).buttonStyle(ActionStyle())
         case .retrying(let number, let seconds, let reason):
-            Image(systemName: "arrow.triangle.2.circlepath").font(.title).foregroundStyle(Palette.accent)
+            Image(systemName: "arrow.triangle.2.circlepath").font(.featureSymbol).foregroundStyle(Palette.accent)
             Text(tr("Reconnecting VNC") + " · \(number) / \(VNCRetries.delays.count)").font(.dialogTitle)
             Text(reason).foregroundStyle(Palette.muted).multilineTextAlignment(.center).lineLimit(3)
             Text(tr("Next attempt") + " · \(seconds) " + tr("sec")).monospacedDigit()

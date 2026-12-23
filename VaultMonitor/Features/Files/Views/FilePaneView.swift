@@ -10,6 +10,8 @@ struct FilePaneView: View {
     @State private var properties: FileEntry?
     @State private var action: FileOperation = .file
     @State private var editing = false
+    @State private var removing = false
+    @State private var created: OpenDocument?
     @State private var input = ""
     @State private var targets: [FileEntry] = []
     private var browser: FileBrowser { model.files }
@@ -59,7 +61,9 @@ struct FilePaneView: View {
                     NSHostingMenu(rootView: commands(items))
                 }
                 .overlay {
-                    if rows.isEmpty && !tab.loading { Text(tr("No entries")).foregroundStyle(Palette.muted).allowsHitTesting(false) }
+                    if rows.isEmpty && !tab.loading {
+                        PanelMessage(message: tab.query.isEmpty ? tr("No entries") : tr("No matches")).allowsHitTesting(false)
+                    }
                 }
             }
             HStack(spacing: 3) {
@@ -72,19 +76,22 @@ struct FilePaneView: View {
                     .disabled(selected.count != 1 || browser.busy)
                 IconButton("pencil", tr("Rename")) { prompt(.rename, selected) }.disabled(selected.count != 1 || browser.busy)
                 IconButton("trash", tr("Delete")) { prompt(.remove, selected) }.disabled(selected.isEmpty || browser.busy)
-            }.font(.caption).foregroundStyle(Palette.muted)
+            }.font(.detailText).foregroundStyle(Palette.muted)
         }
         .padding(Spacing.control).frame(maxWidth: .infinity, maxHeight: .infinity).panel()
         .task(id: tab.request) { await tab.load(session) }
         .sheet(item: $properties) { item in FileAccessEditor(item: item, connection: session) }
-        .alert(action.title, isPresented: $editing) {
-            if action != .remove { TextField(action.title, text: $input) }
+        .sheet(isPresented: $editing, onDismiss: openCreatedFile) {
+            FileNameEditor(operation: action, items: targets, folder: tab.path, session: session,
+                           original: input, name: input) { created = $0 }
+        }
+        .alert(tr("Delete"), isPresented: $removing) {
             Button(tr("Cancel"), role: .cancel) {}
-            Button(action == .remove ? tr("Delete") : tr("Save"), role: action == .remove ? .destructive : nil) {
-                browser.perform(action, items: targets, name: input, folder: tab.path, session: session)
+            Button(tr("Delete"), role: .destructive) {
+                browser.perform(.remove, items: targets, name: "", folder: tab.path, session: session)
             }
         } message: {
-            Text((action == .remove ? (remote ? tr("Delete permanently? Only empty folders can be deleted.") : tr("Move to Trash?")) + "\n" : "") +
+            Text((remote ? tr("Delete permanently? Only empty folders can be deleted.") : tr("Move to Trash?")) + "\n" +
                 (targets.isEmpty ? tab.path : targets.prefix(5).map(\.path).joined(separator: "\n")) +
                 (targets.count > 5 ? "\n…" : ""))
         }
@@ -100,7 +107,7 @@ struct FilePaneView: View {
                                 Button((item.path as NSString).lastPathComponent) { pane.current = item }
                                     .lineLimit(1).frame(maxWidth: 140).help(item.path)
                                 if pane.tabs.count > 1 {
-                                    Button { pane.close(item) } label: { Image(systemName: "xmark").font(.caption2) }
+                                    Button { pane.close(item) } label: { Image(systemName: "xmark").font(.detailLabel) }
                                 }
                             }.buttonStyle(.plain).padding(.horizontal, 9).frame(height: 26)
                             .foregroundStyle(item === tab ? Palette.text : Palette.muted)
@@ -202,9 +209,57 @@ struct FilePaneView: View {
         targets = items
         input = (items.first?.name ?? "") + (operation == .symlink ? ".link" : "")
         if let archive = operation.archive { input = archive.suggested(items) }
-        editing = true
+        if operation == .remove { removing = true } else { editing = true }
     }
 
+    private func openCreatedFile() {
+        defer { created = nil }
+        guard let created, model.session === connection, !model.access.locked, browser.editor == nil else { return }
+        browser.editor = DocumentDraft(created)
+    }
+
+}
+
+private struct FileNameEditor: View {
+    let operation: FileOperation
+    let items: [FileEntry]
+    let folder: String
+    let session: SSHSession?
+    let original: String
+    @State var name: String
+    let saved: (OpenDocument?) -> Void
+    @Environment(Workspace.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var submitted = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let browser = model.files
+        let context = (session?.server.name ?? tr("This Mac")) + " · " + (items.first?.path ?? folder)
+        EditorSheet(title: operation.title, symbol: operation == .folder ? "folder.badge.plus" : "doc",
+                    context: context, width: LayoutMetrics.promptWidth, height: 282, dirty: name != original,
+                    message: submitted ? browser.notice : nil) {
+            Field(label: tr("Name")) {
+                TextField(tr("Name"), text: $name).formField().focused($focused)
+            }
+            if items.count > 1 {
+                Text(items.dropFirst().prefix(4).map(\.path).joined(separator: "\n") + (items.count > 5 ? "\n…" : ""))
+                    .font(.detailText).foregroundStyle(Palette.muted)
+            }
+        } actions: {
+            if browser.busy { ProgressView().controlSize(.small) }
+            Button(tr("Save")) {
+                guard !model.access.locked, session == nil || model.session === session else { return }
+                submitted = true
+                browser.perform(operation, items: items, name: name, folder: folder, session: session) { document in
+                    saved(document)
+                    dismiss()
+                }
+            }.buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction).disabled(name.isEmpty)
+        }
+        .disabled(browser.busy).interactiveDismissDisabled(browser.busy || name != original)
+        .onAppear { focused = true }
+    }
 }
 
 struct FileLocationBar: View {

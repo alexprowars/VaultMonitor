@@ -17,7 +17,7 @@ struct ProcessorStrip: View {
                             let level = core.percent ?? 0
                             RoundedRectangle(cornerRadius: 2).fill(Palette.track).frame(maxWidth: 22)
                                 .overlay(alignment: .bottom) {
-                                    RoundedRectangle(cornerRadius: 2).fill(level > 85 ? Palette.amber : Palette.accent)
+                                    RoundedRectangle(cornerRadius: 2).fill(level > 85 ? Palette.amber : Palette.Chart.cpu)
                                         .frame(height: max(1, 16 * level / 100))
                                 }.help("CPU \(core.id) · \(Format.percent(core.percent))")
                         }
@@ -27,13 +27,13 @@ struct ProcessorStrip: View {
             }.buttonStyle(.plain)
             .popover(isPresented: $showCores) {
                 VStack(alignment: .leading, spacing: Spacing.row) {
-                    Text(tr("Logical CPU usage")).font(.headline)
+                    Text(tr("Logical CPU usage")).font(.groupHeading)
                     ScrollView {
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
                             ForEach(sample.coreUsage) { core in
                                 HStack {
                                     Text("CPU \(core.id)").frame(width: 56, alignment: .leading)
-                                    ProgressView(value: (core.percent ?? 0) / 100)
+                                    ProgressView(value: (core.percent ?? 0) / 100).tint(Palette.Chart.cpu)
                                     Text(Format.percent(core.percent)).monospacedDigit().frame(width: 55, alignment: .trailing)
                                 }.font(.detailText)
                             }

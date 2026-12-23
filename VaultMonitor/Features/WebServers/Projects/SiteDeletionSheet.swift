@@ -26,7 +26,7 @@ struct SiteDeletionSheet: View {
             }
             if let issue = vm.issue { Notice(text: issue) }
             HStack {
-                Button(tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(ActionStyle())
+                DraftCancel(dirty: !vm.selected.isEmpty || !vm.confirmation.isEmpty)
                 Spacer()
                 Button(tr("Delete site…"), role: .destructive) { vm.review(site) }
                     .buttonStyle(ActionStyle(destructive: true)).disabled(!canDelete)
@@ -53,14 +53,14 @@ struct SiteDeletionSheet: View {
         let name = plan.domains.first ?? site.id
         VStack(alignment: .leading, spacing: Spacing.small) {
             Text(plan.domains.isEmpty ? site.id : plan.domains.joined(separator: ", "))
-                .font(.headline).lineLimit(2).textSelection(.enabled)
+                .font(.groupHeading).lineLimit(2).textSelection(.enabled)
             Text(verbatim: site.path + (site.enabled ? "\n→ " + site.linkPath : ""))
                 .font(.codeDetail).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             Text(tr("The Nginx configuration will be saved in Change History before deletion."))
                 .font(.detailText).foregroundStyle(Palette.muted)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(Spacing.row).panel()
         if !plan.items.isEmpty {
-            Text(tr("Also remove")).font(.headline)
+            Text(tr("Also remove")).font(.groupHeading)
             let height = plan.items.reduce(CGFloat(12)) { height, item in
                 let hasNote = item.restriction != nil || item.needsDatabase == true || (item.id == "files" && !plan.workers.isEmpty)
                 return height + 44 + (hasNote ? 18 : 0) + (item.source == nil ? 0 : 18)

@@ -10,8 +10,8 @@ struct ComposeCreator: View {
 
     var body: some View {
         @Bindable var vm = vm
-        VStack(alignment: .leading, spacing: Spacing.panel) {
-            Label(tr("New Compose project"), systemImage: "square.stack.3d.up").font(.dialogTitle)
+        EditorSheet(title: tr("New Compose project"), symbol: "square.stack.3d.up", context: connection.server.name,
+                    dirty: !vm.name.isEmpty || !vm.directory.isEmpty || vm.source != 0 || !vm.imported.isEmpty, message: vm.error) {
             HStack(spacing: Spacing.row) {
                 Field(label: tr("Project name")) {
                     TextField("my-app", text: $vm.name).formField()
@@ -36,17 +36,12 @@ struct ComposeCreator: View {
                 .font(.codeText).lineLimit(1).truncationMode(.middle)
             Text(tr("Review and validate the file before saving. Existing files are never replaced. Start the project separately."))
                 .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-            if let error = vm.error { Notice(text: error) }
-            HStack {
-                Button(tr("Cancel")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
-                Spacer()
-                Button(tr("Open editor")) {
-                    do { vm.editor = try vm.makeDraft(existing: projects.records.value ?? []) }
-                    catch { vm.error = error.localizedDescription }
-                }.buttonStyle(ActionStyle(primary: true)).disabled(vm.name.isEmpty || (vm.source == 2 && vm.imported.isEmpty))
-            }
+        } actions: {
+            Button(tr("Open editor")) {
+                do { vm.editor = try vm.makeDraft(existing: projects.records.value ?? []) }
+                catch { vm.error = error.localizedDescription }
+            }.buttonStyle(ActionStyle(primary: true)).disabled(vm.name.isEmpty || (vm.source == 2 && vm.imported.isEmpty))
         }
-        .sheetBody(width: 570)
         .sheet(item: $vm.editor) { draft in
             DocumentEditor(edit: draft, connection: connection) {
                 guard model.session === connection, case .compose(let project) = draft.check else { return }

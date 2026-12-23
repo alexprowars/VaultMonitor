@@ -10,6 +10,7 @@ struct AgentSettings: View {
             } else {
                 Text(tr("Connect to a server to manage its optional monitoring agent."))
                     .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, Spacing.control)
             }
         }
     }
@@ -26,9 +27,9 @@ private struct AgentPanel: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.control) {
+        VStack(alignment: .leading, spacing: Spacing.compact) {
             content
-        }.task(id: session.id) {
+        }.padding(.vertical, Spacing.compact).task(id: session.id) {
             while !Task.isCancelled, model.session === session, !model.access.locked {
                 if action == nil { await vm.refresh(on: session) }
                 do { try await Task.sleep(for: .seconds(10)) } catch { break }
@@ -36,23 +37,19 @@ private struct AgentPanel: View {
         }.sheet(item: $action) { item in
             if let status = vm.status, let release = vm.release {
                 AgentConfirmation(action: item, current: status, release: release, server: session.server,
-                                  config: status.config) { request in
-                    vm.apply(request, on: session, in: model)
+                                  config: status.config, operation: vm) { request in
+                    vm.apply(request, on: session, in: model) { action = nil }
                 }
             }
         }
     }
 
     @ViewBuilder private var content: some View {
-        HStack(spacing: Spacing.control) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(session.server.name).font(.itemLabel)
-                Text(session.server.address).font(.detailText).foregroundStyle(Palette.muted)
-            }.lineLimit(1).truncationMode(.middle)
-            Spacer()
+        SettingsRow {
+            SettingsLabel(title: session.server.name, detail: session.server.address)
+        } control: {
             if let status = vm.status, vm.readError == nil {
-                StatusDot(color: status.healthy ? Palette.green : status.running || status.state == "failed" ? Palette.amber : Palette.muted)
-                Text(status.label).fixedSize()
+                StateLabel(status.displayStatus).fixedSize()
             }
             if vm.changing != nil || vm.reading && vm.status == nil {
                 ProgressView().controlSize(.small).frame(width: LayoutMetrics.iconButtonSize)
@@ -68,17 +65,17 @@ private struct AgentPanel: View {
                 Notice(text: tr("Managing the agent requires root or sudo."))
             }
             if let release = vm.release {
-                Divider()
+                Hairline()
                 if status.installed {
                     details(status, release)
                     controls(status).disabled(busy || !status.canManage)
                 } else {
                     Text(tr("Keep CPU, memory, disk and network history for the host and VMs. Live SSH monitoring works without the agent."))
                         .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-                    HStack {
-                        button(.install, primary: true).disabled(busy || !status.canManage)
-                        Spacer()
+                    SettingsRow {
                         Text(release.version + " · " + status.arch.uppercased()).foregroundStyle(Palette.muted)
+                    } control: {
+                        button(.install, primary: true).disabled(busy || !status.canManage)
                     }
                 }
             } else {
@@ -93,12 +90,10 @@ private struct AgentPanel: View {
     }
 
     @ViewBuilder private func details(_ status: AgentStatus, _ release: AgentRelease) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("v" + status.version + " · " + status.arch.uppercased())
-                Text(status.enabled ? tr("Autostart on") : tr("Autostart off"))
-            }.foregroundStyle(Palette.muted).font(.detailText)
-            Spacer()
+        SettingsRow {
+            SettingsLabel(title: "v" + status.version + " · " + status.arch.uppercased(),
+                          detail: status.enabled ? tr("Autostart on") : tr("Autostart off"))
+        } control: {
             button(.configure).disabled(busy || !status.canManage)
             if release.canUpdate(status) {
                 button(.update, primary: true).disabled(busy || !status.canManage)
@@ -139,7 +134,7 @@ private struct AgentPanel: View {
     }
 
     @ViewBuilder private func controls(_ status: AgentStatus) -> some View {
-        Divider()
+        Hairline()
         HStack(spacing: Spacing.small) {
             if status.running {
                 button(.stop)

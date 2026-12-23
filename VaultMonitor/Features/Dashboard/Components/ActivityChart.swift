@@ -4,17 +4,18 @@ import SwiftUI
 struct ActivityChart: View {
     let history: [Reading]
     let recent: [MonitorSample]
-    @Binding var minutes: Int
+    @Binding var period: ActivityRange
     let network: Bool
 
-    private struct Sample: Identifiable {
-        var id: Date { date }
-        let date: Date
-        let primary: Double
-        let secondary: Double?
+    private var timeMarks: AxisMarkValues {
+        switch period {
+        case .minute: .stride(by: .second, count: 15)
+        case .fiveMinutes: .stride(by: .minute)
+        case .fifteenMinutes: .stride(by: .minute, count: 3)
+        }
     }
 
-    private func ceiling(for samples: [Sample]) -> Double {
+    private func ceiling(for samples: [ActivitySeries.Sample]) -> Double {
         guard network else { return 100 }
         let peak = samples.map { max($0.primary, $0.secondary ?? 0) }.max() ?? 0
         var limit = 1024.0
@@ -23,62 +24,54 @@ struct ActivityChart: View {
     }
 
     var body: some View {
-        let end = history.last?.date ?? .now
-        let start = end.addingTimeInterval(-Double(minutes * 60))
-        let prior = recent.compactMap { point -> Sample? in
-            guard point.date >= start, point.date < (history.first?.date ?? end),
-                  let value = point[network ? .received : .cpu] else { return nil }
-            return Sample(date: point.date, primary: value, secondary: network ? point[.sent] : nil)
-        }
-        let samples = prior + history.compactMap { reading -> Sample? in
-            guard reading.date >= start, let value = network ? reading.download : reading.cpu else { return nil }
-            return Sample(date: reading.date, primary: value, secondary: network ? reading.upload : nil)
-        }
-        let upper = ceiling(for: samples)
-        VStack(spacing: 7) {
+        let series = ActivitySeries(history: history, recent: recent, period: period, network: network)
+        let upper = ceiling(for: series.samples)
+        let primaryColor = network ? Palette.Chart.received : Palette.Chart.cpu
+        VStack(spacing: Spacing.compact) {
             HStack(spacing: Spacing.small) {
                 Text(network ? tr("Network Throughput") : tr("CPU Usage"))
-                    .font(.system(size: 15, weight: .bold)).tracking(-0.2)
+                    .font(.groupHeading)
                 Spacer(minLength: 0)
                 if network {
-                    legend(tr("Download"), color: Palette.accent)
-                    legend(tr("Upload"), color: Palette.cyan).padding(.leading, 7)
+                    legend(tr("Download"), color: primaryColor)
+                    legend(tr("Upload"), color: Palette.Chart.sent).padding(.leading, Spacing.compact)
                 } else {
                     Menu {
-                        Picker(tr("Chart time range"), selection: $minutes) {
-                            Text(tr("Last minute")).tag(1)
-                            Text(tr("Last 5 min")).tag(5)
+                        Picker(tr("Chart time range"), selection: $period) {
+                            ForEach(ActivityRange.allCases, id: \.self) { range in
+                                Text(range.title).tag(range)
+                            }
                         }
                     } label: {
                         HStack(spacing: 9) {
-                            Text(minutes == 1 ? tr("Last minute") : tr("Last 5 min"))
+                            Text(period.title)
                             Image(systemName: "chevron.down").font(.system(size: 10, weight: .medium))
                         }.font(.panelText).padding(.horizontal, Spacing.control).frame(height: 24).panel(Palette.chrome, radius: 7)
                     }.barMenu().fixedSize().help(tr("Change the time range for both charts"))
                 }
             }.lineLimit(1).minimumScaleFactor(0.78).frame(height: 24)
 
-            Chart(samples) { point in
+            Chart(series.samples) { point in
                 AreaMark(x: .value(tr("Time"), point.date), y: .value(tr("Value"), point.primary))
-                    .foregroundStyle(LinearGradient(colors: [Palette.accent.opacity(0.24), Palette.accent.opacity(0.025)],
+                    .foregroundStyle(LinearGradient(colors: [primaryColor.opacity(0.24), primaryColor.opacity(0.025)],
                                                     startPoint: .top, endPoint: .bottom))
                     .interpolationMethod(.monotone)
                 LineMark(x: .value(tr("Time"), point.date), y: .value(tr("Value"), point.primary),
                          series: .value(tr("Metric"), network ? tr("Download") : "CPU"))
-                    .foregroundStyle(Palette.accent).interpolationMethod(.monotone)
+                    .foregroundStyle(primaryColor).interpolationMethod(.monotone)
                     .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round))
                 if let value = point.secondary {
                     LineMark(x: .value(tr("Time"), point.date), y: .value(tr("Value"), value),
                              series: .value(tr("Metric"), tr("Upload")))
-                        .foregroundStyle(Palette.cyan).interpolationMethod(.monotone)
+                        .foregroundStyle(Palette.Chart.sent).interpolationMethod(.monotone)
                         .lineStyle(StrokeStyle(lineWidth: 1.45, lineCap: .round))
                 }
             }
-            .chartLegend(.hidden).chartXScale(domain: start...end).chartYScale(domain: 0...upper)
+            .chartLegend(.hidden).chartXScale(domain: series.range).chartYScale(domain: 0...upper)
             .chartXAxis {
-                AxisMarks(values: .stride(by: .second, count: minutes == 1 ? 15 : 60)) { _ in
+                AxisMarks(values: timeMarks) { _ in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.75)).foregroundStyle(Palette.grid)
-                    AxisValueLabel(format: minutes == 1 ? .dateTime.minute().second() : .dateTime.hour().minute())
+                    AxisValueLabel(format: period == .minute ? .dateTime.minute().second() : .dateTime.hour().minute())
                         .font(.detailText).foregroundStyle(Palette.symbol)
                 }
             }
@@ -102,6 +95,6 @@ struct ActivityChart: View {
     }
 
     private func legend(_ title: String, color: Color) -> some View {
-        HStack(spacing: 5) { StatusDot(color: color); Text(title).font(.panelText) }
+        HStack(spacing: Spacing.small) { StatusDot(color: color); Text(title).font(.panelText) }
     }
 }

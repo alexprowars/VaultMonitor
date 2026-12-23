@@ -20,6 +20,15 @@ final class SambaConnectionsViewModel {
         }
     }
 
+    func disconnect(_ item: SMBConnection) throws -> RemoteChange {
+        try item.disconnect().requiring(feed) { rows in
+            guard let current = rows.first(where: { $0.id == item.id }) else { return false }
+            return current.canDisconnect && current.session == item.session && current.tree == item.tree &&
+                current.since == item.since && current.user == item.user && current.share == item.share &&
+                current.pid == item.pid && current.address == item.address
+        }
+    }
+
     func monitor(on connection: SSHSession, info: SambaInventory, revision: UUID) async {
         let paths = Dictionary(info.shares.filter(\.directory).map { ($0.name, $0.path) }, uniquingKeysWith: { first, _ in first })
         await feed.poll(every: 5, revision: revision, freshFor: 2) {

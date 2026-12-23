@@ -13,86 +13,47 @@ struct PackagesView: View {
     private var upgradesDisabled: Bool { busy || vm.records.loading || vm.records.error != nil }
 
     var body: some View {
-        VStack(spacing: 15) {
-            HStack(spacing: Spacing.control) {
-                SearchBox(query: $vm.query, hint: tr("Search packages"))
-                Spacer(minLength: 0)
+        let rows = vm.filtered
+        VStack(spacing: Spacing.row) {
+            PanelToolbar {
+                PanelTabs(.primary, selection: $vm.updates,
+                          titles: (tr("Installed · \(String(vm.records.value?.count ?? 0))"), tr("Updates · \(String(vm.updateCount))")),
+                          label: tr("Packages"))
+            } trailing: {
+                if vm.records.loading { ProgressView().controlSize(.small) }
+                ViewThatFits(in: .horizontal) {
+                    Text(tr("From the local APT index")).font(.panelText).fixedSize()
+                    Image(systemName: "info.circle").help(tr("From the local APT index"))
+                }.foregroundStyle(Palette.muted)
+                SearchBox(query: $vm.query, hint: tr("Search packages")).frame(minWidth: 180, maxWidth: 250).disabled(busy)
+            }
+            PanelToolbar {
                 if let plan = model.sections.inventory?.plan(for: .python) {
                     InstallSoftwareButton(plan: plan, label: plan.title)
                         .help(tr("Repositories"))
                 } else {
-                    Button(tr("Repositories")) { repositories = true }.buttonStyle(ActionStyle())
+                    Button(tr("Repositories")) { repositories = true }.buttonStyle(ActionStyle()).fixedSize()
                 }
-                Button { action = .refresh } label: { Label(tr("Refresh Index"), systemImage: "arrow.triangle.2.circlepath") }
-                    .buttonStyle(ActionStyle())
+                Button { action = .refresh } label: { Label(tr("Refresh Index"), systemImage: "arrow.clockwise") }
+                    .buttonStyle(ActionStyle()).fixedSize()
+            } trailing: {
                 Button { vm.packageName = ""; installing = true } label: { Label(tr("Install"), systemImage: "plus") }
-                    .buttonStyle(ActionStyle(primary: true))
-            }.disabled(busy)
-            HStack {
-                Picker(tr("Packages"), selection: $vm.updates) {
-                    Text(tr("Installed · \(String(vm.records.value?.count ?? 0))")).tag(false)
-                    Text(tr("Updates · \(String(vm.updateCount))")).tag(true)
-                }.panelTabStyle().frame(width: 350)
-                Spacer(minLength: 0)
-                if vm.records.loading { ProgressView().controlSize(.small) }
-                ViewThatFits(in: .horizontal) {
-                    Text(tr("From the local APT index")).font(.callout).fixedSize()
-                    Image(systemName: "info.circle").help(tr("From the local APT index"))
-                }.foregroundStyle(Palette.muted)
+                    .buttonStyle(ActionStyle(primary: !vm.updates)).fixedSize()
                 if vm.updates {
                     Button { action = vm.upgradeBatch } label: {
                         Label(vm.upgradeLabel, systemImage: "arrow.up.circle")
                     }.buttonStyle(ActionStyle(primary: true)).fixedSize()
-                        .disabled(busy || vm.upgradeBatch == nil)
+                        .disabled(vm.upgradeBatch == nil)
                 }
-            }
-            if let error = vm.records.error { Notice(text: error) }
-            Table(vm.filtered, selection: $vm.selection) {
-                TableColumn(tr("Package")) { row in
-                    HStack(spacing: Spacing.compact) {
-                        if vm.updates {
-                            Toggle(row.name, isOn: Binding(get: { vm.checked.contains(row.id) }, set: { selected in
-                                if selected { vm.checked.insert(row.id) } else { vm.checked.remove(row.id) }
-                            })).labelsHidden().toggleStyle(.checkbox).disabled(upgradesDisabled)
-                        }
-                        Text(verbatim: row.name).lineLimit(1).help(row.name)
-                    }
-                }.width(min: 124, ideal: 160)
-                TableColumn(tr("Version")) { row in
-                    Text(verbatim: row.version).lineLimit(1).truncationMode(.middle).help(row.version)
-                }.width(min: 72, ideal: 124)
-                TableColumn(tr("Architecture"), value: \.architecture).width(94)
-                TableColumn(tr("Update")) { row in
-                    if let update = row.update {
-                        Button { action = .upgrade(row.name) } label: {
-                            Label(update, systemImage: "arrow.up.circle")
-                                .foregroundStyle(Palette.accent).lineLimit(1).truncationMode(.middle)
-                        }.buttonStyle(.plain).help(tr("Upgrade to \(update)"))
-                            .accessibilityLabel(tr("Upgrade \(row.name)") + " · " + update)
-                            .disabled(upgradesDisabled)
-                    } else { Text("—").foregroundStyle(Palette.muted) }
-                }.width(min: 78, ideal: 139)
-                TableColumn("") { row in
-                    HStack(spacing: 0) {
-                        IconButton("point.3.connected.trianglepath.dotted", tr("Dependencies")) { dependencies = row }
-                        IconButton("trash", tr("Remove \(row.name)")) { action = .remove(row.name) }
-                            .disabled(busy)
-                    }
-                }.width(69)
+            }.disabled(busy)
+            let grid = Self.grid
+            RecordList(rows: rows, error: vm.records.error, loading: vm.records.loading, filtered: !vm.query.isEmpty,
+                       emptyMessage: vm.updates ? tr("No updates") : tr("No packages found"),
+                       selected: vm.selection, rowStyle: .singleLine, header: { grid.header }) { row in
+                package(row, grid: grid)
             }
             .onChange(of: vm.selection) {
-                if let row = vm.records.value?.first(where: { $0.id == vm.selection }) {
-                    model.inspect(.details(row.name, "shippingbox", { [(tr("Version"), row.version), (tr("Architecture"), row.architecture),
-                        (tr("Update"), row.update ?? "—")] }))
-                }
-            }
-            .tableStyle(.inset(alternatesRowBackgrounds: true))
-            .scrollContentBackground(.hidden).panel().clipShape(RoundedRectangle(cornerRadius: 14))
-            .overlay {
-                if vm.filtered.isEmpty && vm.records.value != nil {
-                    EmptyMessage(icon: "shippingbox", title: vm.updates && vm.query.isEmpty ? tr("No updates") : tr("No packages found"),
-                                 detail: vm.updates ? tr("Refresh the APT index or check the filter.") : tr("Try a different search."))
-                }
+                if let id = vm.selection { inspect(id) }
             }
         }
         .sheet(isPresented: $repositories) { RepositoriesView(connection:connection) }
@@ -110,12 +71,62 @@ struct PackagesView: View {
                presenting: action) { action in
             Button(tr("Cancel"), role: .cancel) {}
             Button(tr("Run")) {
-                guard !busy else { return }
+                guard !busy, vm.isAvailable(action) else { return }
                 do { model.packageJob = try vm.job(action) }
                 catch { model.error = error.localizedDescription }
             }
         } message: { action in
             Text(confirmation(for: action))
+        }
+    }
+
+    static var grid: RecordGrid {
+        RecordGrid(columns: [
+            .init(tr("Package"), weight: 40, minimum: 146),
+            .init(tr("Version"), weight: 24, minimum: 102),
+            .init(tr("Architecture"), weight: 10, minimum: 92),
+            .init(tr("Update"), weight: 26, minimum: 120)
+        ], actionsWidth: 2 * LayoutMetrics.rowActionSize + Spacing.tight)
+    }
+
+    private func inspect(_ id: String) {
+        guard let row = vm.records.value?.first(where: { $0.id == id }) else { return }
+        model.inspect(.record(row, title: row.name, symbol: "shippingbox", in: vm.records) { package in
+            [(tr("Version"), package.version), (tr("Architecture"), package.architecture), (tr("Update"), package.update ?? "—")]
+        })
+    }
+
+    private func package(_ row: PackageRow, grid: RecordGrid) -> some View {
+        let open = {
+            if vm.selection == row.id { inspect(row.id) } else { vm.selection = row.id }
+        }
+        return grid.row {
+            HStack(spacing: Spacing.small) {
+                if vm.updates {
+                    Toggle(row.name, isOn: Binding(get: { vm.checked.contains(row.id) }, set: { selected in
+                        if selected { vm.checked.insert(row.id) } else { vm.checked.remove(row.id) }
+                    })).labelsHidden().toggleStyle(.checkbox).disabled(upgradesDisabled)
+                }
+                Text(verbatim: row.name).font(.rowTitle).help(row.name).recordLink(open: open)
+            }
+            Text(verbatim: row.version).truncationMode(.middle).help(row.version).recordLink(open: open)
+            Text(verbatim: row.architecture).recordLink(open: open)
+            if let update = row.update {
+                Button { action = .upgrade(row.name) } label: {
+                    Label(update, systemImage: "arrow.up.circle")
+                        .foregroundStyle(Palette.accent).truncationMode(.middle)
+                        .frame(minHeight: LayoutMetrics.rowActionSize)
+                }.buttonStyle(.plain).help(tr("Upgrade to \(update)"))
+                    .accessibilityLabel(tr("Upgrade \(row.name)") + " · " + update)
+                    .disabled(upgradesDisabled)
+            } else { Text("—").foregroundStyle(Palette.muted).recordLink(open: open) }
+        } commands: {
+            HStack(spacing: Spacing.tight) {
+                IconButton("point.3.connected.trianglepath.dotted", tr("Dependencies"), subject: row.name) {
+                    dependencies = vm.records.value?.first { $0.id == row.id }
+                }
+                IconButton("trash", tr("Remove \(row.name)")) { action = .remove(row.name) }.disabled(busy)
+            }
         }
     }
 

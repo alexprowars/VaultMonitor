@@ -1,6 +1,6 @@
 import Foundation
 
-struct PartitionRequest: Encodable {
+struct PartitionRequest: Encodable, Equatable {
     let device, uuid, filesystem, path: String
     let unmount, readOnly: Bool
     var method = "temporary"
@@ -42,7 +42,7 @@ struct PartitionRequest: Encodable {
     }
 }
 
-enum PartitionAction: Identifiable {
+enum PartitionAction: Identifiable, Equatable {
     case unmount(PartitionRequest)
     case start(MountUnit)
 

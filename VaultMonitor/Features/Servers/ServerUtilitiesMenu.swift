@@ -17,7 +17,7 @@ struct RecoveryView: View {
     var body: some View {
         VStack(spacing: Spacing.section) {
             ProgressView()
-            Text(status.reboot ? tr("Waiting for the server to reboot…") : tr("Reconnecting over SSH…")).font(.title2.bold())
+            Text(status.reboot ? tr("Waiting for the server to reboot…") : tr("Reconnecting over SSH…")).font(.dialogTitle)
             Text(server.name + " · " + server.address).foregroundStyle(Palette.muted)
             Text(tr("Attempt") + " \(status.attempt) / \(RecoveryStatus.attempts)").monospacedDigit()
             Button(tr("Cancel")) { model.shutdown() }.buttonStyle(ActionStyle())

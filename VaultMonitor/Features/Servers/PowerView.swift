@@ -15,7 +15,7 @@ struct PowerView: View {
             Text(connection.server.name + " · " + connection.server.address).fontWeight(.semibold)
             if let remaining = vm.remaining {
                 ProgressView(value: Double(remaining), total: Double(vm.seconds))
-                Text(vm.sending ? tr("Sending request…") : tr("\(String(remaining)) sec")).font(.title2.monospacedDigit())
+                Text(vm.sending ? tr("Sending request…") : tr("\(String(remaining)) sec")).font(.countdown)
             } else {
                 Picker(tr("Countdown"), selection: $vm.seconds) {
                     ForEach([10, 30, 60, 120], id: \.self) { Text(tr("\(String($0)) sec")).tag($0) }
@@ -26,8 +26,8 @@ struct PowerView: View {
                 .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             if let issue = vm.issue { Notice(text: issue) }
             HStack {
-                Spacer()
                 Button(tr("Cancel")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction).disabled(vm.sending)
+                Spacer()
                 if vm.remaining == nil {
                     Button(action.title) { confirm = true }.buttonStyle(ActionStyle(destructive: true)).disabled(model.changing)
                 }

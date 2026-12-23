@@ -17,6 +17,14 @@ final class ProcessesViewModel {
     }
     var collapsed = Set<Int>()
 
+    func sortBy(_ column: KeyPathComparator<ProcessRow>) {
+        var next = column
+        if let current = sort.first, current.keyPath == column.keyPath {
+            next.order = current.order == .forward ? .reverse : .forward
+        }
+        sort = [next]
+    }
+
     var filtered: [ProcessRow] {
         let rows = records.value ?? []
         if tree { return ProcessRow.tree(rows.sorted(using: sort), collapsed: collapsed, query: query) }
@@ -35,9 +43,16 @@ final class ProcessesViewModel {
         }
     }
 
+    func canTerminate(_ row: ProcessRow) -> Bool {
+        row.id > 1 && records.error == nil && records.value?.contains {
+            $0.id == row.id && $0.name == row.name && $0.user == row.user
+        } == true
+    }
+
     func termination(of row: ProcessRow) throws -> RemoteChange {
-        RemoteChange(title: tr("Terminate Process"), detail: row.name,
+        RemoteChange(title: tr("Terminate \(row.name)?"), detail: "PID \(row.id) · SIGTERM",
                      command: try Debian.terminate(row.id), destructive: true,
                      processCheck: (try Debian.verifyProcess(row.id), row), timeout: 20)
+            .requiring { [weak self] in self?.canTerminate(row) == true }
     }
 }

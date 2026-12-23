@@ -92,6 +92,21 @@ final class DockerTests: XCTestCase {
         XCTAssertTrue(data.contains("\"stamp\":\"123\""))
     }
 
+    func testPublishedPortLinkTargets() throws {
+        let server = Server(name: "Vault", host: "debian.example", user: "alice")
+        let http = try XCTUnwrap(PublishedPort.parse("0.0.0.0:1234->8080/tcp").first)
+        XCTAssertEqual(http.preferredAddress(server)?.absoluteString, "http://debian.example:1234/")
+        XCTAssertEqual(http.address(server, secure: true)?.scheme, "https")
+        for spec in ["0.0.0.0:8443->443/tcp", "[::]:443->8443/tcp"] {
+            let port = try XCTUnwrap(PublishedPort.parse(spec).first)
+            XCTAssertEqual(port.preferredAddress(server)?.scheme, "https")
+            XCTAssertEqual(port.address(server, secure: false)?.scheme, "http")
+        }
+        let local = try XCTUnwrap(PublishedPort.parse("127.0.0.1:8000->80/tcp").first)
+        XCTAssertNil(local.preferredAddress(server))
+        XCTAssertEqual(local.preferredAddress(Server(name: "Local", host: "localhost", user: "alice"))?.host, "localhost")
+    }
+
     func testPublishedPortsAndLimits() throws {
         let ports = PublishedPort.parse("80/tcp, 0.0.0.0:8080->80/tcp, [::]:8080->80/tcp, 127.0.0.1:8082-8083->81-82/tcp, 0.0.0.0:53->53/udp")
         XCTAssertEqual(ports.map(\.host),[8080,8082,8083])

@@ -14,10 +14,11 @@ struct SiteIdentity: Decodable, Sendable {
     let status, milliseconds: Int?
     let failure: String?
 
-    var days: Int? {
+    var expiryDate: Date? {
         guard let expires, (0...253402300799).contains(expires) else { return nil }
-        return Int(floor((expires - Date.now.timeIntervalSince1970) / 86400))
+        return Date(timeIntervalSince1970: expires)
     }
+    var days: Int? { Certificate.daysRemaining(until: expiryDate) }
 
     var runtimeName: String {
         if let pool { return "PHP " + pool.version }
@@ -30,9 +31,9 @@ struct SiteIdentity: Decodable, Sendable {
         }
     }
 
-    var certificateStatus: String {
-        guard let days else { return tls ? tr("Unknown") : "—" }
-        return days < 0 ? tr("Expired") : tr("\(String(days)) days")
+    var certificateStatus: StatusPresentation? {
+        guard tls || expiryDate != nil else { return nil }
+        return .certificate(days: days)
     }
 
     var response: String {
@@ -81,6 +82,16 @@ struct SiteRow: Identifiable, Sendable {
         case "skipped": return tr("Not checked")
         default: return tr("Enabled")
         }
+    }
+
+    var displayStatus: StatusPresentation {
+        if site.issue != nil || info == nil { return .init(status, .warning) }
+        guard site.enabled else { return .enabled(false) }
+        if failed { return .init(status, .failure) }
+        if let code = info?.status {
+            return .init(status, code >= 400 ? .warning : code >= 300 ? .informational : .active)
+        }
+        return .init(status, info?.failure == "skipped" ? .unknown : .neutral)
     }
 
     var failed: Bool {

@@ -1,9 +1,22 @@
 import Foundation
 
-struct Certificate: Identifiable, Sendable {
+struct Certificate: Identifiable, Sendable, Equatable {
+    enum Input: Sendable { case domains, email, terms }
+    typealias Issue = FormIssue<Input>
+
     let id, domains, path, key, keyType: String
     let expires: Date?
     let serial: String
+
+    static func daysRemaining(until expiry: Date?, now: Date = .now) -> Int? {
+        guard let expiry else { return nil }
+        return Int(exactly: floor(expiry.timeIntervalSince(now) / 86_400))
+    }
+
+    var displayStatus: StatusPresentation {
+        .certificate(days: Self.daysRemaining(until: expires))
+    }
+
     private static let certbot = "PATH=\"$PATH:/snap/bin\" LC_ALL=C certbot"
     static let command = certbot + " certificates --non-interactive"
     static func parse(_ output: String) -> [Self] {
@@ -52,15 +65,24 @@ struct Certificate: Identifiable, Sendable {
 
     static func issue(_ hosts: String, email: String, accepted: Bool) throws -> RemoteChange {
         let names = hosts.split(whereSeparator: { $0 == "," || $0.isWhitespace }).map(String.init)
-        guard accepted, !names.isEmpty, names.count <= 100,
-              email.wholeMatch(of: /[A-Za-z0-9_+.-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}/) != nil,
+        guard (1...100).contains(names.count) else { throw Issue(.domains, tr("Enter between 1 and 100 domains.")) }
+        try Issue.check(.domains) { try names.forEach(SiteName.domain) }
+        guard email.wholeMatch(of: /[A-Za-z0-9_+.-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}/) != nil,
               !email.hasPrefix("-"), email.count < 255 else {
-            throw Failure(tr("Enter domains and a valid email address, then accept the terms."))
+            throw Issue(.email, tr("Enter a valid email address."))
         }
-        try names.forEach(SiteName.domain)
+        guard accepted else { throw Issue(.terms, tr("Accept the Let’s Encrypt terms to continue.")) }
         let args = names.map { "-d " + $0 }.joined(separator: " ")
         return RemoteChange(title: tr("Request a certificate?"), detail: "Let’s Encrypt · Nginx\n" + names.joined(separator: ", ") + "\n" + email,
             command: certbot + " certonly --nginx --non-interactive --agree-tos -m \(email) \(args)",
             success: tr("Certbot finished."), showOutput: true, timeout: 600)
+    }
+}
+
+extension StatusPresentation {
+    static func certificate(days: Int?) -> Self {
+        guard let days else { return .init(tr("Unknown"), .unknown) }
+        if days < 0 { return .init(tr("Expired"), .failure) }
+        return .init(tr("\(days) days"), days <= 30 ? .warning : .healthy)
     }
 }

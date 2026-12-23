@@ -19,6 +19,106 @@ final class DashboardTests: XCTestCase {
     disk 10240 5120
     """
 
+    func testAgentSamplesCoverAllDashboardRangesBetweenMinuteBoundaries() throws {
+        let end = Date(timeIntervalSince1970: 12_000)
+        let first = try Reading(baseline + "\nuptime 43200", date: end)
+        let server = end.addingTimeInterval(-3600)
+        let points = stride(from: 1004, through: 44, by: -60).map { seconds -> MonitorSample in
+            let age = Double(seconds)
+            return MonitorSample(date: server.addingTimeInterval(-age), segment: 7,
+                                 values: [age / 20, nil, nil, nil, nil, age * 10, age * 2, nil, nil])
+        }
+        let history = MonitorHistory(now: 8_400_000, step: 60_000, points: points)
+        let recent = history.tail(before: end, uptime: first.uptime, received: end)
+        XCTAssertEqual(recent.first?.date, end.addingTimeInterval(-944))
+        XCTAssertEqual(ActivityRange.allCases.map(\.rawValue), [1, 5, 15])
+        for period in ActivityRange.allCases {
+            let cpu = ActivitySeries(history: [first], recent: recent, period: period, network: false)
+            let net = ActivitySeries(history: [first], recent: recent, period: period, network: true)
+            XCTAssertEqual(cpu.range, end.addingTimeInterval(-period.duration)...end)
+            XCTAssertEqual(cpu.samples.first?.date, cpu.range.lowerBound)
+            XCTAssertEqual(net.samples.map(\.date), cpu.samples.map(\.date))
+            XCTAssertEqual(try XCTUnwrap(cpu.samples.first?.primary), period.duration / 20, accuracy: 0.0001)
+            XCTAssertEqual(try XCTUnwrap(net.samples.first?.primary), period.duration * 10, accuracy: 0.0001)
+            XCTAssertEqual(try XCTUnwrap(net.samples.first?.secondary), period.duration * 2, accuracy: 0.0001)
+            XCTAssertTrue(cpu.samples.allSatisfy { cpu.range.contains($0.date) })
+        }
+    }
+
+    func testDashboardDoesNotInventValuesBeforeCollectionOrAcrossAGap() throws {
+        let end = Date(timeIntervalSince1970: 2000)
+        let first = try Reading(baseline + "\nuptime 7200", date: end)
+        func point(_ age: Double, _ value: Double? = 10, segment: Int64 = 1) -> MonitorSample {
+            MonitorSample(date: end.addingTimeInterval(-age), segment: segment, values: [value])
+        }
+        func chart(_ points: [MonitorSample], uptime: Double = 7200) -> [ActivitySeries.Sample] {
+            let recent = MonitorHistory(now: 2_000_000, step: 60_000, points: points)
+                .tail(before: end, uptime: uptime, received: end)
+            return ActivitySeries(history: [first], recent: recent, period: .minute, network: false).samples
+        }
+        let visible = point(14)
+        XCTAssertTrue(chart([]).isEmpty)
+        XCTAssertEqual(chart([visible]).first?.date, visible.date)
+        XCTAssertEqual(chart([point(74), visible], uptime: 50).first?.date, visible.date)
+        XCTAssertEqual(chart([point(74, segment: 8), visible]).first?.date, visible.date)
+        XCTAssertEqual(chart([point(170), visible]).first?.date, visible.date)
+        XCTAssertEqual(chart([point(74, nil), visible]).first?.date, visible.date)
+        let exact = chart([point(120), point(60, 0), visible])
+        XCTAssertEqual(exact.count, 2)
+        XCTAssertEqual(exact.first?.primary, 0)
+    }
+
+    @MainActor func testDashboardBackfillIsStableUntilLiveDataCoversTheWindowOrTheHostRestarts() throws {
+        let vm = DashboardViewModel()
+        let start = Date(timeIntervalSince1970: 12_000)
+        func read(_ seconds: Int, uptime: Int) throws {
+            let text = baseline + "\nagentHistory 1\nuptime \(uptime)\ncpu \(1000 + seconds * 5) \(500 + seconds * 4)"
+            let point = try Reading(text, previous: vm.history.latest,
+                                    date: start.addingTimeInterval(Double(seconds)))
+            vm.history.value = DashboardHistory.window(vm.history.value ?? [], adding: point)
+        }
+        XCTAssertNil(vm.backfillStart)
+        try read(0, uptime: 10_000)
+        try read(3, uptime: 10_003)
+        try read(301, uptime: 10_301)
+        XCTAssertEqual(vm.backfillStart, start)
+        try read(900, uptime: 10_900)
+        XCTAssertEqual(vm.backfillStart, start)
+        let recent = [MonitorSample(date: start.addingTimeInterval(-3), values: [40])]
+        let series = ActivitySeries(history: try XCTUnwrap(vm.history.value), recent: recent,
+                                    period: .fifteenMinutes, network: false)
+        XCTAssertEqual(try XCTUnwrap(series.samples.first?.primary), 30, accuracy: 0.0001)
+        XCTAssertEqual(series.samples.first?.date, start)
+        try read(903, uptime: 10_903)
+        XCTAssertNil(vm.backfillStart)
+        try read(906, uptime: 2)
+        XCTAssertEqual(vm.backfillStart, start.addingTimeInterval(906))
+        XCTAssertEqual(vm.history.value?.count, 1)
+        try read(2200, uptime: 1299)
+        XCTAssertEqual(vm.backfillStart, start.addingTimeInterval(2200))
+        XCTAssertEqual(vm.history.value?.count, 1)
+    }
+
+    @MainActor func testDashboardKeepsPrecedingLiveSampleForFifteenMinutes() throws {
+        let end = Date(timeIntervalSince1970: 12_000)
+        let history = DashboardHistory()
+        for age in stride(from: 940, through: 0, by: -4) {
+            let text = baseline + "\nuptime \(43000 - age)\ncpu \(30000 - age * 10) \(12000 - age * 5)"
+            let reading = try Reading(text, previous: history.latest, date: end.addingTimeInterval(-Double(age)))
+            history.value = DashboardHistory.window(history.value ?? [], adding: reading)
+        }
+        let last = try Reading(baseline + "\nuptime 43002\ncpu 30020 12010", previous: history.latest,
+                               date: end.addingTimeInterval(2))
+        history.value = DashboardHistory.window(history.value ?? [], adding: last)
+        let readings = try XCTUnwrap(history.value)
+        XCTAssertEqual(readings.first?.date, end.addingTimeInterval(-900))
+        XCTAssertEqual(history.live.first?.date, end.addingTimeInterval(-296))
+        let series = ActivitySeries(history: readings, recent: [], period: .fifteenMinutes, network: false)
+        XCTAssertEqual(series.samples.first?.date, end.addingTimeInterval(-898))
+        XCTAssertEqual(series.samples.first?.primary, 50)
+        XCTAssertEqual(series.samples.last?.date, last.date)
+    }
+
     func testCountersUseServerElapsedTime() throws {
         let first = try Reading(baseline)
         XCTAssertNil(first.cpu)

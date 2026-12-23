@@ -96,6 +96,21 @@ final class VMImportDraft: Identifiable {
     var revision = UUID()
     let transfers = TransferQueue()
 
+    private struct Configuration: Equatable {
+        let target: VMImportLocation
+        let name, cpu, memory, network, bus: String
+        let windows, efi: Bool
+        let boot: Int
+    }
+    private var configuration: Configuration {
+        Configuration(target: target, name: name, cpu: cpu, memory: memory, network: network,
+                      bus: bus, windows: windows, efi: efi, boot: boot)
+    }
+    private var initial: Configuration?
+    private var configuredSource: VMImportLocation?
+    private var configuredStamp: String?
+    var dirty: Bool { initial.map { $0 != configuration } == true }
+
     init(pool: VMPool) {
         source = VMImportLocation(pool)
         target = VMImportLocation(pool)
@@ -147,6 +162,10 @@ final class VMImportDraft: Identifiable {
 
     func configure(_ info: VMImportPreview) {
         preview = info
+        // Back returns to the export browser. Reinspect the files before reusing prior choices.
+        if configuredSource == source && configuredStamp == info.stamp { return }
+        configuredSource = source
+        configuredStamp = info.stamp
         name = info.name
         if source.directory == target.poolPath && files.contains(where: { $0.name == info.name + ".qcow2" }) {
             name = String(info.name.prefix(54)) + "-imported"
@@ -158,6 +177,7 @@ final class VMImportDraft: Identifiable {
         bus = info.disks.count > 5 || info.disks.first?.file.hasPrefix("drive-virtio") == true ? "virtio" : "sata"
         boot = 0
         network = ""
+        initial = configuration
     }
 
     func request(_ data: VMInventory) throws -> VMImportRequest {

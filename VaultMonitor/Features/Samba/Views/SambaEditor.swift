@@ -4,7 +4,9 @@ struct SambaEditor: View {
     let connection: SSHSession
     let info: SambaInventory
     @State var draft: SambaDraft
-    @Environment(\.dismiss) private var dismiss
+    @State private var initial: SambaDraft?
+    @State var additional = false
+    @State private var problem: SambaDraft.Issue?
     @Environment(Workspace.self) private var model
     @State var tab = 0
     @State private var browsing = false
@@ -14,37 +16,42 @@ struct SambaEditor: View {
         draft.machine ? tr("Set up Time Machine") : draft.source == nil ? tr("New share") : tr("Edit share")
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            HStack {
-                Label(title, systemImage: draft.machine ? "clock.arrow.circlepath" : "folder.badge.person.crop").font(.dialogTitle)
-                Spacer()
-                Text(connection.server.name).foregroundStyle(Palette.muted)
-            }
-            if !draft.machine {
-                PanelTabs(section: $tab, titles: [tr("Folder and access"), tr("File ownership"), tr("macOS and recycle bin")])
-            }
-            ScrollView {
-                VStack(alignment: .leading, spacing: Spacing.panel) {
-                    if tab == 1 { ownership }
-                    else if tab == 2 { options }
-                    else {
-                        location
-                        if draft.machine { timeMachine }
-                        else { permissions }
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(2)
-            }.frame(height: draft.machine ? 320 : 348)
-            if let issue { Notice(text: issue) }
-            HStack {
-                Text(tr("Validate with testparm and reload smbd")).foregroundStyle(Palette.muted)
-                Spacer()
-                Button(tr("Cancel")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
-                Button(draft.source == nil ? tr("Create") : tr("Save")) { prepare() }
-                    .buttonStyle(ActionStyle(primary: true)).disabled(model.changing || draft.name.isEmpty || draft.path.isEmpty)
-            }
+    private var tabs: [String] {
+        let titles = [tr("Folder and access"), tr("File ownership"), tr("macOS and recycle bin")]
+        return titles.enumerated().map { index, title in
+            problem.map { draft.tab(for: $0.target) == index } == true ? "⚠ " + title : title
         }
-        .sheetBody(width: 638)
+    }
+
+    var body: some View {
+        let hidden = problem.map { draft.tab(for: $0.target) != tab } == true
+        EditorSheet(title: title, symbol: draft.machine ? "clock.arrow.circlepath" : "folder.badge.person.crop",
+                    context: connection.server.name + " · " + (draft.source?.name ?? connection.server.address),
+                    dirty: initial.map { $0 != draft } ?? false, message: hidden ? problem?.message : issue,
+                    reveal: hidden ? { prepare() } : nil) {
+            if !draft.machine { PanelTabs(section: $tab, titles: tabs) }
+            switch tab {
+            case 1: ownership
+            case 2: options
+            default:
+                location
+                if draft.machine { timeMachine }
+                else { permissions }
+            }
+        } actions: {
+            Text(tr("Validate with testparm and reload smbd")).font(.detailText).foregroundStyle(Palette.muted)
+            Button(draft.source == nil ? tr("Create") : tr("Save")) { prepare() }
+                .buttonStyle(ActionStyle(primary: true)).disabled(model.changing || problem != nil)
+                .keyboardShortcut(.defaultAction)
+        }
+        .onAppear { if initial == nil { initial = draft } }
+        .onChange(of: draft) {
+            issue = nil
+            guard let problem else { return }
+            do { _ = try draft.request(info); self.problem = nil }
+            catch let next as SambaDraft.Issue where next.target == problem.target { }
+            catch { self.problem = nil }
+        }
         .modifier(ConfirmSheetAction(action: $pending, connection: connection))
         .sheet(isPresented: $browsing) {
             RemoteFolderPicker(connection: connection, folder: FolderTab(start)) { path in
@@ -60,77 +67,91 @@ struct SambaEditor: View {
     }
 
     private var location: some View {
-        HStack(alignment: .bottom, spacing: Spacing.control) {
+        HStack(alignment: .top, spacing: Spacing.row) {
             Field(label: tr("Share name")) {
-                TextField("Media", text: $draft.name).formField().disabled(draft.source != nil)
-            }.frame(width: 165)
+                TextField("Media", text: $draft.name).formField().disabled(draft.source != nil).formTarget(.name, problem)
+            }.frame(width: 190)
             Field(label: draft.machine ? tr("New directory") : tr("Server directory")) {
-                TextField("/srv/media", text: $draft.path).formField()
+                HStack(alignment: .top, spacing: Spacing.small) {
+                    TextField("/srv/media", text: $draft.path).formField().formTarget(.path, problem)
+                    IconButton("folder", draft.machine ? tr("Choose parent directory") : tr("Choose directory")) {
+                        browsing = true
+                    }.fieldControl().panel(Palette.field, radius: LayoutMetrics.fieldRadius)
+                }
             }
-            IconButton("folder", draft.machine ? tr("Choose parent directory") : tr("Choose directory")) {
-                browsing = true
-            }.barControl()
         }
     }
 
     private var permissions: some View {
         VStack(alignment: .leading, spacing: Spacing.row) {
-            HStack(spacing: 18) {
-                Picker(tr("Mode"), selection: $draft.readOnly) {
-                    Text(tr("Read only")).tag(true)
-                    Text(tr("Read and write")).tag(false)
-                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+            HStack(spacing: Spacing.section) {
+                PanelTabs(selection: $draft.readOnly, values: [true, false], label: tr("Mode")) {
+                    $0 ? tr("Read only") : tr("Read and write")
+                }.fixedSize()
+                Spacer(minLength: 0)
                 Toggle(tr("Hidden"), isOn: $draft.hidden)
                 Toggle(tr("Guest access"), isOn: $draft.guest)
             }
-            Divider()
+            Hairline()
             HStack {
-                Text(tr("Users and groups")).font(.headline)
+                Text(tr("Users and groups")).font(.groupHeading)
                 Spacer()
-                Picker("valid users", selection: $draft.accessMode) {
-                    Text(tr("Inherit from server")).tag(SambaDraft.AccessMode.inherit)
-                    Text(tr("Custom list")).tag(SambaDraft.AccessMode.list)
-                    Text(tr("Allow all users")).tag(SambaDraft.AccessMode.everyone)
-                }.labelsHidden().frame(width: 240)
+                FieldMenu(label: tr("Users and groups"), selection: $draft.accessMode,
+                          values: [.inherit, .list, .everyone]) { mode in
+                    switch mode {
+                    case .inherit: tr("Inherit from server")
+                    case .list: tr("Custom list")
+                    case .everyone: tr("Allow all users")
+                    }
+                }.frame(width: 235)
             }
-            if draft.accessMode == .list {
-                principalList("valid users", "valid users")
-            } else {
-                let inherited = draft.accessMode == .inherit ? info.setting("valid users") : ""
-                HStack {
-                    Text("valid users").frame(width: 125, alignment: .leading)
-                    Text(inherited.isEmpty ? tr("Allow all users") : inherited)
-                        .foregroundStyle(Palette.muted).textSelection(.enabled)
-                }.frame(minHeight: 29)
+            HStack(alignment: .top, spacing: Spacing.row) {
+                if draft.accessMode == .list {
+                    principalList(tr("Allowed"), "valid users")
+                } else {
+                    let inherited = draft.accessMode == .inherit ? info.setting("valid users") : ""
+                    Field(label: tr("Allowed")) {
+                        Text(inherited.isEmpty ? tr("Allow all users") : inherited)
+                            .foregroundStyle(Palette.muted).textSelection(.enabled)
+                            .frame(maxWidth: .infinity, minHeight: LayoutMetrics.fieldHeight, alignment: .leading)
+                    }
+                }
+                principalList(tr("Denied"), "invalid users")
             }
-            principalList(tr("Denied"), "invalid users")
-            principalList(tr("Read only"), "read list")
-            principalList(tr("Read and write"), "write list")
             Text(draft.guest ? tr("Guest access also requires server guest mapping, an allowed guest account and filesystem permissions.") :
                     tr("Separate names with spaces. Use @group for a system group. Write overrides read, and a denial takes precedence."))
-                .font(.caption).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+                .font(.detailText).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+            FormSection(title: tr("Additional permissions"), symbol: "person.2", summary: String(draft.additionalRules),
+                        expanded: $additional) {
+                HStack(alignment: .top, spacing: Spacing.row) {
+                    principalList(tr("Read only"), "read list")
+                    principalList(tr("Read and write"), "write list")
+                }
+            }
         }.toggleStyle(.checkbox)
     }
 
     private func principalList(_ title: String, _ key: String) -> some View {
-        HStack {
-            Text(title).frame(width: 125, alignment: .leading)
-            TextField(key, text: Binding(get: { draft.lists[key] ?? "" }, set: { draft.lists[key] = $0 })).textFieldStyle(.plain)
-                .padding(.horizontal, Spacing.control).frame(height: 29).panel(Palette.field, radius: 7)
-            SMBPrincipalMenu(info: info) { name in
-                var list = SambaShare.tokens(draft.lists[key] ?? "")
-                if !list.contains(name) { list.append(name) }
-                draft.lists[key] = list.joined(separator: " ")
+        Field(label: title) {
+            HStack(alignment: .top, spacing: Spacing.small) {
+                TextField(key, text: Binding(get: { draft.lists[key] ?? "" }, set: { draft.lists[key] = $0 }))
+                    .formField().accessibilityLabel(title)
+                    .formTarget(SambaDraft.Input.allowed, key == "valid users" ? problem : nil)
+                SMBPrincipalMenu(info: info) { name in
+                    var list = SambaShare.tokens(draft.lists[key] ?? "")
+                    if !list.contains(name) { list.append(name) }
+                    draft.lists[key] = list.joined(separator: " ")
+                }.fieldControl().accessibilityLabel(tr("Add a user or group") + " · " + title)
             }
         }
     }
 
     private var ownership: some View {
         VStack(alignment: .leading, spacing: Spacing.panel) {
-            Label(tr("File operations on the server"), systemImage: "person.badge.key").font(.headline)
+            Label(tr("File operations on the server"), systemImage: "person.badge.key").font(.groupHeading)
             Text(tr("Samba checks the login and share rules first. The selected system account then reads and writes files for all allowed clients."))
                 .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 13) {
+            HStack(alignment: .top, spacing: Spacing.row) {
                 identityPicker("force user", title: tr("Run as user"), selection: $draft.forceUser, options: info.system)
                 identityPicker("force group", title: tr("Primary group"), selection: $draft.forceGroup, options: info.groups)
             }
@@ -146,7 +167,7 @@ struct SambaEditor: View {
                 Notice(text: tr("Guests can use the selected system account. Review the share permissions before saving."))
             }
             Text(tr("Existing files keep their owners. Reconnect SMB clients to use the new settings."))
-                .font(.caption).foregroundStyle(Palette.muted)
+                .font(.detailText).foregroundStyle(Palette.muted)
         }
     }
 
@@ -158,11 +179,7 @@ struct SambaEditor: View {
     private func identityPicker(_ key: String, title: String, selection: Binding<String?>, options: [String]) -> some View {
         let inherited = info.setting(key)
         let names = options.filter { $0 != "root" }
-        return GridRow {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(key).font(.caption.monospaced()).foregroundStyle(Palette.muted)
-            }
+        return Field(label: title, hint: key) {
             Picker(title, selection: selection) {
                 Text(tr("Inherit from server") + (inherited.isEmpty ? "" : " · " + inherited)).tag(String?.none)
                 Text(tr("No override")).tag(Optional(""))
@@ -171,7 +188,7 @@ struct SambaEditor: View {
                     Text(current).tag(Optional(current))
                 }
                 ForEach(names, id: \.self) { name in Text(name).tag(Optional(name)) }
-            }.labelsHidden().frame(maxWidth: 350)
+            }.formPicker().formTarget(key == "force user" ? .forceUser : .forceGroup, problem)
         }
     }
 
@@ -179,10 +196,12 @@ struct SambaEditor: View {
         VStack(alignment: .leading, spacing: Spacing.panel) {
             Text(tr("Choose an existing parent directory. A new private folder will be created for the selected user (0700)."))
                 .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-            Picker(tr("Samba user"), selection: $draft.user) {
-                Text(tr("Select a user")).tag("")
-                ForEach(info.active, id: \.self) { Text($0).tag($0) }
-            }.frame(maxWidth: 350)
+            Field(label: tr("Samba user")) {
+                Picker(tr("Samba user"), selection: $draft.user) {
+                    Text(tr("Select a user")).tag("")
+                    ForEach(info.active, id: \.self) { Text($0).tag($0) }
+                }.formPicker().formTarget(.user, problem)
+            }
             if info.active.isEmpty { Notice(text: tr("Create or unlock a Samba account in Users first.")) }
             capacity
             Label(tr("vfs_fruit, Finder metadata and Time Machine will be enabled."), systemImage: "checkmark.circle")
@@ -194,12 +213,11 @@ struct SambaEditor: View {
 
     private var capacity: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
-            HStack {
-                Text(tr("Reported capacity"))
-                TextField("500G", text: $draft.limit).formField().frame(width: 110)
+            Field(label: tr("Reported capacity")) {
+                TextField("500G", text: $draft.limit).formField().frame(width: 164).formTarget(.limit, problem)
             }
             Text(tr("For example, 500G or 2T. This is the size shown to macOS. A filesystem quota is separate."))
-                .font(.caption).foregroundStyle(Palette.muted)
+                .font(.detailText).foregroundStyle(Palette.muted)
         }
     }
 
@@ -209,9 +227,9 @@ struct SambaEditor: View {
             Picker(tr("Finder metadata"), selection: $draft.metadata) {
                 Text("Stream · streams_xattr").tag("stream")
                 Text("Netatalk").tag("netatalk")
-            }.frame(maxWidth: 380).disabled(!draft.fruit)
+            }.fittedPicker(maxWidth: 380).disabled(!draft.fruit)
             Text(tr("Requires samba-vfs-modules. Changing the metadata format does not migrate existing Finder tags."))
-                .font(.caption).foregroundStyle(Palette.muted)
+                .font(.detailText).foregroundStyle(Palette.muted)
             if draft.source?.machine == true { capacity }
             Divider()
             Toggle(tr("Keep deleted files and versions"), isOn: $draft.recycle)
@@ -219,13 +237,11 @@ struct SambaEditor: View {
                 if let source = draft.source, source.recycle && !source.managedBin {
                     Notice(text: tr("This share has a custom recycle repository. Its contents and retention policy are managed on the server."))
                 } else {
-                    HStack {
-                        Text(tr("Delete after"))
-                        TextField("0", text: $draft.days).formField().frame(width: 76)
-                        Text(tr("days (0 keeps files indefinitely)"))
+                    Field(label: tr("Delete after") + " · " + tr("days (0 keeps files indefinitely)")) {
+                        TextField("0", text: $draft.days).formField().frame(width: 100).formTarget(.days, problem)
                     }
                     Text(tr("Files are stored in .recycle/%U with their original folder tree. Automatic cleanup runs daily at 03:17 on the server using cron."))
-                        .font(.caption).foregroundStyle(Palette.muted)
+                        .font(.detailText).foregroundStyle(Palette.muted)
                 }
             }
         }.toggleStyle(.checkbox)
@@ -266,6 +282,9 @@ struct SambaEditor: View {
             }
             pending = change
             issue = nil
+        } catch let problem as SambaDraft.Issue {
+            tab = draft.tab(for: problem.target)
+            self.problem = problem
         } catch { issue = error.localizedDescription }
     }
 }

@@ -7,6 +7,17 @@ final class RedisViewModel {
     let meta = Feed<[String:RedisMeta]>()
     let keyspace = Feed<[Int: Int]>()
     let page = Feed<RedisPage>()
+    var adding = false
+    var name = ""
+    var reenterValue = false
+    var hasDraft: Bool { adding && (!name.isEmpty || reenterValue) }
+
+    func clearDraft() {
+        adding = false
+        name = ""
+        reenterValue = false
+    }
+
     var db = 0 { didSet { if db != oldValue { positions = [0]; clearPage() } } }
     var pattern = ""
     var query = "" { didSet { if query != oldValue { clearPage() } } }
@@ -17,6 +28,16 @@ final class RedisViewModel {
     func search() {
         positions = [0]
         query = pattern
+    }
+
+    func remove(_ key: RedisKey) throws -> RemoteChange {
+        try Redis.change(db, key: key.name).requiring(page) { [weak self, db, cursor, query] latest in
+            guard let self, self.db == db, self.cursor == cursor, self.query == query,
+                  latest.keys.contains(where: { $0.id == key.id }) else { return false }
+            // A key can expire between SCAN and the metadata request.
+            guard let entry = self.meta.value?[key.name] else { return true }
+            return entry.ttl != -2 && entry.kind != "none"
+        }
     }
 
     private func clearPage() {

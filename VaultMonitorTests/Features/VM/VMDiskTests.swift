@@ -10,6 +10,46 @@ final class VMDiskTests: XCTestCase {
                    virtual: 8192, allocated: 3072, available: 5000, estimate: 4096)
     }
 
+    @MainActor func testQuarantineRequiresTheSameUnattachedImage() throws {
+        let vm = VMViewModel()
+        vm.poolID = pool.id
+        let file = VMFile(id: pool.path + "/debian.qcow2", pool: pool.id, stamp: "v1", bytes: 8192, iso: false, allocated: 3072)
+        let drive = VMDrive(device: "vda", kind: "disk", path: file.id)
+        let guest = VMGuest(id: "guest", stamp: "1", name: "Debian", state: "running",
+                            active: true, persistent: true, auto: false, serial: false, boot: 1, cpu: 2, memory: 2048,
+                            rss: nil, cpuTime: nil, disk: nil, net: nil, readBytes: nil, writeBytes: nil,
+                            rxBytes: nil, txBytes: nil, readOps: nil, writeOps: nil, disks: [drive], networks: [],
+                            display: nil, vncClipboard: nil)
+        func inventory(_ files: [VMFile], guests: [VMGuest] = []) -> VMInventory {
+            VMInventory(machines: guests, networks: [], pools: [pool], files: files, mounts: [], bridges: [],
+                        snapshots: [], backups: [], jobs: [], templates: [], writable: true, root: true, kvm: true,
+                        supportsClipboard: nil, snapshotOwner: nil, timestamp: 0)
+        }
+        vm.feed.value = inventory([file])
+        let change = try vm.quarantineChange(file, in: pool)
+        XCTAssertTrue(change.isAvailable())
+        XCTAssertTrue(change.destructive)
+        vm.feed.value = inventory([file], guests: [guest])
+        XCTAssertEqual(vm.feed.value?.owner(of: file)?.id, guest.id)
+        XCTAssertFalse(change.isAvailable())
+        let shutdown = try vm.rowChange(VMRequest(.shutdown, guest))
+        var refresh = VMRequest(.refreshPool, subject: pool.name)
+        refresh.id = pool.id
+        refresh.stamp = pool.stamp
+        refresh.select(pool)
+        let refreshPool = try vm.rowChange(refresh)
+        XCTAssertTrue(shutdown.isAvailable())
+        XCTAssertTrue(refreshPool.isAvailable())
+        vm.feed.value = inventory([VMFile(id: file.id, pool: pool.id, stamp: "v2", bytes: 8192, iso: false)])
+        XCTAssertFalse(change.isAvailable())
+        XCTAssertFalse(shutdown.isAvailable())
+        XCTAssertTrue(refreshPool.isAvailable())
+        vm.feed.value = inventory([])
+        XCTAssertFalse(change.isAvailable())
+        vm.feed.error = "offline"
+        XCTAssertFalse(refreshPool.isAvailable())
+    }
+
     func testNamesStayInSelectedPool() {
         for name in ["", "file.img", ".raw", ".hidden.raw", "/tmp/file.raw", "foo/bar.raw", "../a.raw",
                      "foo\\bar.raw", "file.raw ", " file.raw", "a\nb.raw", String(repeating: "я", count: 126) + ".raw"] {

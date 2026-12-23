@@ -25,7 +25,8 @@ final class AgentViewModel {
         }
     }
 
-    func apply(_ request: AgentRequest, on session: SSHSession, in workspace: Workspace) {
+    func apply(_ request: AgentRequest, on session: SSHSession, in workspace: Workspace,
+               onSuccess: @escaping @MainActor () -> Void = {}) {
         guard changing == nil, !reading, workspace.session === session, !workspace.access.locked else { return }
         changeError = nil
         changing = request.action
@@ -34,6 +35,7 @@ final class AgentViewModel {
             do {
                 status = try await workspace.changeAgent(request, on: session)
                 readError = nil
+                onSuccess()
             } catch {
                 changeError = error.localizedDescription
             }

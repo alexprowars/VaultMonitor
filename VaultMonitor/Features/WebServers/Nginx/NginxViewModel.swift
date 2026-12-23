@@ -10,6 +10,14 @@ final class NginxViewModel {
     var folder = ""
     var busy = false
 
+    var hasDraft: Bool { creating && (!domain.isEmpty || !folder.isEmpty) }
+
+    func clearDraft() {
+        creating = false
+        domain = ""
+        folder = ""
+    }
+
     func load(on connection: SSHSession, revision: UUID) async {
         await inventory.poll(revision: revision, freshFor: 15) { try await NginxInventory(connection.read(NginxInventory.command)) }
     }
@@ -72,9 +80,7 @@ final class NginxViewModel {
                 if workspace.page == .web, workspace.files.editor == nil {
                     workspace.files.editor = DocumentDraft(doc, check: .nginx)
                 }
-                domain = ""
-                folder = ""
-                creating = false
+                clearDraft()
                 workspace.refreshID = UUID()
             } catch { if workspace.session === connection { workspace.error = error.localizedDescription } }
         }

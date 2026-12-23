@@ -5,6 +5,12 @@ struct PublishedPort: Identifiable, Hashable {
     let container: Int
     let local: Bool
     var id: String { "\(host)-\(container)-\(local)" }
+    var title: String { "\(host) → \(container)/tcp" }
+    var prefersHTTPS: Bool { container == 443 || host == 443 }
+
+    func preferredAddress(_ server: Server) -> URL? {
+        address(server, secure: prefersHTTPS)
+    }
 
     static func parse(_ raw: String) -> [Self] {
         var result: [Self] = []

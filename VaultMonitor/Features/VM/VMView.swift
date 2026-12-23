@@ -2,11 +2,9 @@ import SwiftUI
 import SwiftData
 
 extension View {
-    /// Keep a short menu against the same leading edge as its neighbouring rows.
     func vmToolbarPicker(maxWidth: CGFloat) -> some View {
         pickerStyle(.menu).labelsHidden().controlSize(.large).lineLimit(1)
-            .frame(maxWidth: maxWidth, minHeight: LayoutMetrics.buttonHeight, alignment: .leading)
-            .fixedSize(horizontal: true, vertical: false)
+            .fittedPicker(maxWidth: maxWidth, minHeight: LayoutMetrics.buttonHeight)
     }
 }
 
@@ -14,7 +12,8 @@ struct VMView: View {
     let connection: SSHSession
     @Bindable var vm: VMViewModel
     @Environment(Workspace.self) var model
-    @Environment(\.modelContext) private var context
+    @Environment(\.modelContext) var context
+    @State private var previousInspector: String?
     private var software: ServerSoftware? { model.sections.inventory }
     private var pollID: String {
         vm.section.rawValue + (vm.section == .snapshots ? vm.selected : "") + model.refreshID.uuidString
@@ -31,14 +30,24 @@ struct VMView: View {
         } else {
             panel
                 .task(id: pollID) { await vm.poll(connection, revision: model.refreshID) }
-                .onChange(of: vm.section) {
+                .confirmDiscard(vm.navigation)
+                .onChange(of: vm.section) { old, new in
                     model.sectionRequests.cancel()
+                    if old == .machines { previousInspector = inspectedGuest }
                     model.inspection = nil
                     model.inspectorVisible = false
-                    vm.query = ""
+                    if new == .machines, old.guestTab != nil, let id = previousInspector,
+                       vm.feed.value?.machines.contains(where: { $0.id == id }) == true {
+                        model.inspect(.guest(id))
+                    }
+                }
+                .onChange(of: vm.selected) {
+                    if vm.section.guestTab != nil, inspectedGuest != nil, let guest = vm.current {
+                        model.inspect(.guest(guest.id))
+                    }
                 }
                 .sheet(item: $vm.editor) { draft in
-                    VMEditor(connection: connection, draft: draft)
+                    VMEditor(connection: connection, draft: draft, resourceTab: draft.op == .edit ? vm.resourceTab : .hardware)
                 }
                 .sheet(item: $vm.console) { machine in
                     VMConsoleSheet(machine: machine, connection: connection)
@@ -65,16 +74,10 @@ struct VMView: View {
 
     private var panel: some View {
         VStack(alignment: .leading, spacing: Spacing.row) {
-            HStack(spacing: Spacing.control) {
-                ViewThatFits(in: .horizontal) {
-                    picker.panelTabStyle().fixedSize()
-                    picker.vmToolbarPicker(maxWidth: 200)
-                }
-                Spacer(minLength: 0)
-                if model.changing { ProgressView().controlSize(.small) }
-                if let plan = software?.plan(for: .kvm) {
-                    InstallSoftwareButton(plan: plan, label: tr("VM tools"))
-                }
+            if let tab = vm.section.guestTab {
+                guestHeader(tab)
+            } else {
+                hostHeader
             }
             if [.images, .storage, .agent].contains(vm.section), let download = vm.isoDownload {
                 ISODownloadBar(download: download) { vm.isoDownload = nil }
@@ -92,63 +95,72 @@ struct VMView: View {
             } else if let data = vm.feed.value {
                 if !data.writable { Notice(text: tr("Read-only libvirt connection. Check SSH account permissions to manage VMs.")) }
                 if !data.kvm { Notice(text: tr("KVM acceleration was not detected. Check /dev/kvm and the QEMU driver.")) }
-                switch vm.section {
-                case .machines: machines(data)
-                case .monitoring:
-                    HStack { guestPicker(data); Spacer() }
+                if let tab = vm.section.guestTab {
                     if let guest = vm.current {
-                        GuestMonitoring(connection: connection, guest: guest, points: vm.history[guest.id] ?? [])
-                            .id(guest.id)
-                    } else { PanelMessage(message: tr("No virtual machines")) }
-                case .images, .storage: storage(data)
-                case .shares: sharedFolders(data)
-                case .usb: usbDevices(data)
-                case .pci: pciDevices(data)
-                case .agent:
-                    HStack(spacing: Spacing.control) {
-                        guestPicker(data)
-                        Spacer()
-                        if let guest = vm.current { power(guest) }
-                        IconButton("arrow.clockwise", tr("Refresh")) { model.refreshID = UUID() }
-                            .barControl().disabled(vm.feed.loading)
+                        guestPage(tab, guest, data).id(guest.id)
+                    } else if vm.section == .pci && vm.selected.isEmpty {
+                        pciDevices(data)
+                    } else {
+                        EmptyMessage(icon: "desktopcomputer", title: tr("This VM is no longer available."),
+                                     detail: tr("Select another virtual machine or return to Machines.")).panel()
                     }
-                    if let guest = vm.current {
-                        VMGuestAgentView(connection: connection, vm: vm, data: data, guest: guest, blocked: blocked)
-                            .id(guest.id)
-                    } else { PanelMessage(message: tr("No virtual machines")) }
-                case .templates: templates(data)
-                case .networks: networks(data)
-                case .snapshots: snapshots(data)
-                case .backups: backups(data)
-                case .console: console(data)
+                } else {
+                    switch vm.section {
+                    case .machines: machines(data)
+                    case .images, .storage: storage(data)
+                    case .templates: VMTemplatesView(vm: vm, data: data, blocked: blocked, submit: submit)
+                    case .networks: networks(data)
+                    case .backups: backups(data, guest: nil)
+                    default: EmptyView()
+                    }
                 }
             } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
     }
 
-    private var picker: some View {
-        Picker(tr("Category"), selection: $vm.section) {
-            ForEach(VMSection.allCases) { Text($0.title).tag($0) }
+    private var hostHeader: some View {
+        PanelToolbar {
+            PanelTabs(.primary, selection: Binding(get: { vm.section == .images ? .storage : vm.section },
+                                                    set: { vm.navigate(to: $0) }),
+                      values: VMSection.hostTabs) { $0.title }
+                .fixedSize(horizontal: true, vertical: false)
+        } trailing: {
+            if model.changing { ProgressView().controlSize(.small) }
+            if vm.section != .machines || vm.feed.value == nil || vm.feed.error != nil,
+               let plan = software?.plan(for: .kvm) {
+                InstallSoftwareButton(plan: plan, label: tr("VM tools")).fixedSize()
+            }
+            if vm.feed.value != nil, vm.feed.error == nil,
+               [.machines, .storage, .images, .networks].contains(vm.section) {
+                SearchBox(query: $vm.query, hint: tr("Search")).frame(minWidth: 180, maxWidth: 255)
+            }
         }
     }
 
     var blocked: Bool { model.changing || vm.diskBusy || vm.feed.value?.writable != true || vm.feed.error != nil }
 
     func submit(_ request: VMRequest) {
-        model.propose { try request.change() }
+        model.propose { try vm.rowChange(request) }
     }
 
-    func guestPicker(_ data: VMInventory) -> some View {
-        Picker(tr("Virtual machine"), selection: $vm.selected) {
-            if data.machines.isEmpty { Text(tr("No entries")).tag("") }
-            ForEach(data.machines) { Text($0.name + " · " + $0.status).tag($0.id) }
-        }.vmToolbarPicker(maxWidth: 250)
+    func inspect(_ guest: VMGuest) {
+        vm.selected = guest.id
+        model.inspect(.guest(guest.id))
+    }
+
+    private var inspectedGuest: String? {
+        guard model.inspectorVisible, case .guest(let id) = model.inspection else { return nil }
+        return id
     }
 
     @ViewBuilder private func machines(_ data: VMInventory) -> some View {
-        HStack(spacing: Spacing.control) {
-            Button { vm.open(.create) } label: { Label(tr("New VM"), systemImage: "plus") }
-                .buttonStyle(ActionStyle(primary: true)).disabled(blocked || !data.kvm)
+        PanelToolbar {
+            Text(tr("\(String(data.machines.filter(\.running).count)) of \(String(data.machines.count)) running"))
+                .foregroundStyle(Palette.muted).monospacedDigit().fixedSize()
+            if let plan = software?.plan(for: .kvm) {
+                InstallSoftwareButton(plan: plan, label: tr("VM tools")).fixedSize()
+            }
+        } trailing: {
             Button {
                 if let pool = data.availablePools.first(where: { $0.id == vm.poolID }) ?? data.availablePools.first {
                     vm.importDraft = VMImportDraft(pool: pool)
@@ -158,220 +170,73 @@ struct VMView: View {
                 .disabled(blocked || !data.kvm || data.availablePools.isEmpty)
                 .help(data.availablePools.isEmpty ? tr("Choose an active directory pool in Storage.") :
                         "VMware · VirtualBox · Proxmox")
-            SearchBox(query: $vm.query, hint: tr("Search")).frame(maxWidth: 255)
-            Spacer()
-            Text(tr("\(String(data.machines.filter(\.running).count)) of \(String(data.machines.count)) running"))
-                .foregroundStyle(Palette.muted).monospacedDigit()
+            CreateButton(tr("New VM")) { vm.open(.create) }.disabled(blocked || !data.kvm)
         }
         if data.machines.isEmpty && !vm.feed.loading {
             VStack(spacing: Spacing.control) {
                 EmptyMessage(icon: "desktopcomputer", title: tr("No virtual machines"),
                              detail: tr("Choose a storage pool, upload an ISO or cloud image, then create your first VM."))
                 HStack {
-                    Button(tr("Storage")) { vm.section = .storage }.buttonStyle(ActionStyle())
-                    Button(tr("Images")) { vm.section = .images }.buttonStyle(ActionStyle())
+                    Button(tr("Storage")) { vm.navigate(to: .storage) }.buttonStyle(ActionStyle())
+                    Button(tr("Images and disks")) { vm.navigate(to: .images) }.buttonStyle(ActionStyle())
+                    Button("GPU / PCIe") { vm.navigate(to: .pci) }.buttonStyle(ActionStyle())
                 }.padding(.bottom, Spacing.sheet)
             }.panel()
         } else {
+            let grid = RecordGrid(columns: [
+                .init(tr("Name"), weight: 50, minimum: 170),
+                .init(tr("Status"), weight: 14, minimum: 100),
+                .init(tr("Monitoring"), weight: 36, minimum: 146)
+            ], actionsWidth: LayoutMetrics.rowActionsWidth(5) + 32)
             RecordList(rows: data.machines.filter { vm.matches($0.name + " " + $0.status) },
-                       error: nil, loading: vm.feed.loading) { guest in
-                HStack(spacing: Spacing.control) {
-                    Button {
-                        vm.selected = guest.id
-                        model.inspect(.guest(guest.id))
-                    } label: {
-                        HStack(spacing: Spacing.row) {
-                            Glyph(name: "desktopcomputer", size: 35)
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack {
-                                    Text(guest.name).font(.headline).help(guest.name)
-                                    StateLabel(text: guest.status, color: guest.running ? Palette.green :
-                                                guest.active ? Palette.amber : Palette.muted).font(.detailText)
+                       error: nil, loading: vm.feed.loading, filtered: !vm.query.isEmpty,
+                       selected: inspectedGuest, rowStyle: .detail, position: vm.machinePosition,
+                       header: { grid.header }) { guest in
+                grid.row {
+                    HStack(spacing: Spacing.small) {
+                        Glyph(name: "desktopcomputer")
+                        VStack(alignment: .leading, spacing: Spacing.tight) {
+                            HStack(spacing: Spacing.tight) {
+                                Text(guest.name).font(.rowTitle).help(guest.name)
+                                Image(systemName: "chevron.right").font(.detailLabel).foregroundStyle(Palette.muted)
+                            }
+                            let allocation = guest.allocation + (guest.auto ? " · " + tr("Autostart") : "")
+                            ViewThatFits(in: .horizontal) {
+                                Text(allocation).fixedSize()
+                                HStack(spacing: Spacing.tight) {
+                                    Text(guest.allocation)
+                                    if guest.auto { Image(systemName: "power.circle") }
                                 }
-                                Text(guest.allocation + (guest.auto ? " · " + tr("Autostart") : ""))
-                                    .foregroundStyle(Palette.muted)
-                            }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                            if guest.active {
-                                VMPlots(points: vm.history[guest.id] ?? [], expanded: false)
-                                    .frame(minWidth: 140, idealWidth: 190, maxWidth: 235)
-                            }
-                        }.contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                    power(guest)
-                    VMSSHButton(guest: guest)
-                    IconButton("chart.xyaxis.line", tr("Monitoring")) { vm.selected = guest.id; vm.section = .monitoring }
-                    IconButton("display", tr("Console")) { vm.selected = guest.id; vm.section = .console }
-                    MoreMenu(subject: guest.name) { guestMenu(guest) }.disabled(blocked || !guest.persistent)
-                }
-                .padding(Spacing.row)
-                .background(model.inspectorVisible && model.inspection?.id == "vm-" + guest.id ?
-                            Palette.accent.opacity(0.13) : Color.clear)
-            }
-        }
-    }
-
-    private func power(_ guest: VMGuest) -> some View {
-        HStack(spacing: 1) {
-            ForEach(guest.power) { op in
-                IconButton(op.symbol, op.title) { submit(VMRequest(op, guest)) }
-            }
-        }.disabled(blocked)
-    }
-
-    @ViewBuilder private func guestMenu(_ guest: VMGuest) -> some View {
-        Button(guest.auto ? tr("Disable autostart") : tr("Enable autostart")) { submit(VMRequest(.auto, guest)) }
-            .disabled(!guest.auto && guest.pciManaged == true)
-        Button(tr("VM resources")) { vm.open(.edit, guest: guest) }.disabled(!guest.persistent)
-        Button(tr("Shared folders")) { vm.selected = guest.id; vm.section = .shares }
-        Button(tr("USB devices")) { vm.selected = guest.id; vm.section = .usb }
-        Button("GPU / PCIe") { vm.selected = guest.id; vm.section = .pci }
-        Button("QEMU Guest Agent") { vm.selected = guest.id; vm.section = .agent }
-        Button(tr("Guest SSH settings")) { model.guestSSH.edit(guest, in: model) }
-            .disabled(model.guestSSH.connecting != nil)
-        Button(tr("Network adapter")) { vm.open(.adapter, guest: guest) }.disabled(!guest.off || guest.networks.count > 1)
-        if let enabled = guest.vncClipboard, vm.feed.value?.supportsClipboard == true {
-            Button(enabled ? tr("Disable VNC clipboard") : tr("Enable VNC clipboard")) {
-                submit(VMRequest(.clipboard, guest))
-            }.disabled(!guest.off)
-        }
-        Button(tr("Clone VM")) { vm.open(.clone, guest: guest) }.disabled(!guest.off)
-        Button(tr("Save VM as template")) { vm.open(.captureTemplate, guest: guest) }.disabled(!guest.off)
-        if guest.running {
-            Button(tr("Reclaim space with TRIM")) { submit(VMRequest(.trim, guest)) }
-        }
-        Menu(tr("Disks")) {
-            Button(tr("Attach disk")) { vm.open(.attach, guest: guest) }
-            ForEach(guest.disks) { drive in
-                Menu(drive.device + " · " + (drive.path as NSString).lastPathComponent) {
-                    if drive.kind == "cdrom" {
-                        Button(tr("Change CD/DVD")) { vm.open(.media, guest: guest) { $0.device = drive.device } }
-                    } else if drive.kind == "disk" {
-                        if let enabled = drive.discard {
-                            Button(tr("Disk tools")) {
-                                let parent = (drive.path as NSString).deletingLastPathComponent
-                                guard let pool = vm.feed.value?.availablePools.first(where: { $0.path == parent }) else {
-                                    model.error = tr("This disk must be in an active directory pool.")
-                                    return
-                                }
-                                vm.diskTarget = VMDiskTarget(pool: pool, image: drive.path, guest: guest, device: drive.device)
-                            }
-                            Button(enabled ? tr("Disable TRIM") : tr("Enable TRIM")) {
-                                var r = VMRequest(.discard, guest)
-                                r.device = drive.device
-                                r.image = drive.path
-                                r.mode = enabled ? "ignore" : "unmap"
-                                submit(r)
-                            }
+                            }.font(.detailText).foregroundStyle(Palette.muted).help(allocation)
                         }
-                        Button(tr("Expand disk")) {
-                            vm.open(.resize, guest: guest) { $0.device = drive.device; $0.image = drive.path }
+                    }
+                    .recordLink { vm.navigate(to: .monitoring, guestID: guest.id) }
+                    .accessibilityLabel(tr("Open VM") + " · " + guest.name)
+                    StateLabel(guest.displayStatus)
+                        .recordLink { inspect(guest) }
+                        .help(tr("Show Inspector") + " · " + guest.name)
+                    Group {
+                        if guest.active {
+                            VMPlots(points: vm.history[guest.id] ?? [], expanded: false).frame(maxWidth: 235)
+                        } else { Text("—").foregroundStyle(Palette.muted) }
+                    }
+                    .recordLink { vm.navigate(to: .monitoring, guestID: guest.id) }
+                    .help(tr("Monitoring") + " · " + guest.name)
+                } commands: {
+                    HStack(spacing: Spacing.tight) {
+                        power(guest)
+                        VMSSHButton(guest: guest, compactLabel: true)
+                        IconButton("display", tr("Console"), subject: guest.name) {
+                            vm.navigate(to: .console, guestID: guest.id)
                         }
-                        Button(tr("Detach disk")) {
-                            var r = VMRequest(.detach, guest)
-                            r.device = drive.device
-                            r.image = drive.path
-                            submit(r)
-                        }.disabled(guest.disks.filter { $0.kind == "disk" }.count < 2)
-                    }
+                        IconButton("gearshape", tr("VM settings"), subject: guest.name) {
+                            vm.navigate(to: .processor, guestID: guest.id)
+                        }
+                        guestMenu(guest)
+                    }.frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
-        }.disabled(!guest.off)
-        Button(tr("Snapshots")) { vm.selected = guest.id; vm.section = .snapshots }
-        Button(tr("Backups")) { vm.selected = guest.id; vm.section = .backups }
-        Button(tr("Live migration")) { vm.open(.migrate, guest: guest) }
-            .disabled(!guest.running || guest.auto || guest.shares?.isEmpty == false || guest.usesUSB || guest.pciAssigned == true)
-        Divider()
-        if guest.active {
-            Button(tr("Force power off"), role: .destructive) { submit(VMRequest(.forceOff, guest)) }
-        } else {
-            Button(tr("Remove VM definition"), role: .destructive) { submit(VMRequest(.undefine, guest)) }
         }
-    }
-
-    @ViewBuilder private func console(_ data: VMInventory) -> some View {
-        HStack(spacing: Spacing.control) { guestPicker(data); Spacer() }
-        if let guest = vm.current {
-            ScrollView {
-                consolePanel(guest, data: data)
-            }
-        } else { PanelMessage(message: tr("No virtual machines")) }
-    }
-
-    private func consolePanel(_ guest: VMGuest, data: VMInventory) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.panel) {
-            HStack {
-                Glyph(name: "desktopcomputer")
-                Text(guest.name).font(.dialogTitle)
-                StateLabel(text: guest.status, color: guest.running ? Palette.green : Palette.muted)
-                Spacer()
-                power(guest)
-            }
-            Divider()
-            VMSSHRow(guest: guest, connection: connection)
-            Divider()
-            HStack {
-                Glyph(name: "cable.connector")
-                VStack(alignment: .leading) {
-                    Text(tr("Serial console")).font(.headline)
-                    Text(tr("Requires a configured guest serial port. Press Control-] to disconnect.")).foregroundStyle(Palette.muted)
-                }
-                Spacer()
-                Button(tr("Open terminal")) { vm.serial(guest, workspace: model) }
-                    .buttonStyle(ActionStyle()).disabled(!guest.active || !guest.serial || blocked)
-            }
-            Divider()
-            HStack {
-                Glyph(name: "display")
-                VStack(alignment: .leading) {
-                    Text(tr("Graphical console")).font(.headline)
-                    Text(guest.display.map { $0.kind.uppercased() + " · SSH" } ??
-                         tr("No local VNC or SPICE display is available.")).foregroundStyle(Palette.muted)
-                }
-                Spacer()
-                Button(tr("Open tunnel")) { vm.console = guest }
-                    .buttonStyle(ActionStyle(primary: guest.display?.kind != "vnc"))
-                    .disabled(guest.display == nil || blocked)
-                if guest.display?.kind == "vnc" {
-                    Button(tr("Open VNC")) {
-                        guard !model.access.locked, model.session === connection else { return }
-                        vm.openVNC(guest, on: connection, files: .init(ssh: model.guestSSH, container: context.container))
-                    }.buttonStyle(ActionStyle(primary: true)).disabled(!guest.active || blocked)
-                }
-            }
-            if let video = guest.videoModel {
-                Divider()
-                HStack {
-                    Glyph(name: "rectangle.connected.to.line.below")
-                    VStack(alignment: .leading) {
-                        Text(video == "virtio" ? "VirtIO-GPU" : "VGA").font(.headline)
-                        Text(video == "virtio" ? tr("Dynamic resolution requires support from QEMU and the guest graphics driver.") :
-                             guest.off ? tr("For dynamic resolution, choose VirtIO-GPU and install a compatible driver in the VM.") :
-                             tr("Shut down the VM to switch to VirtIO-GPU for dynamic resolution."))
-                            .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer()
-                    Button(video == "virtio" ? tr("Use VGA") : tr("Use VirtIO-GPU")) {
-                        submit(VMRequest(.video, guest))
-                    }.buttonStyle(ActionStyle()).disabled(!guest.off || !guest.persistent || blocked)
-                }
-            }
-            if let enabled = guest.vncClipboard, data.supportsClipboard == true {
-                Divider()
-                HStack {
-                    Glyph(name: "clipboard")
-                    VStack(alignment: .leading) {
-                        Text(tr("VNC clipboard")).font(.headline)
-                        Text(!guest.off && !enabled ? tr("Shut down the VM to enable clipboard sharing.") :
-                             tr("Requires a guest desktop with the SPICE agent. On Debian or Ubuntu, install spice-vdagent inside the VM."))
-                            .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer()
-                    Button(enabled ? tr("Disable") : tr("Enable")) {
-                        submit(VMRequest(.clipboard, guest))
-                    }.buttonStyle(ActionStyle()).disabled(!guest.off || !guest.persistent || blocked)
-                }
-            }
-        }.padding(Spacing.section).panel()
     }
 }
 
@@ -380,7 +245,7 @@ extension VMAction {
         switch self {
         case .start, .resume: "play.fill"
         case .pause: "pause.fill"
-        case .reboot: "arrow.clockwise"
+        case .reboot: "arrow.triangle.2.circlepath"
         case .shutdown: "power"
         default: "ellipsis"
         }
@@ -391,30 +256,36 @@ struct VMPlots: View {
     let points: [VMPoint]
     let expanded: Bool
     var body: some View {
-        VStack(spacing: Spacing.control) {
-            HStack(spacing: Spacing.row) {
-                plot("CPU", \.cpu, Format.percent(points.last?.cpu))
-                plot("RSS", \.memory, (points.last?.memory).map(Format.bytes) ?? "—")
-            }
+        VStack(spacing: expanded ? Spacing.control : Spacing.tight) {
             if expanded {
                 HStack(spacing: Spacing.row) {
-                    plot(tr("Disk"), \.disk, Format.rate(points.last?.disk))
-                    plot(tr("Network"), \.net, Format.rate(points.last?.net))
+                    plot("CPU", \.cpu, Format.percent(points.last?.cpu), color: Palette.Chart.cpu)
+                    plot("RSS", \.memory, (points.last?.memory).map(Format.bytes) ?? "—", color: Palette.Chart.memory)
                 }
+                HStack(spacing: Spacing.row) {
+                    plot(tr("Disk"), \.disk, Format.rate(points.last?.disk), color: Palette.Chart.disk)
+                    plot(tr("Network"), \.net, Format.rate(points.last?.net), color: Palette.Chart.network)
+                }
+            } else {
+                plot("CPU", \.cpu, Format.percent(points.last?.cpu), color: Palette.Chart.cpu)
+                plot("RSS", \.memory, (points.last?.memory).map(Format.bytes) ?? "—", color: Palette.Chart.memory)
             }
         }.help(tr("CPU per allocated vCPU, host resident memory, combined read/write and network rates."))
     }
 
-    private func plot(_ label: String, _ path: KeyPath<VMPoint, Double?>, _ value: String) -> some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 3) {
+    private func plot(_ label: String, _ path: KeyPath<VMPoint, Double?>, _ value: String, color: Color) -> some View {
+        let graph = Sparkline(values: points.compactMap { $0[keyPath: path] }, color: color,
+                              minimumPeak: path == \.cpu ? 30 : 1)
+        return VStack(spacing: Spacing.tight) {
+            HStack(spacing: Spacing.small) {
                 Text(label).foregroundStyle(Palette.muted)
-                Spacer(minLength: 0)
-                Text(value).monospacedDigit()
+                if expanded { Spacer(minLength: 0) }
+                else { graph.frame(height: 14) }
+                Text(value).monospacedDigit().frame(minWidth: expanded ? 0 : 56, alignment: .trailing)
             }.font(.detailText).lineLimit(1)
-            Sparkline(values: points.compactMap { $0[keyPath: path] }, cpu: label == "CPU")
-                .frame(height: expanded ? 36 : 24)
-                .overlay(alignment: .bottom) { Palette.grid.frame(height: 1) }
+            if expanded {
+                graph.frame(height: 36).overlay(alignment: .bottom) { Hairline() }
+            }
         }
     }
 }

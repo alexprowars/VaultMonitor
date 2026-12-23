@@ -32,7 +32,6 @@ final class SessionModels {
     var checkingSoftware: Bool { software.value == nil && software.error == nil }
     let users = UsersViewModel()
     let samba = SambaViewModel()
-    let sambaGroups = UsersViewModel(groups: true)
     let cron = CronViewModel()
     let storage = StorageViewModel()
     let logs = LogsViewModel()

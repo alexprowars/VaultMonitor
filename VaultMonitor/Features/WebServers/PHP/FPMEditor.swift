@@ -4,50 +4,47 @@ struct FPMEditor: View {
     let connection: SSHSession
     @Bindable var vm: FPMEditorViewModel
     @Environment(Workspace.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var pending: RemoteChange?
-    @State private var discard = false
+    @State private var problem: FormIssue<String>?
+    @State private var original: [String: String]?
 
-    private var dirty: Bool { vm.source == nil ? !vm.name.isEmpty : !vm.changes.isEmpty }
+    private var dirty: Bool {
+        if vm.source != nil { return !vm.changes.isEmpty }
+        return !vm.name.isEmpty || original.map { $0 != vm.changes } == true
+    }
+
+    private func tab(_ key: String) -> Int {
+        if key.hasPrefix("pm") || key == "catch_workers_output" { return 1 }
+        if key.hasPrefix("php_admin_value") || key == "request_terminate_timeout" || key == "chdir" { return 2 }
+        return 0
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.panel) {
-            HStack {
-                Label(vm.source == nil ? tr("New pool") : tr("Pool settings"), systemImage: "square.stack.3d.up")
-                    .font(.dialogTitle)
-                Spacer()
-                Text(connection.server.name + " · PHP " + vm.inventory.version).foregroundStyle(Palette.muted)
+        let invalid = vm.validation
+        let titles = [tr("Connection"), tr("Processes"), tr("PHP limits")]
+        let target = invalid.map { tab($0.target) }
+        EditorSheet(title: vm.source == nil ? tr("New pool") : tr("Pool settings"), symbol: "square.stack.3d.up",
+                    context: connection.server.name + " · PHP " + vm.inventory.version + " · " + vm.inventory.folder + vm.file,
+                    dirty: dirty, message: vm.issue ?? invalid?.message, reveal: invalid == nil ? nil : {
+                        vm.issue = nil
+                        if let target { vm.section = target }
+                        problem = invalid
+                    }) {
+            PanelTabs(selection: $vm.section, values: Array(titles.indices)) { (target == $0 ? "⚠ " : "") + titles[$0] }
+            switch vm.section {
+            case 1: processes
+            case 2: limits
+            default: endpoint
             }
-            Text(vm.inventory.folder + vm.file).font(.caption.monospaced()).foregroundStyle(Palette.muted)
-                .textSelection(.enabled).lineLimit(1).truncationMode(.middle)
-            PanelTabs(section: $vm.section, titles: [tr("Connection"), tr("Processes"), tr("PHP limits")])
-            ScrollView {
-                VStack(alignment: .leading, spacing: Spacing.panel) {
-                    switch vm.section {
-                    case 1: processes
-                    case 2: limits
-                    default: endpoint
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(2)
-            }.frame(height: 307)
-            if let message = vm.issue ?? vm.warning, !vm.name.isEmpty { Notice(text: message) }
-            HStack {
-                Text("php-fpm\(vm.inventory.version) -t").font(.caption.monospaced()).foregroundStyle(Palette.muted)
-                Spacer()
-                Button(tr("Cancel")) { if dirty { discard = true } else { dismiss() } }
-                    .buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
-                Button(tr("Review changes")) {
-                    do { pending = try vm.change() } catch { vm.issue = error.localizedDescription }
-                }.buttonStyle(ActionStyle(primary: true))
-                    .disabled(vm.warning != nil || !dirty || model.changing)
-            }
+        } actions: {
+            Text("php-fpm\(vm.inventory.version) -t").font(.codeDetail).foregroundStyle(Palette.muted)
+            Button(tr("Review changes")) {
+                do { pending = try vm.change() } catch { vm.issue = error.localizedDescription }
+            }.buttonStyle(ActionStyle(primary: true)).disabled(invalid != nil || !dirty || model.changing)
         }
-        .sheetBody(width: 684)
-        .interactiveDismissDisabled(dirty)
-        .alert(tr("Discard changes?"), isPresented: $discard) {
-            Button(tr("Cancel"), role: .cancel) {}
-            Button(tr("Discard"), role: .destructive) { dismiss() }
-        }
+        .onAppear { if original == nil { original = vm.changes } }
+        .onChange(of: vm.changes) { problem = nil; vm.issue = nil }
+        .onChange(of: vm.name) { problem = nil; vm.issue = nil }
         .modifier(ConfirmSheetAction(action: $pending, connection: connection))
     }
 
@@ -57,14 +54,14 @@ struct FPMEditor: View {
 
     private func input(_ key: String, _ hint: String, label: String? = nil) -> some View {
         Field(label: label ?? key) {
-            TextField(hint, text: binding(key)).formField().help(key)
+            TextField(hint, text: binding(key)).formField().help(key).formTarget(key, problem)
         }
     }
 
     private func account(_ key: String, _ label: String, users: Bool) -> some View {
         Field(label: label) {
             HStack(spacing: Spacing.tight) {
-                TextField("www-data", text: binding(key)).formField().help(key)
+                TextField("www-data", text: binding(key)).formField().help(key).formTarget(key, problem)
                 Menu {
                     ForEach(users ? vm.inventory.users : vm.inventory.groups, id: \.self) { value in
                         Button(value) { vm.values[key] = value }
@@ -78,7 +75,7 @@ struct FPMEditor: View {
     @ViewBuilder private var endpoint: some View {
         HStack(spacing: Spacing.panel) {
             Field(label: tr("Pool name")) {
-                TextField("example", text: $vm.name).formField().disabled(vm.source != nil)
+                TextField("example", text: $vm.name).formField().formTarget("name", problem).disabled(vm.source != nil)
             }
             account("user", tr("User"), users: true)
             account("group", tr("Group"), users: false)
@@ -90,7 +87,7 @@ struct FPMEditor: View {
                 Text("TCP").tag(true)
             }.labelsHidden().pickerStyle(.segmented).fixedSize().frame(height: LayoutMetrics.fieldHeight)
             Field(label: "listen") {
-                TextField(vm.tcp ? "127.0.0.1:9000" : vm.defaultSocket, text: $vm.address).formField()
+                TextField(vm.tcp ? "127.0.0.1:9000" : vm.defaultSocket, text: $vm.address).formField().formTarget("listen", problem)
             }
         }
         if vm.tcp {

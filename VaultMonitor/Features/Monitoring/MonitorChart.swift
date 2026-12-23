@@ -36,12 +36,12 @@ struct MonitorTrace: Identifiable {
 extension MonitorField {
     var tint: Color {
         switch self {
-        case .cpu: Palette.blue
-        case .ram, .capacity: Palette.purple
-        case .read, .readOps: Palette.amber
-        case .write, .writeOps: Palette.red
-        case .received: Palette.green
-        case .sent: Palette.blue
+        case .cpu: Palette.Chart.cpu
+        case .ram, .capacity: Palette.Chart.memory
+        case .read, .readOps: Palette.Chart.disk
+        case .write, .writeOps: Palette.Chart.diskWrite
+        case .received: Palette.Chart.received
+        case .sent: Palette.Chart.sent
         }
     }
 }
@@ -91,7 +91,7 @@ struct MonitorChart: View {
             }.frame(height: 23)
             HStack(spacing: Spacing.row) {
                 ForEach(fields, id: \.self) { field in
-                    HStack(spacing: 5) {
+                    HStack(spacing: Spacing.small) {
                         if fields.count > 1 {
                             StatusDot(color: field.tint)
                             Text(field.title).foregroundStyle(Palette.muted)

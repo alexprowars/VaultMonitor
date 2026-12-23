@@ -13,7 +13,7 @@ enum ServerUtility: String, Identifiable, CaseIterable {
     var icon: String {
         switch self {
         case .hardware: "cpu"
-        case .reboot: "arrow.clockwise"
+        case .reboot: "arrow.triangle.2.circlepath"
         case .poweroff: "power"
         }
     }

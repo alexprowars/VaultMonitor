@@ -31,6 +31,7 @@ struct Reading: Sendable, Identifiable {
 
     var memoryPercent: Double { memoryUsed / memoryTotal * 100 }
     var diskPercent: Double { diskUsed / diskTotal * 100 }
+    var hasActivityRates: Bool { cpu != nil || download != nil }
 
     init(_ text: String, previous: Reading? = nil, date: Date = .now) throws {
         self.date = date

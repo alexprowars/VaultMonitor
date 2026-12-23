@@ -19,13 +19,32 @@ enum Palette {
 
     static let accent = Color(nsColor: .controlAccentColor)
     static let onAccent = Color(nsColor: .alternateSelectedControlTextColor)
-    static let green = Color(nsColor: .systemGreen)
+    static let green = legible(.systemGreen, darkenBy: 0.41)
+    static let yellow = legible(.systemYellow, darkenBy: 0.30)
     static let blue = Color(nsColor: .systemBlue)
-    static let cyan = Color(nsColor: .systemCyan)
+    static let cyan = legible(.systemCyan, darkenBy: 0.41)
     static let purple = Color(nsColor: .systemPurple)
     static let red = Color(nsColor: .systemRed)
-    static let amber = Color(Adaptive(light: Color(nsColor: .systemOrange).mix(with: .black, by: 0.36),
-                                      dark: Color(nsColor: .systemOrange)))
+    static let amber = legible(.systemOrange, darkenBy: 0.36)
+
+    // The series colors also carry small values and symbols on light table surfaces.
+    private static func legible(_ system: NSColor, darkenBy fraction: Double) -> Color {
+        let color = Color(nsColor: system)
+        return Color(Adaptive(light: color.mix(with: .black, by: fraction, in: .device), dark: color))
+    }
+
+    // Chart series keep their identity when the user changes the control accent.
+    enum Chart {
+        static let cpu = Palette.blue
+        static let memory = Palette.purple
+        static let disk = Palette.amber
+        static let diskWrite = Palette.red
+        static let network = Color(nsColor: .systemTeal)
+        static let received = Palette.green
+        static let sent = Palette.cyan
+        static let gpu = Palette.blue
+        static let requests = Palette.blue
+    }
 
     private struct Adaptive: ShapeStyle, Hashable {
         let light: Color

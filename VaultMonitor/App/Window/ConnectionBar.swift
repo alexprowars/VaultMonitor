@@ -4,6 +4,7 @@ import SwiftData
 struct ConnectionBar: View {
     @Environment(Workspace.self) private var model
     @Environment(\.controlActiveState) private var active
+    @Environment(\.pixelLength) private var pixel
     @Query(sort: \SavedServer.name) private var servers: [SavedServer]
     @Query private var keys: [SSHKey]
     @AppStorage("appearance") private var theme: Appearance = .system
@@ -18,12 +19,12 @@ struct ConnectionBar: View {
                     .padding(.trailing, Spacing.control)
                     .frame(width: sidebarVisible ? sidebarWidth : 138, height: LayoutMetrics.toolbarHeight, alignment: .trailing)
                     .background(sidebarVisible ? Palette.sidebar : Palette.canvas)
-                if sidebarVisible { Divider() }
+                if sidebarVisible { Divider().frame(width: pixel) }
                 ViewThatFits(in: .horizontal) {
                     controls(compact: false)
                     controls(compact: true)
                 }
-                .padding(.leading, Spacing.section)
+                .padding(.leading, Spacing.workspace)
                 .padding(.trailing, Spacing.panel)
             }
         }
@@ -47,7 +48,7 @@ struct ConnectionBar: View {
     private func controls(compact: Bool) -> some View {
         HStack(spacing: Spacing.control) {
             Text(model.page.title)
-                .font(.system(size: 15, weight: .semibold)).tracking(-0.2)
+                .font(.sectionTitle).tracking(-0.2)
                 .lineLimit(1).layoutPriority(1).accessibilityAddTraits(.isHeader)
             Spacer(minLength: Spacing.tight)
             serverMenu(compact: compact)

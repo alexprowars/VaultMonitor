@@ -184,6 +184,72 @@ final class ConnectionTests: XCTestCase {
     }
 
     @MainActor
+    func testEditorSubmissionRetriesAndOnlyClosesOnSuccess() async throws {
+        let dir = try SocketDirectory()
+        let (fixture, fields) = try await startFixture(in: dir)
+        defer { fixture.stop() }
+        let server = Server(name: "Fixture", host: "127.0.0.1", user: NSUserName(),
+                            port: try XCTUnwrap(Int(fields[1])), keyID: UUID())
+        let connection = try await SSHSession.open(server, privateKey: Data(contentsOf: URL(filePath: fields[0] + "/client")),
+                                                   passphrase: "test-passphrase", trustFile: URL(filePath: dir.path + "/known_hosts")) {
+            $0.fingerprint == fields[2]
+        }
+        let workspace = Workspace(session: connection)
+        defer { workspace.shutdown() }
+        let job = CronJob(id: -1, schedule: "@hourly", command: "/opt/backup", enabled: true)
+        let stale = try Crontab(text: "# outdated\n").change(job)
+        let current = try await Crontab.read(on: connection)
+        let valid = try current.change(job)
+        let submission = FormSubmission()
+        var saved: [String] = []
+        func send(_ change: RemoteChange) {
+            submission.submit(change, on: connection, in: workspace) { saved.append($0) }
+        }
+        send(valid.requiring { false }.requiring { true })
+        XCTAssertFalse(submission.busy)
+        XCTAssertEqual(submission.error, tr("Unavailable"))
+        // The schedule can change between confirmation and the asynchronous preflight.
+        let feed = Feed<Crontab>()
+        feed.value = current
+        let guarded = valid.requiring(feed) { $0.text == current.text }
+        workspace.propose { guarded }
+        XCTAssertEqual(workspace.pendingChange?.id, guarded.id)
+        send(guarded)
+        feed.reset()
+        try await waitUntil("target invalidation") { !submission.busy }
+        XCTAssertEqual(submission.error, tr("Unavailable"))
+        XCTAssertTrue(saved.isEmpty)
+        XCTAssertNil(workspace.pendingChange)
+        XCTAssertFalse(workspace.changing)
+        send(stale)
+        XCTAssertTrue(submission.busy)
+        XCTAssertTrue(workspace.changing)
+        send(valid)
+        try await waitUntil("conflict") { !submission.busy }
+        XCTAssertEqual(submission.error, tr("The schedule changed on the server. Refresh the list and try editing again."))
+        XCTAssertNil(workspace.error)
+        XCTAssertFalse(workspace.changing)
+        XCTAssertTrue(saved.isEmpty)
+
+        let network = workspace.sections.network
+        let interface = NetInterface(id: "eth0", state: "UP", mac: "", mtu: 1500, addresses: [], received: nil, sent: nil)
+        network.interfaces.value = [interface]
+        workspace.inspect(network.inspect(interface))
+        send(valid)
+        send(valid)
+        try await waitUntil("save") { !submission.busy }
+        XCTAssertEqual(workspace.inspection?.id, interface.id)
+        XCTAssertNil(submission.error)
+        XCTAssertEqual(saved.count, 1)
+        XCTAssertTrue(saved.first?.contains(job.command) == true)
+        XCTAssertFalse(workspace.changing)
+        workspace.shutdown()
+        send(valid)
+        XCTAssertEqual(saved.count, 1)
+        try await finishFixture(fixture)
+    }
+
+    @MainActor
     func testPanelsAndInteractiveTerminal() async throws {
         let dir = try SocketDirectory()
         let (fixture, fields) = try await startFixture(in: dir)
@@ -232,8 +298,10 @@ final class ConnectionTests: XCTestCase {
         let shell = workspace.terminal.active.shell
         defer { workspace.shutdown() }
         let container = try ModelContainer(for: SavedServer.self, SSHKey.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
-        let app = AccessView().environment(workspace).modelContainer(container).frame(width: 1280, height: 790)
+        let app = AccessView().environment(workspace).modelContainer(container)
+            .defaultAppStorage(.standard).modifier(AppTheme()).defaultAppStorage(defaults)
         let host = NSHostingView(rootView: app)
+        host.sizingOptions = []
         host.frame = NSRect(x: 0, y: 0, width: 1280, height: 790)
         let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = host
@@ -336,7 +404,18 @@ final class ConnectionTests: XCTestCase {
                     XCTAssertEqual(pane.numberOfRows, 2)
                     let cell = pane.view(atColumn: 0, row: 0, makeIfNecessary: true)
                     XCTAssertNotNil(cell)
+                    XCTAssertFalse(pane.usesAlternatingRowBackgroundColors)
+                    XCTAssertEqual(pane.headerView?.bounds.height, LayoutMetrics.tableHeaderHeight)
+                    pane.selectRowIndexes([0, 1], byExtendingSelection: false)
                 }
+                try await Task.sleep(for: .milliseconds(90))
+                await layout()
+                for pane in panes {
+                    XCTAssertEqual(pane.rect(ofRow: 0).height, LayoutMetrics.rowHeight)
+                    XCTAssertEqual(pane.selectedRowIndexes, [0, 1])
+                }
+                XCTAssertEqual(workspace.files.local.current.selection.count, 2)
+                XCTAssertEqual(workspace.files.remote.current.selection.count, 2)
                 let delegates = panes.compactMap { $0.dataSource as? FileTable.Coordinator }
                 let local = try XCTUnwrap(delegates.first { !$0.owner.remote })
                 let remote = try XCTUnwrap(delegates.first { $0.owner.remote })
@@ -365,6 +444,7 @@ final class ConnectionTests: XCTestCase {
         }
         workspace.page = .processes
         await layout()
+        try await checkWorkspaceResize(workspace, window: window, terminal: view)
         workspace.page = .terminal
         await layout()
         XCTAssertGreaterThan(view.frame.height, pinnedHeight * 2)

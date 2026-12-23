@@ -3,25 +3,30 @@ import SwiftUI
 
 struct VMSSHButton: View {
     let guest: VMGuest
-    var compact = true
+    var showTitle = false
+    var compactLabel = false
     @Environment(Workspace.self) private var model
 
     var body: some View {
         let ssh = model.guestSSH
         let busy = ssh.connecting == guest.id
-        Button {
+        let title = busy ? tr("Cancel") : tr("Connect via SSH")
+        let hint = busy || guest.running ? title : tr("Start the VM before connecting over SSH.")
+        let connect = {
             if busy { ssh.cancel() } else { ssh.connect(guest, in: model) }
-        } label: {
-            if busy {
-                Image(systemName: "xmark.circle").frame(width: 26)
+        }
+        Group {
+            if showTitle {
+                Button(title, action: connect).buttonStyle(ActionStyle()).fixedSize()
+            } else if compactLabel && !busy {
+                Button("SSH", action: connect).buttonStyle(ActionStyle()).fixedSize()
+                    .accessibilityLabel(title + " · " + guest.name)
             } else {
-                Text(compact ? "SSH" : tr("Connect via SSH"))
+                IconButton(busy ? "xmark.circle" : "terminal", title, subject: guest.name, action: connect)
             }
         }
-        .buttonStyle(ActionStyle()).fixedSize()
         .disabled(!busy && (!guest.running || ssh.connecting != nil))
-        .help(busy ? tr("Cancel") : guest.running ? tr("Connect via SSH") : tr("Start the VM before connecting over SSH."))
-        .accessibilityLabel(busy ? tr("Cancel") : tr("Connect via SSH"))
+        .help(hint + " · " + guest.name)
         .contextMenu {
             Button(tr("Guest SSH settings")) { ssh.edit(guest, in: model) }
                 .disabled(ssh.connecting != nil)
@@ -40,7 +45,7 @@ struct VMSSHRow: View {
         HStack {
             Glyph(name: "terminal")
             VStack(alignment: .leading, spacing: 3) {
-                Text(tr("Guest SSH")).font(.headline)
+                Text(tr("Guest SSH")).font(.groupHeading)
                 if ssh.connecting == guest.id {
                     Text(tr("Connecting…")).foregroundStyle(Palette.muted)
                 } else if saved.user.isEmpty {
@@ -55,7 +60,7 @@ struct VMSSHRow: View {
             IconButton("slider.horizontal.3", tr("Guest SSH settings")) {
                 ssh.edit(guest, in: model)
             }.disabled(ssh.connecting != nil)
-            VMSSHButton(guest: guest, compact: false)
+            VMSSHButton(guest: guest, showTitle: true)
         }
     }
 }
@@ -85,7 +90,6 @@ struct VMSSHForm: View {
     let guest: VMGuest
     let sftp: Bool
     let save: (VMSSHProfile, String?, Bool) throws -> Void
-    @Environment(\.dismiss) private var dismiss
     @Query(sort: \SSHKey.name) private var keys: [SSHKey]
     @State private var draft: VMSSHProfile
     @State private var port: String
@@ -117,15 +121,9 @@ struct VMSSHForm: View {
     private var missingKey: Bool { draft.keyID != nil && selectedKey == nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.panel) {
-            HStack(spacing: Spacing.row) {
-                Glyph(name: sftp ? "folder" : "terminal")
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(sftp ? tr("Transfer files via SFTP") : tr("Guest SSH settings")).font(.dialogTitle)
-                    Text(connection.server.name + " → " + editor.guest.name).foregroundStyle(Palette.muted)
-                        .lineLimit(1).truncationMode(.middle)
-                }
-            }
+        EditorSheet(title: sftp ? tr("Transfer files via SFTP") : tr("Guest SSH settings"), symbol: sftp ? "folder" : "terminal",
+                    context: connection.server.name + " → " + editor.guest.name, width: 530, height: needsPhrase && running ? 540 : 495,
+                    dirty: draft != editor.profile || port != String(editor.profile.port) || !phrase.isEmpty) {
             HStack(spacing: Spacing.row) {
                 Field(label: tr("Guest account")) {
                     TextField("debian", text: $draft.user).formField().focused($focus, equals: .user)
@@ -142,9 +140,9 @@ struct VMSSHForm: View {
                         if missingKey { Text(tr("Key unavailable")).tag(draft.keyID) }
                         if !keys.isEmpty { Divider() }
                         ForEach(keys) { key in Text(key.name).tag(Optional(key.id)) }
-                    }.labelsHidden().controlSize(.large).frame(maxWidth: .infinity, alignment: .leading)
+                    }.formPicker().accessibilityLabel(tr("Authentication"))
                         .onChange(of: draft.keyID) { phrase = "" }
-                    Button(tr("Import…")) { importing = true }.buttonStyle(ActionStyle())
+                    Button(tr("Import…")) { importing = true }.buttonStyle(ActionStyle()).fieldControl()
                 }
             }
             if needsPhrase && running {
@@ -159,21 +157,16 @@ struct VMSSHForm: View {
                      tr("SSH runs on your Mac through the connected host. Verify the guest fingerprint in the terminal on first use. Passwords and passphrases are never saved."))
                     .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             }
-            Divider()
-            HStack(spacing: Spacing.control) {
-                Button(tr("Cancel")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
-                Spacer()
-                if !sftp {
-                    Button(tr("Save")) { submit(connect: false) }.buttonStyle(ActionStyle()).disabled(missingKey)
-                }
-                if running {
-                    Button(tr("Save and Connect")) { submit(connect: true) }
-                        .buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
-                        .disabled(missingKey || (needsPhrase && phrase.isEmpty))
-                }
+        } actions: {
+            if !sftp {
+                Button(tr("Save")) { submit(connect: false) }.buttonStyle(ActionStyle()).disabled(missingKey)
+            }
+            if running {
+                Button(tr("Save and Connect")) { submit(connect: true) }
+                    .buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
+                    .disabled(missingKey || (needsPhrase && phrase.isEmpty))
             }
         }
-        .sheetBody(width: 530)
         .onAppear { focus = draft.user.isEmpty ? .user : needsPhrase ? .phrase : .address }
         .onDisappear { phrase = "" }
         .sheet(isPresented: $importing) { ImportKeyView { key in draft.keyID = key.id } }

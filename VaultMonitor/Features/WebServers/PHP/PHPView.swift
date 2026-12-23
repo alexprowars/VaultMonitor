@@ -17,7 +17,7 @@ struct PHPView: View {
                         ForEach(list) { item in
                             Text("PHP \(item.id)" + (item.preferred ? " · CLI" : "")).tag(item.id)
                         }
-                    }.frame(maxWidth: 190, alignment: .leading)
+                    }.fittedPicker(maxWidth: 190)
                     if version.hasCLI {
                         Button("CLI · php.ini") { vm.open("cli/php.ini", version, on: connection, workspace: model) }
                             .buttonStyle(ActionStyle()).disabled(vm.opening || model.changing)
@@ -35,17 +35,16 @@ struct PHPView: View {
             if let error = vm.versions.error { Notice(text: error); Spacer() }
             else if let version, version.fpm {
                 service(version)
-                HStack {
+                PanelToolbar {
                     PanelTabs(section: $vm.section, titles: [tr("Pools"), tr("FPM extensions"), "OPcache"])
-                    Spacer()
+                } trailing: {
                     if vm.section == 0 {
-                        SearchBox(query: $vm.poolQuery, hint: tr("Pool or socket")).frame(maxWidth: 235)
-                        Button(tr("New pool")) {
+                        SearchBox(query: $vm.poolQuery, hint: tr("Pool or socket")).frame(minWidth: 170, maxWidth: 235)
+                        CreateButton(tr("New pool")) {
                             if let data = vm.pools.value { editor = FPMEditorViewModel(inventory: data) }
-                        }.buttonStyle(ActionStyle(primary: true))
-                            .disabled(vm.pools.value?.version != version.id || vm.pools.error != nil || vm.pools.loading || model.changing)
+                        }.disabled(vm.pools.value?.version != version.id || vm.pools.error != nil || vm.pools.loading || model.changing)
                     } else if vm.section == 1 {
-                        SearchBox(query: $vm.query, hint: tr("Search")).frame(maxWidth: 250)
+                        SearchBox(query: $vm.query, hint: tr("Search")).frame(minWidth: 170, maxWidth: 250)
                     }
                 }
                 if vm.section == 0 {
@@ -88,7 +87,7 @@ struct PHPView: View {
                 Glyph(name: "gearshape.2", size: 32)
                 VStack(alignment: .leading, spacing: Spacing.tight) {
                     Text(version.unit).fontWeight(.semibold)
-                    StateLabel(text: version.running ? tr("Running") : tr("Stopped"), color: version.running ? Palette.green : Palette.muted)
+                    StateLabel(.running(version.running))
                 }
                 Spacer()
                 IconButton("doc.text", tr("Logs")) { model.openLogs(.journal(version.unit)) }
@@ -121,15 +120,21 @@ struct PHPView: View {
     }
 
     private func extensions(_ version: PHPInstallation) -> some View {
-        RecordList(rows: vm.modules(in: version), error: nil, loading: false) { mod in
-            HStack {
-                Label(mod.id, systemImage: "puzzlepiece.extension")
-                Spacer()
-                StateLabel(text: mod.enabled ? tr("Enabled") : tr("Disabled"), color: mod.enabled ? Palette.green : Palette.muted)
-                Button(mod.enabled ? tr("Disable") : tr("Enable")) {
+        let grid = RecordGrid.nameAndStatus(tr("Name"), actionsWidth: LayoutMetrics.rowActionSize)
+        return RecordList(rows: vm.modules(in: version), error: nil, loading: false,
+                   filtered: !vm.query.isEmpty, header: { grid.header }) { mod in
+            grid.row {
+                HStack(spacing: Spacing.small) {
+                    Glyph(name: "puzzlepiece.extension")
+                    Text(mod.id).font(.rowTitle).help(mod.id)
+                }
+                StateLabel(.enabled(mod.enabled))
+            } commands: {
+                IconButton(mod.enabled ? "power.circle.fill" : "power.circle",
+                           mod.enabled ? tr("Disable") : tr("Enable"), subject: mod.id) {
                     model.propose { try version.toggle(mod) }
-                }.buttonStyle(ActionStyle()).disabled(model.changing)
-            }.padding(9)
+                }.disabled(model.changing)
+            }.recordInsets()
         }
     }
 }

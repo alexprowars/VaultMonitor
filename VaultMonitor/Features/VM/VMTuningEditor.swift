@@ -1,6 +1,10 @@
 import SwiftUI
 
-enum VMResourceTab: CaseIterable {
+extension EnvironmentValues {
+    @Entry var vmIssue: VMFieldIssue?
+}
+
+enum VMResourceTab: CaseIterable, Sendable {
     case hardware, pinning, priorities, disks, network
 
     var title: String {
@@ -14,49 +18,96 @@ enum VMResourceTab: CaseIterable {
     }
 }
 
+struct VMProcessorModel: View {
+    @Binding var draft: VMRequest
+    let report: VMResourceInfo
+    @Environment(\.vmIssue) private var issue
+    private var host: VMHostResources { report.host }
+
+    var body: some View {
+        Field(label: tr("CPU model")) {
+            let models = host.models.contains(draft.tuning.model) ? host.models : [draft.tuning.model] + host.models
+            FieldMenu(label: tr("CPU model"), selection: $draft.tuning.model, values: models) { model in
+                host.models.contains(model) ? modelTitle(model) : model + " · " + tr("Current selection")
+            }.formTarget(.model, issue)
+                .disabled(report.locked.contains("model"))
+        }
+    }
+
+    private func modelTitle(_ model: String) -> String {
+        switch model {
+        case "default": tr("Hypervisor default")
+        case "host-model" where !host.hostModel.isEmpty: "host-model · " + host.hostModel
+        default: model
+        }
+    }
+}
+
 struct VMTuningEditor: View {
+    @Environment(\.vmIssue) private var issue
     @Binding var draft: VMRequest
     @Binding var tab: VMResourceTab
     let report: VMResourceInfo
     let targets: [String]
+    var inlineProcessor = false
+    @State private var pinning = false
+    @State private var limits = false
     private var host: VMHostResources { report.host }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.row) {
-            Picker(tr("VM resources"), selection: $tab) {
-                ForEach(VMResourceTab.allCases, id: \.self) { item in
-                    if item != .network || !draft.usesWizard { Text(item.title).tag(item) }
-                }
-            }.panelTabStyle()
-            Group {
-                switch tab {
-                case .hardware: hardware
-                case .pinning: VMPinning(tuning: $draft.tuning, cpu: draft.cpu, report: report)
-                case .priorities: priorities
-                case .disks: disks
-                case .network: VMNetworkLimits(values: $draft.tuning.nics, names: report.nics, report: report)
-                }
-            }.disabled(!report.editable && tab != .pinning)
+            if inlineProcessor {
+                processorSections
+            } else {
+                PanelTabs(selection: $tab, values: VMResourceTab.allCases.filter { $0 != .network || !draft.usesWizard },
+                          label: tr("VM resources")) { (issue?.target.tab == $0 ? "⚠ " : "") + $0.title }
+                Group {
+                    switch tab {
+                    case .hardware: hardware
+                    case .pinning: VMPinning(tuning: $draft.tuning, cpu: draft.cpu, report: report).formTarget(.pins, issue)
+                    case .priorities: priorities
+                    case .disks: disks
+                    case .network: VMNetworkLimits(values: $draft.tuning.nics, names: report.nics, report: report)
+                    }
+                }.disabled(!report.editable && tab != .pinning)
+            }
+        }
+    }
+
+    private var prioritySummary: String {
+        let tuning = draft.tuning
+        if tuning.percent > 0 { return "CPU · \(tuning.percent)%" }
+        return tuning.shares == 0 && tuning.weight == 0 && tuning.softMiB == 0 ? tr("Default") : tr("Custom")
+    }
+
+    private var processorSections: some View {
+        VStack(alignment: .leading, spacing: Spacing.row) {
+            hardware.padding(Spacing.panel).panel().disabled(!report.editable)
+            FormSection(title: tr("CPU pinning"), symbol: "cpu",
+                        summary: draft.tuning.pinned == 0 ? tr("Automatic") : "\(draft.tuning.pinned) / \(draft.cpu) vCPU",
+                        expanded: $pinning, invalid: issue?.target.tab == .pinning) {
+                VMPinning(tuning: $draft.tuning, cpu: draft.cpu, report: report).formTarget(.pins, issue)
+            }
+            FormSection(title: tr("Priorities and limits"), symbol: "slider.horizontal.3",
+                        summary: prioritySummary,
+                        expanded: $limits, invalid: issue?.target.tab == .priorities) {
+                priorities.disabled(!report.editable)
+            }
+            metrics
+        }
+        .onChange(of: issue?.id) {
+            if issue?.target.tab == .pinning { pinning = true }
+            if issue?.target.tab == .priorities { limits = true }
         }
     }
 
     private var hardware: some View {
         VStack(alignment: .leading, spacing: Spacing.row) {
             HStack(spacing: Spacing.row) {
-                VMNumberField("vCPU", $draft.cpu, hint: "1–\(host.maximum)").disabled(report.locked.contains("cpu"))
-                VMNumberField(tr("Memory") + " · MiB", $draft.memory, hint: "256–4194304").disabled(report.locked.contains("memory"))
+                VMNumberField("vCPU", $draft.cpu, input: .cpu, hint: "1–\(host.maximum)").disabled(report.locked.contains("cpu"))
+                VMNumberField(tr("Memory") + " · MiB", $draft.memory, input: .memory, hint: "256–4194304").disabled(report.locked.contains("memory"))
             }
-            Field(label: tr("CPU model")) {
-                Picker(tr("CPU model"), selection: $draft.tuning.model) {
-                    if !host.models.contains(draft.tuning.model) {
-                        Text(draft.tuning.model + " · " + tr("Current selection")).tag(draft.tuning.model)
-                    }
-                    ForEach(host.models, id: \.self) { model in
-                        Text(modelTitle(model)).tag(model)
-                    }
-                }.labelsHidden().controlSize(.large).frame(maxWidth: .infinity, alignment: .leading)
-                    .disabled(report.locked.contains("model"))
-            }
+            if !draft.usesWizard { VMProcessorModel(draft: $draft, report: report) }
             if !host.cores.isEmpty {
                 Text(tr("Host") + " · " + tr("Physical cores") + " \(host.cores.count) · " + tr("Threads") + " \(host.threads.count)")
                     .foregroundStyle(Palette.muted)
@@ -70,15 +121,19 @@ struct VMTuningEditor: View {
                 Text(tr("host-passthrough exposes the host CPU. For migration, choose a model supported by both hosts."))
                     .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             }
-            if !draft.usesWizard {
+            if !draft.usesWizard && !inlineProcessor {
                 Divider()
-                HStack(spacing: Spacing.row) {
-                    metric(tr("Pinned"), "\(draft.tuning.pinned) / \(draft.cpu) vCPU")
-                    metric(tr("CPU limit"), draft.tuning.percent > 0 ? "\(draft.tuning.percent)%" : "—")
-                    metric(tr("Soft memory limit"), draft.tuning.softMiB > 0 ? "\(draft.tuning.softMiB) MiB" : "—")
-                }.padding(Spacing.row).panel()
+                metrics
             }
         }
+    }
+
+    private var metrics: some View {
+        HStack(spacing: Spacing.row) {
+            metric(tr("Pinned"), "\(draft.tuning.pinned) / \(draft.cpu) vCPU")
+            metric(tr("CPU limit"), draft.tuning.percent > 0 ? "\(draft.tuning.percent)%" : "—")
+            metric(tr("Soft memory limit"), draft.tuning.softMiB > 0 ? "\(draft.tuning.softMiB) MiB" : "—")
+        }.padding(Spacing.row).panel()
     }
 
     private func metric(_ key: String, _ value: String) -> some View {
@@ -86,14 +141,6 @@ struct VMTuningEditor: View {
             Text(key).font(.detailLabel).foregroundStyle(Palette.muted)
             Text(value).font(.groupHeading).monospacedDigit()
         }.frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func modelTitle(_ model: String) -> String {
-        switch model {
-        case "default": tr("Hypervisor default")
-        case "host-model" where !host.hostModel.isEmpty: "host-model · " + host.hostModel
-        default: model
-        }
     }
 
     private func unavailable(_ key: String, _ controller: String) -> Bool {
@@ -104,18 +151,18 @@ struct VMTuningEditor: View {
         VStack(alignment: .leading, spacing: Spacing.row) {
             HStack(spacing: Spacing.row) {
                 let range = host.shareRange
-                VMNumberField(tr("CPU weight"), $draft.tuning.shares, hint: "\(range.lowerBound)–\(range.upperBound)")
+                VMNumberField(tr("CPU weight"), $draft.tuning.shares, input: .shares, hint: "\(range.lowerBound)–\(range.upperBound)")
                     .disabled(unavailable("shares", "cpu"))
-                VMNumberField(tr("I/O weight"), $draft.tuning.weight, hint: "100–1000")
+                VMNumberField(tr("I/O weight"), $draft.tuning.weight, input: .weight, hint: "100–1000")
                     .disabled(unavailable("weight", "io"))
             }
             Text(tr("Higher weights give the VM priority during contention. Zero uses the host default."))
                 .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack(spacing: Spacing.row) {
-                VMNumberField(tr("CPU limit") + " · %", $draft.tuning.percent, hint: "0–\(min(256, max(1, draft.cpu)) * 100)")
+                VMNumberField(tr("CPU limit") + " · %", $draft.tuning.percent, input: .percent, hint: "0–\(min(256, max(1, draft.cpu)) * 100)")
                     .disabled(unavailable("percent", "cpu"))
-                VMNumberField(tr("Soft memory limit") + " · MiB", $draft.tuning.softMiB, hint: "0–\(max(0, draft.memory))")
+                VMNumberField(tr("Soft memory limit") + " · MiB", $draft.tuning.softMiB, input: .softMiB, hint: "0–\(max(0, draft.memory))")
                     .disabled(unavailable("softMiB", "memory"))
             }
             Text(tr("100% is one logical CPU for the entire VM. The soft memory limit applies under memory pressure. Zero removes a limit."))
@@ -144,11 +191,11 @@ struct VMTuningEditor: View {
                     Label(targets[index], systemImage: "internaldrive").font(.groupHeading)
                     if locked { Notice(text: tr("Advanced libvirt settings are preserved. Some fields are read-only.")) }
                     else {
-                        HStack(spacing: Spacing.control) {
-                            VMNumberField(tr("Read") + " · MiB/s", disk.read)
-                            VMNumberField(tr("Write") + " · MiB/s", disk.write)
-                            VMNumberField(tr("Read") + " · IOPS", disk.readIOPS)
-                            VMNumberField(tr("Write") + " · IOPS", disk.writeIOPS)
+                        HStack(alignment: .top, spacing: Spacing.control) {
+                            VMNumberField(tr("Read") + " · MiB/s", disk.read, input: .disk(index, .read))
+                            VMNumberField(tr("Write") + " · MiB/s", disk.write, input: .disk(index, .write))
+                            VMNumberField(tr("Read") + " · IOPS", disk.readIOPS, input: .disk(index, .readIOPS))
+                            VMNumberField(tr("Write") + " · IOPS", disk.writeIOPS, input: .disk(index, .writeIOPS))
                         }
                     }
                 }.padding(Spacing.row).panel()
@@ -173,9 +220,9 @@ struct VMNetworkLimits: View {
                     if report.locked.contains("nics\(index)") {
                         Notice(text: tr("Advanced libvirt settings are preserved. Some fields are read-only."))
                     } else {
-                        HStack(spacing: Spacing.row) {
-                            VMNumberField(tr("Receive") + " · KiB/s", nic.receive)
-                            VMNumberField(tr("Send") + " · KiB/s", nic.send)
+                        HStack(alignment: .top, spacing: Spacing.row) {
+                            VMNumberField(tr("Receive") + " · KiB/s", nic.receive, input: .nic(index, .receive))
+                            VMNumberField(tr("Send") + " · KiB/s", nic.send, input: .nic(index, .send))
                         }.disabled(!report.host.tc)
                     }
                 }.padding(Spacing.row).panel()
@@ -191,24 +238,22 @@ struct VMNetworkLimits: View {
 }
 
 private struct VMNumberField: View {
+    @Environment(\.vmIssue) private var issue
+    let input: VMInput
     let label, hint: String
     @Binding var value: Int
 
-    init(_ label: String, _ value: Binding<Int>, hint: String = "") {
+    init(_ label: String, _ value: Binding<Int>, input: VMInput, hint: String = "") {
+        self.input = input
         self.label = label
         self.hint = hint
         _value = value
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text(label).font(.controlLabel)
-                Spacer(minLength: 2)
-                if !hint.isEmpty { Text(hint).font(.detailText).monospacedDigit() }
-            }.foregroundStyle(Palette.muted)
+        Field(label: label, hint: hint) {
             TextField("0", value: $value, format: .number.grouping(.never)).formField()
-                .accessibilityLabel(label)
+                .accessibilityLabel(label).formTarget(input, issue)
         }.frame(maxWidth: .infinity)
     }
 }

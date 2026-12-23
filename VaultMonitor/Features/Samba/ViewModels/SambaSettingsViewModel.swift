@@ -102,18 +102,20 @@ final class SambaSettingsViewModel {
         return fields.filter { before[$0.key] != $0.value }
     }
 
-    var warning: String? {
-        if !editable { return tr("The global section is missing, included or complex. Server settings are read-only.") }
+    var warning: String? { validation?.message }
+
+    var validation: FormIssue<Int>? {
+        if !editable { return FormIssue(0, tr("The global section is missing, included or complex. Server settings are read-only.")) }
         if !unrestricted && SambaShare.tokens(validUsers).isEmpty {
-            return tr("Add a user or group, or explicitly allow all users.")
+            return FormIssue(3, tr("Add a user or group, or explicitly allow all users."))
         }
-        if let list = changes["valid users"], let issue = info.validUsersIssue(list) { return issue }
-        if !SMBDialect.valid(minimum, maximum) { return tr("Choose a valid SMB 2 or SMB 3 range.") }
-        if encryption == "required" && !maximum.hasPrefix("SMB3") { return tr("Required encryption needs SMB 3 or later.") }
+        if let list = changes["valid users"], let issue = info.validUsersIssue(list) { return FormIssue(3, issue) }
+        if !SMBDialect.valid(minimum, maximum) { return FormIssue(0, tr("Choose a valid SMB 2 or SMB 3 range.")) }
+        if encryption == "required" && !maximum.hasPrefix("SMB3") { return FormIssue(0, tr("Required encryption needs SMB 3 or later.")) }
         if let value = changes["veto files"], value.utf8.count > 4096 || !patterns.allSatisfy(Self.valid) {
-            return tr("Check the patterns. The complete veto list must fit in 4096 bytes.")
+            return FormIssue(2, tr("Check the patterns. The complete veto list must fit in 4096 bytes."))
         }
-        if !input.isEmpty { return tr("Add the pending pattern or clear the field before saving.") }
+        if !input.isEmpty { return FormIssue(2, tr("Add the pending pattern or clear the field before saving.")) }
         return nil
     }
 

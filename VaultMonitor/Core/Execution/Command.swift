@@ -31,6 +31,7 @@ struct CommandResult: Sendable {
         guard code == 0 else {
             // The remote scripts emit fixed identifiers. Never put translated strings in shell code.
             let message = switch error {
+            case "VM_CHPASSWD_MISSING": tr("The server needs chpasswd to set a password. No user was created.")
             case _ where error.contains("VAULTMONITOR_NGINX_ROLLBACK"): tr("Nginx test and rollback failed. Check the site link immediately.")
             case "VAULTMONITOR_NGINX_CHANGED", "VM_CONFIG_SITE_CHANGED": tr("The Nginx configuration or its links changed. Refresh the list and try again.")
             case _ where error.wholeMatch(of: /VM_CONFIG_YAML_[0-9]{1,7}/) != nil:

@@ -37,9 +37,9 @@ enum Postgres {
     }
 
     static func change(_ name: String, user: Bool, password: String = "", removing row: SQLRecord? = nil) throws -> RemoteChange {
-        try check(name)
+        try SQLIssue.check(.name) { try check(name) }
         guard !["postgres","template0","template1"].contains(name.lowercased()), row == nil || (row?.protected == false && row?.name == name)
-        else { throw Failure(tr("This is a protected PostgreSQL role or database.")) }
+        else { throw SQLIssue(.name, tr("This is a protected PostgreSQL role or database.")) }
         let drop = row != nil
         var command = try client()
         let title: String, sql: String
@@ -49,7 +49,7 @@ enum Postgres {
             else {
                 guard !password.isEmpty, password.utf8.count <= 255,
                       !password.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
-                    throw Failure(tr("Enter a password without control characters."))
+                    throw SQLIssue(.password, tr("Enter a password without control characters."))
                 }
                 let escaped = password.replacingOccurrences(of: "'", with: "''")
                 sql = "SET standard_conforming_strings=on;\nCREATE ROLE \"\(name)\" LOGIN PASSWORD '\(escaped)';"

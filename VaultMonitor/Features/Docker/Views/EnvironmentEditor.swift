@@ -6,15 +6,12 @@ struct EnvironmentEditor: View {
     @Environment(Workspace.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var vm = EnvironmentViewModel()
-    @State private var discard = false
     var body: some View {
         @Bindable var vm = vm
         VStack(alignment: .leading, spacing: Spacing.row) {
-            HStack {
-                Label(tr("Environment variables"), systemImage: "list.bullet.rectangle").font(.dialogTitle)
-                Spacer()
-                Text(deployment.item.name).fontWeight(.medium).foregroundStyle(Palette.muted)
-            }
+            EditorHeader(title: tr("Environment variables"), symbol: "list.bullet.rectangle",
+                         context: connection.server.name + " · " + deployment.item.name)
+            Hairline()
             if let project = deployment.project {
                 Text(tr("Edit the Compose source to change service variables.")).foregroundStyle(Palette.muted)
                 HStack {
@@ -30,66 +27,61 @@ struct EnvironmentEditor: View {
                     .foregroundStyle(Palette.muted)
             }
             if let error = vm.error { Notice(text: error) }
+            HStack(spacing: Spacing.control) {
+                Text(tr("Name")).frame(width: 235, alignment: .leading)
+                Text(tr("Value"))
+                Spacer()
+            }.font(.controlLabel).foregroundStyle(Palette.muted).padding(.horizontal, Spacing.control)
             ScrollViewReader { reader in
                 ScrollView {
-                    LazyVStack(spacing: 7) {
+                    LazyVStack(spacing: Spacing.compact) {
                         ForEach($vm.rows) { $field in
-                            HStack {
-                                TextField(tr("Name"), text: $field.key).formField().frame(width: 235)
+                            let subject = tr("Environment variables") + " " + String(1 + (vm.rows.firstIndex { $0.id == field.id } ?? 0))
+                            HStack(alignment: .top, spacing: Spacing.control) {
+                                TextField(tr("Name"), text: $field.key).formField()
+                                    .formTarget(.key(field.id), vm.issue).frame(width: 235)
                                     .disabled(deployment.managed)
-                                if field.visible {
-                                    TextField(tr("Value"), text: $field.value).formField().disabled(deployment.managed)
-                                } else {
-                                    SecureField(tr("Value"), text: $field.value).formField().disabled(deployment.managed)
-                                }
-                                IconButton(field.visible ? "eye.slash" : "eye", field.visible ? tr("Hide value") : tr("Show value")) {
+                                Group {
+                                    if field.visible { TextField(tr("Value"), text: $field.value) }
+                                    else { SecureField(tr("Value"), text: $field.value) }
+                                }.formField().formTarget(.value(field.id), vm.issue).disabled(deployment.managed)
+                                IconButton(field.visible ? "eye.slash" : "eye", field.visible ? tr("Hide value") : tr("Show value"), subject: subject) {
                                     field.visible.toggle()
                                 }
                                 if !deployment.managed {
-                                    IconButton("minus.circle", tr("Delete")) { vm.rows.removeAll { $0.id == field.id } }
+                                    IconButton("minus.circle", tr("Delete"), subject: subject) { vm.rows.removeAll { $0.id == field.id } }
                                 }
-                            }.id(field.id)
+                            }.environment(\.commandPlacement, .field).id(field.id)
                         }
-                    }.padding(9)
+                    }.padding(Spacing.control).environment(\.editorReader, reader)
                 }.panel().overlay {
                     if vm.busy { ProgressView() }
                     else if vm.loaded && vm.rows.isEmpty { Text(tr("No entries")).foregroundStyle(Palette.muted) }
+                }.onChange(of: vm.issue?.id) {
+                    // Materialize the row before the field requests focus.
+                    if let issue = vm.issue { reader.scrollTo(issue.target.row, anchor: .center) }
                 }
-                HStack {
+                Hairline()
+                HStack(spacing: Spacing.compact) {
+                    DraftCancel(dirty: vm.changed, title: deployment.managed ? tr("Close") : tr("Cancel"))
+                    Spacer()
                     if !deployment.managed {
-                        Button(tr("Add variable")) {
+                        CreateButton(tr("Add variable"), primary: false) {
                             let new = EnvironmentField(key: "", value: "")
                             vm.rows.append(new)
                             reader.scrollTo(new.id)
-                        }.buttonStyle(ActionStyle()).disabled(!vm.loaded)
-                    }
-                    Spacer()
-                    Button(tr("Close")) {
-                        if vm.changed { discard = true } else { dismiss() }
-                    }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
-                    if !deployment.managed {
+                        }.disabled(!vm.loaded)
                         Button(tr("Apply")) {
-                            do { vm.pending = try deployment.change(environment: vm.rows) }
-                            catch { vm.error = error.localizedDescription }
+                            vm.prepare(deployment)
                         }.buttonStyle(ActionStyle(primary: true)).disabled(!vm.changed || !vm.loaded || model.changing)
                     }
                 }
             }
-        }.frame(height: 450).sheetBody(width: 710)
+        }.frame(height: 485).sheetBody(width: LayoutMetrics.editorWidth)
         .interactiveDismissDisabled(vm.changed)
+        .onChange(of: vm.rows) { vm.revalidate() }
         .task { await vm.load(deployment, on: connection) }
-        .alert(vm.pending?.title ?? "", isPresented: Binding(get: { vm.pending != nil }, set: { if !$0 { vm.pending = nil } }),
-               presenting: vm.pending) { change in
-            Button(tr("Cancel"), role: .cancel) {}
-            Button(tr("Confirm"), role: .destructive) {
-                model.apply(change, on: connection)
-                dismiss()
-            }
-        } message: { change in Text(connection.server.name + "\n" + change.detail) }
-        .alert(tr("Discard changes?"), isPresented: $discard) {
-            Button(tr("Cancel"), role: .cancel) {}
-            Button(tr("Discard"), role: .destructive) { dismiss() }
-        }
+        .modifier(ConfirmSheetAction(action: $vm.pending, connection: connection))
         .sheet(item: $vm.source) { draft in
             DocumentEditor(edit: draft, connection: connection) {
                 vm.source = nil

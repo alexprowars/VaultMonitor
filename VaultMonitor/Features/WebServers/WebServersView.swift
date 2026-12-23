@@ -6,9 +6,8 @@ struct WebServersView: View {
     @Bindable var vm: WebServersViewModel
     var body: some View {
         VStack(spacing: Spacing.row) {
-            Picker(tr("Category"), selection: $vm.section) {
-                ForEach(WebServerTab.allCases, id: \.self) { Text($0.title).tag($0) }
-            }.panelTabStyle().fixedSize().frame(maxWidth: .infinity, alignment: .leading)
+            PanelTabs(.primary, selection: $vm.section, values: WebServerTab.allCases) { $0.title }
+                .frame(maxWidth: .infinity, alignment: .leading)
             switch vm.section {
             case .sites, .statistics:
                 RequiresSoftware(.nginx, .python) {

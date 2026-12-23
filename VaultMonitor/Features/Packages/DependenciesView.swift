@@ -9,10 +9,7 @@ struct DependenciesView: View {
     var body: some View {
         VStack(alignment:.leading,spacing: Spacing.panel) {
             Label(package.name + " · " + package.version,systemImage:"shippingbox").font(.dialogTitle)
-            Picker(tr("Dependencies"),selection:$reverse) {
-                Text(tr("Dependencies")).tag(false)
-                Text(tr("Reverse dependencies")).tag(true)
-            }.labelsHidden().pickerStyle(.segmented)
+            PanelTabs(selection: $reverse, titles: (tr("Dependencies"), tr("Reverse dependencies")), label: tr("Dependencies"))
             ScrollView {
                 if data.loading { ProgressView() }
                 Text(data.error ?? data.value ?? "—").textSelection(.enabled).font(.codeText)

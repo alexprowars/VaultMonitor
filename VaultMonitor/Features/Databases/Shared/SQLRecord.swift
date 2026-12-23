@@ -1,5 +1,8 @@
 import Foundation
 
+enum SQLInput: Sendable { case name, host, password }
+typealias SQLIssue = FormIssue<SQLInput>
+
 struct SQLRecord: Identifiable, Sendable {
     let name, host, detail: String
     let size: Double?

@@ -67,11 +67,13 @@ extension FileBrowser {
         }
     }
 
-    func perform(_ operation: FileOperation, items: [FileEntry], name: String, folder: String, session: SSHSession?) {
+    func perform(_ operation: FileOperation, items: [FileEntry], name: String, folder: String, session: SSHSession?,
+                 onSuccess: (@MainActor (OpenDocument?) -> Void)? = nil) {
         run(operation.title) {
             let doc = try await operation.process(items, name: name, folder: folder, session: session)
             try Task.checkCancellation()
-            if let doc { self.editor = DocumentDraft(doc) }
+            if let onSuccess { onSuccess(doc) }
+            else if let doc { self.editor = DocumentDraft(doc) }
         }
     }
 }

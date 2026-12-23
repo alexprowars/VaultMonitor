@@ -32,14 +32,15 @@ enum Database {
 
     static func check(_ name: String, host: String? = nil) throws {
         guard name.wholeMatch(of: /[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}/) != nil else {
-            throw Failure(tr("Use Latin letters, digits, hyphens, periods or underscores."))
+            throw SQLIssue(.name, tr("Use Latin letters, digits, hyphens, periods or underscores."))
         }
         if let host {
-            guard name.count <= 32, host.wholeMatch(of: /[A-Za-z0-9_:%.-]{1,255}/) != nil else {
-                throw Failure(tr("Check the MySQL username and host."))
+            guard name.count <= 32 else { throw SQLIssue(.name, tr("Enter a MySQL username of up to 32 characters.")) }
+            guard host.wholeMatch(of: /[A-Za-z0-9_:%.-]{1,255}/) != nil else {
+                throw SQLIssue(.host, tr("Enter a valid MySQL host."))
             }
         } else if reserved.contains(name.lowercased()) || name.contains(".") {
-            throw Failure(tr("Invalid or reserved database name."))
+            throw SQLIssue(.name, tr("Invalid or reserved database name."))
         }
     }
 
@@ -68,7 +69,7 @@ enum Database {
             if drop { sql = "DROP USER \(account);" }
             else {
                 guard !password.isEmpty, password.utf8.count <= 255, !password.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
-                    throw Failure(tr("Enter a password without control characters."))
+                    throw SQLIssue(.password, tr("Enter a password without control characters."))
                 }
                 // Suppress SQL diagnostics that may echo a password on a syntax error.
                 command += " 2>/dev/null || { echo VAULTMONITOR_SQL_USER >&2; exit 1; }"

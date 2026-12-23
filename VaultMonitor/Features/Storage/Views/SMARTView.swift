@@ -12,8 +12,7 @@ struct SMARTView: View {
                 Label("SMART · \(disk.name)", systemImage: "internaldrive").font(.dialogTitle)
                 Spacer()
                 if let result = report.value?.passed {
-                    StateLabel(text: result ? tr("Passed") : tr("Failure detected"),
-                               color: result ? Palette.green : Palette.red)
+                    StateLabel(result ? .init(tr("Passed"), .healthy) : .init(tr("Failure detected"), .failure))
                 }
             }
             if let error = report.error { Notice(text: error) }

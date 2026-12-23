@@ -14,6 +14,23 @@ final class StorageTests: XCTestCase {
                          boot: "enabled", status: status, location: "/mnt/media", loaded: true)
     }
 
+    @MainActor func testPendingUnmountTracksDeviceAndUnitChanges() throws {
+        let vm = StorageViewModel()
+        let disk = partition(["/mnt/media"])
+        vm.disks.value = [disk]
+        vm.units.value = [unit("mount")]
+        let action = try XCTUnwrap(vm.partitionActions(for: disk).first)
+        let pending = try vm.change(action, for: disk)
+        XCTAssertTrue(pending.isAvailable())
+        vm.units.value = [unit("mount", status: "inactive")]
+        XCTAssertFalse(pending.isAvailable())
+        vm.units.value = [unit("mount")]
+        vm.disks.value = [partition([])]
+        XCTAssertFalse(pending.isAvailable())
+        vm.disks.value = []
+        XCTAssertFalse(pending.isAvailable())
+    }
+
     @MainActor func testDirectUnmountUsesOnlyTheSelectedPathAndActiveTrigger() throws {
         let vm = StorageViewModel()
         vm.units.value = [unit("automount"), unit("mount")]
@@ -66,11 +83,34 @@ final class StorageTests: XCTestCase {
         ]}
         """)
         XCTAssertEqual(vm.visibleDiskGroups.map { $0.rows.map(\.name) }, [["sda", "sda1"], ["sdb", "sdb1"]])
+        let allIDs = vm.visibleDiskGroups.flatMap(\.rows).map(\.id)
+        XCTAssertEqual(allIDs, ["/sda", "/sda/sda1", "/sdb", "/sdb/sdb1"])
+        XCTAssertTrue(vm.visibleDiskGroups.compactMap(\.title).isEmpty)
         vm.query = "EXT4"
         XCTAssertEqual(vm.visibleDiskGroups.map(\.id), ["/sda", "/sdb"])
         XCTAssertEqual(vm.visibleDiskGroups.map { $0.rows.map(\.name) }, [["sda1"], ["sdb1"]])
+        XCTAssertEqual(vm.visibleDiskGroups.flatMap(\.rows).map(\.id), [allIDs[1], allIDs[3]])
+        XCTAssertEqual(vm.visibleDiskGroups.compactMap(\.title), ["/dev/sda", "/dev/sdb"])
         vm.query = "sdb1"
         XCTAssertEqual(vm.visibleDiskGroups.map(\.id), ["/sdb"])
+        XCTAssertEqual(vm.visibleDiskGroups.first?.title, "/dev/sdb")
+    }
+
+    func testMountUnitCommandsFollowSupportedStates() throws {
+        for state in ["active", "inactive", "failed", "activating"] {
+            let item = unit("mount", status: state)
+            XCTAssertEqual(item.canStartOrStop, state != "activating")
+            XCTAssertEqual(item.startStopTitle, state == "active" ? tr("Stop") : tr("Start"))
+            if item.canStartOrStop {
+                let change = try item.change(autostart: false)
+                XCTAssertEqual(change.title, item.startStopTitle + " · " + item.name + "?")
+                XCTAssertEqual(change.destructive, state == "active")
+            } else {
+                XCTAssertThrowsError(try item.change(autostart: false))
+            }
+            XCTAssertTrue(item.canEnable)
+            XCTAssertTrue(try item.change(autostart: true).title.contains(item.bootAction))
+        }
     }
 
     func testDisksMountsAndSMART() throws {

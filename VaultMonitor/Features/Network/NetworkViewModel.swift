@@ -28,6 +28,23 @@ final class NetworkViewModel {
         }
     }
 
+    func inspect(_ item: NetInterface) -> Inspection {
+        .record(item, title: item.id, symbol: "network", in: interfaces) { row in
+            [(tr("Status"), row.state), ("MAC", row.mac), ("MTU", String(row.mtu)),
+             ("IP", row.addresses.joined(separator: "\n")), (tr("Received"), row.received.map(Format.bytes) ?? "—"),
+             (tr("Sent"), row.sent.map(Format.bytes) ?? "—")]
+        }
+    }
+
+    func inspect(_ item: SocketRow) -> Inspection {
+        .record(item, title: item.local, symbol: "cable.connector", in: sockets) { row in
+            let process = row.owners.joined(separator: ", ")
+            return [(tr("Protocol"), row.transport), (tr("State"), row.state), (tr("Local address"), row.local),
+                    (tr("Peer"), row.peer), (tr("Process") + " · PID", process.isEmpty ? "—" : process),
+                    ("Recv-Q / Send-Q", row.queues)]
+        }
+    }
+
     func loadInterfaces(on connection: SSHSession, revision: UUID) async {
         await interfaces.poll(every: 10, revision: revision, freshFor: 10) { try await NetInterface.parse(connection.read(NetInterface.command)) }
     }

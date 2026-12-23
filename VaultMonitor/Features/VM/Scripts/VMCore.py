@@ -201,6 +201,25 @@ def agent_info(d):
         raise ValueError("VM_AGENT_PROBE")
 
 
+def guest_firmware(tree):
+    if tree.find("os[@firmware='efi']") is not None or tree.find("os/loader[@type='pflash']") is not None:
+        return "UEFI"
+    if tree.find("os[@firmware='bios']") is not None or (
+            tree.find("os/type[@arch='x86_64']") is not None and tree.find("os/loader") is None):
+        return "BIOS"
+    return None
+
+
+def adapter_rows(tree):
+    result = []
+    for nic in tree.findall("devices/interface"):
+        src, model, mac = nic.find("source"), nic.find("model"), nic.find("mac")
+        name = None if src is None else src.get("network") or src.get("bridge") or src.get("dev")
+        result.append(dict(name=name or nic.get("type") or "—", model=model.get("type") if model is not None else None,
+                           mac=mac.get("address") if mac is not None else None))
+    return result
+
+
 def machines(conn):
     mask = (lv.VIR_DOMAIN_STATS_STATE | lv.VIR_DOMAIN_STATS_CPU_TOTAL | lv.VIR_DOMAIN_STATS_BALLOON |
             lv.VIR_DOMAIN_STATS_BLOCK | lv.VIR_DOMAIN_STATS_INTERFACE)
@@ -241,6 +260,7 @@ def machines(conn):
                           for s in tree.findall("devices/interface/source")]
             login = tree.find("metadata/" + SSH_METADATA)
             result.append(dict(id=uid, name=d.name(), state=status, active=active,
+                               firmware=guest_firmware(tree), adapters=adapter_rows(tree),
                                shares=share_rows(tree, live if active else None),
                                usbReady=usb_controller(live), usbSaved=len(usb_rules(tree)),
                                usbAssigned=bool(usb_hosts(tree) or usb_hosts(live)),

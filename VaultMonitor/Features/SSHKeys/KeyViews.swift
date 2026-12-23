@@ -10,8 +10,9 @@ struct ImportKeyView: View {
 
     var body: some View {
         @Bindable var vm = vm
-        VStack(alignment: .leading, spacing: 17) {
-            HStack { Glyph(name: "key"); Text(tr("Import SSH Key")).font(.dialogTitle) }
+        EditorSheet(title: tr("Import SSH Key"), symbol: "key", context: tr("This Mac"),
+                    width: LayoutMetrics.promptWidth, height: 440,
+                    dirty: !vm.name.isEmpty || !vm.phrase.isEmpty || vm.file != nil, message: vm.error) {
             Text(tr("Select an OpenSSH or PEM private key. A copy will be saved in this Mac’s Keychain. Your passphrase will not be saved."))
                 .fixedSize(horizontal: false, vertical: true).foregroundStyle(Palette.muted)
             Button { Task { await choose() } } label: {
@@ -21,19 +22,16 @@ struct ImportKeyView: View {
             Field(label: tr("Passphrase")) {
                 SecureField(tr("Leave blank for an unencrypted key"), text: $vm.phrase).formField()
             }
-            if let error = vm.error { Notice(text: error) }
-            HStack {
-                Button(tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(ActionStyle())
-                Spacer()
-                if vm.saving { ProgressView().controlSize(.small) }
-                Button(tr("Import")) {
-                    Task {
-                        if let key = await vm.save(keys: keys, in: context) { onImport(key); dismiss() }
-                    }
-                }.keyboardShortcut(.defaultAction).buttonStyle(ActionStyle(primary: true))
-                    .disabled(!vm.canSave)
-            }
-        }.disabled(vm.saving).interactiveDismissDisabled(vm.saving).sheetBody()
+        } actions: {
+            if vm.saving { ProgressView().controlSize(.small) }
+            Button(tr("Import")) {
+                Task {
+                    if let key = await vm.save(keys: keys, in: context) { onImport(key); dismiss() }
+                }
+            }.keyboardShortcut(.defaultAction).buttonStyle(ActionStyle(primary: true))
+                .disabled(!vm.canSave)
+        }.disabled(vm.saving).interactiveDismissDisabled(vm.saving)
+        .onDisappear { vm.phrase = "" }
     }
 
     private func choose() async {
@@ -58,50 +56,56 @@ struct KeyLibrary: View {
     @State private var deletion: SSHKey?
     @State private var vm = KeyLibraryViewModel()
 
+    static var grid: RecordGrid {
+        RecordGrid(columns: [
+            .init(tr("SSH key"), weight: 20, minimum: 364),
+            .init(tr("Servers"), weight: 80, minimum: 128)
+        ], actionsWidth: LayoutMetrics.rowActionSize)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 17) {
-            HStack {
+        VStack(alignment: .leading, spacing: Spacing.section) {
+            PanelToolbar {
                 Text(tr("SSH Keys")).font(.dialogTitle)
-                Spacer()
-                Button { importing = true } label: { Label(tr("Import"), systemImage: "plus") }
-                    .buttonStyle(ActionStyle(primary: true))
+            } trailing: {
+                CreateButton(tr("Import")) { importing = true }
             }
             if keys.isEmpty {
                 EmptyMessage(icon: "key", title: tr("No imported keys"),
                              detail: tr("Automatic login with macOS SSH works without importing keys.")).frame(height: 190)
             } else {
-                ScrollView {
-                    VStack(spacing: 9) {
-                        ForEach(keys) { key in
-                            let used = servers.filter { $0.keyID == key.id }
-                            HStack {
-                                VStack(alignment: .leading, spacing: Spacing.small) {
-                                    Label(key.name, systemImage: key.encrypted ? "lock.fill" : "key").font(.headline)
-                                    Text(key.fingerprint).font(.codeDetail)
-                                        .textSelection(.enabled).foregroundStyle(Palette.muted)
-                                    if !used.isEmpty {
-                                        Text(tr("Used by profiles · ") + used.map(\.name).joined(separator: ", "))
-                                            .font(.caption).foregroundStyle(Palette.accent)
-                                    }
-                                }
-                                Spacer()
-                                IconButton("trash", used.isEmpty ? tr("Delete from Keychain") : tr("Change the sign-in method in these profiles")) {
-                                    deletion = key
-                                }.disabled(!used.isEmpty)
-                            }.padding(Spacing.panel).panel()
+                let grid = Self.grid
+                RecordList(rows: keys, error: nil, loading: false, header: { grid.header }) { key in
+                    let used = servers.filter { $0.keyID == key.id }.map(\.name).sorted()
+                    let names = used.joined(separator: ", ")
+                    grid.row {
+                        HStack(spacing: Spacing.small) {
+                            Glyph(name: key.encrypted ? "lock.fill" : "key")
+                            VStack(alignment: .leading, spacing: Spacing.tight) {
+                                Text(key.name).font(.rowTitle).help(key.name)
+                                Text(key.fingerprint).font(.codeDetail)
+                                    .textSelection(.enabled).foregroundStyle(Palette.muted).help(key.fingerprint)
+                            }
                         }
-                    }
-                }.frame(height: min(330, CGFloat(keys.count) * 100))
+                        Text(used.isEmpty ? "—" : names).help(used.isEmpty ? "" : tr("Used by profiles · ") + names)
+                    } commands: {
+                        IconButton("trash", used.isEmpty ? tr("Delete from Keychain") : tr("Change the sign-in method in these profiles"),
+                                   subject: key.name) { deletion = key }
+                            .disabled(!used.isEmpty)
+                    }.recordInsets(.detail)
+                }
+                .frame(height: LayoutMetrics.tableHeaderHeight + CGFloat(min(keys.count, 6)) * LayoutMetrics.detailRowHeight)
             }
             if let error = vm.error { Notice(text: error) }
             HStack { Spacer(); Button(tr("Done")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction) }
-        }.sheetBody(width: 550)
+        }.sheetBody(width: LayoutMetrics.editorWidth)
             .sheet(isPresented: $importing) { ImportKeyView() }
             .alert(tr("Delete “\(deletion?.name ?? "")” from Keychain?"), isPresented: .init(get: { deletion != nil },
                                                                                               set: { if !$0 { deletion = nil } })) {
                 Button(tr("Cancel"), role: .cancel) {}
                 Button(tr("Delete"), role: .destructive) {
-                    guard let deletion else { return }
+                    guard let deletion, keys.contains(where: { $0.id == deletion.id }),
+                          !servers.contains(where: { $0.keyID == deletion.id }) else { return }
                     Task { await vm.delete(deletion, from: context) }
                 }
             } message: { Text(tr("The original file will remain on disk.")) }

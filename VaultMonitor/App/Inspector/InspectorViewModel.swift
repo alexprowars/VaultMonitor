@@ -4,21 +4,19 @@ import Observation
 @MainActor @Observable
 final class InspectorViewModel {
     let unit = Feed<UnitDetails>()
-    let current = Feed<ContainerRow>()
     let process = Feed<ProcessRow>()
 
     func monitor(_ item: ServiceRow, on connection: SSHSession) async {
         await unit.poll(every: 6) { try await UnitDetails.load(item.id, on: connection) }
     }
 
-    func monitor(_ item: ContainerRow, on connection: SSHSession) async {
-        await current.poll(every: 8) {
-            let output = try await connection.read(Debian.containers)
-            guard let found = try ContainerRow.parse(output).first(where: { $0.id == item.id }) else {
-                throw Failure(tr("The container no longer exists."))
+    func serviceChange(_ action: Debian.ServiceAction, for item: ServiceRow, in list: ServicesViewModel) throws -> RemoteChange {
+        RemoteChange(title: "\(action.label) \(item.id)?", detail: tr("This may interrupt related applications."),
+                     command: try action.command(for: item.id), destructive: action != .start)
+            .requiring { [weak list, weak self] in
+                guard let list, let self else { return false }
+                return unit.error == nil && list.canRun(action, for: item)
             }
-            return found
-        }
     }
 
     func monitor(_ item: ProcessRow, on connection: SSHSession) async {

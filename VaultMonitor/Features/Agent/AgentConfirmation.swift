@@ -35,24 +35,20 @@ struct AgentConfirmation: View {
     let release: AgentRelease
     let server: Server
     @State var config: AgentConfiguration
+    var operation: AgentViewModel?
+    @State private var submitted = false
     let confirm: (AgentRequest) -> Void
     @Environment(Workspace.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var password = ""
     @State private var deleteHistory = false
     @State private var deleteConfig = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.panel) {
-            HStack(spacing: Spacing.row) {
-                Glyph(name: "waveform.path.ecg")
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(action.title).font(.dialogTitle)
-                    Text(server.name + " · " + server.address).lineLimit(1).truncationMode(.middle)
-                        .foregroundStyle(Palette.muted)
-                }
-                Spacer()
-            }
+        EditorSheet(title: action.title, symbol: "waveform.path.ecg", context: server.name + " · " + server.address,
+                    width: action == .configure ? LayoutMetrics.formWidth : LayoutMetrics.promptWidth,
+                    height: action == .configure || action == .install ? LayoutMetrics.editorHeight : 384,
+                    dirty: config != current.config || !password.isEmpty || deleteHistory || deleteConfig,
+                    message: submitted ? operation?.changeError : nil) {
             Text(action.detail).fixedSize(horizontal: false, vertical: true)
             if action == .install || action == .update {
                 Text("VaultMonitor Agent " + release.version + " · " + current.arch.uppercased())
@@ -65,28 +61,29 @@ struct AgentConfirmation: View {
                 if deleteHistory || deleteConfig { Notice(text: tr("Selected data will be permanently deleted.")) }
             }
             if !current.root {
-                VStack(alignment: .leading, spacing: Spacing.small) {
+                Field(label: tr("sudo password")) {
                     SecureField(tr("sudo password"), text: $password).formField()
                     Text(tr("Leave empty for passwordless sudo. VaultMonitor does not store this password."))
                         .font(.detailText).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            HStack {
-                Button(tr("Cancel")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
-                Spacer()
-                Button(action == .configure ? tr("Save") : action.title) {
-                    let request = AgentRequest(action, current: current, config: config, password: password,
-                                               deleteConfig: deleteConfig, deleteHistory: deleteHistory)
-                    password = ""
-                    confirm(request)
-                    dismiss()
-                }
-                .buttonStyle(ActionStyle(primary: action != .uninstall, destructive: action == .uninstall))
-                .disabled(model.changing || model.packageJob != nil || model.access.locked ||
-                          action == .configure && config == current.config ||
-                          config.sampleSeconds > config.flushSeconds)
+        } actions: {
+            if operation?.changing != nil { ProgressView().controlSize(.small) }
+            Button(action == .configure ? tr("Save") : action.title) {
+                let request = AgentRequest(action, current: current, config: config, password: password,
+                                           deleteConfig: deleteConfig, deleteHistory: deleteHistory)
+                password = ""
+                submitted = true
+                confirm(request)
             }
-        }.sheetBody(width: 472)
+            .buttonStyle(ActionStyle(primary: action != .uninstall, destructive: action == .uninstall))
+            .disabled(model.changing || model.packageJob != nil || model.access.locked ||
+                      action == .configure && config == current.config ||
+                      config.sampleSeconds > config.flushSeconds)
+        }
+        .disabled(operation?.changing != nil)
+        .interactiveDismissDisabled(operation?.changing != nil)
+        .onDisappear { password = "" }
     }
 
     private var intervals: some View {
@@ -95,26 +92,26 @@ struct AgentConfirmation: View {
             interval(tr("Save to SQLite"), $config.flushSeconds, [60, 300, 900, 1800]) {
                 $0 % 60 == 0 ? String($0 / 60) + " " + tr("min") : tr("\(String($0)) sec")
             }
+            if config.sampleSeconds > config.flushSeconds {
+                FieldError(message: tr("The save interval must be at least as long as the sample interval."))
+            }
             interval(tr("Keep history"), $config.retentionDays, [7, 14, 30, 90, 180, 365]) { tr("\($0) days") }
             if config.retentionDays < current.config.retentionDays {
                 Notice(text: tr("Older samples will be removed at the next cleanup."))
             }
-        }.padding(14).panel()
+        }.padding(Spacing.panel).panel()
     }
 
     private func interval(_ title: String, _ selection: Binding<Int>, _ options: [Int],
                           label: @escaping (Int) -> String) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
+        Group {
             if action == .install {
-                Text(label(selection.wrappedValue)).monospacedDigit()
+                LabeledContent(title, value: label(selection.wrappedValue)).monospacedDigit()
             } else {
-                Picker(title, selection: selection) {
-                    ForEach(Set(options + [selection.wrappedValue]).sorted(), id: \.self) { value in
-                        Text(label(value)).tag(value)
-                    }
-                }.labelsHidden().frame(width: 133)
+                Field(label: title) {
+                    FieldMenu(label: title, selection: selection,
+                              values: Set(options + [selection.wrappedValue]).sorted(), title: label)
+                }
             }
         }
     }

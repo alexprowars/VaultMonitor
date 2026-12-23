@@ -11,7 +11,7 @@ struct TransferBar: View {
                 .popover(isPresented: $show, arrowEdge: .top) {
                     VStack(spacing: Spacing.control) {
                         HStack {
-                            Text(tr("Transfer queue")).font(.headline)
+                            Text(tr("Transfer queue")).font(.groupHeading)
                             Spacer()
                             Button(tr("Clear completed")) { queue.clear() }.buttonStyle(ActionStyle())
                                 .disabled(!queue.jobs.contains(where: \.finished))
@@ -44,7 +44,7 @@ struct TransferBar: View {
             Text(job.request.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
             if let total = job.total, total > 0 {
                 ProgressView(value: Double(job.completed), total: Double(total)).frame(width: 80)
-                Text(Format.bytes(Double(job.completed)) + " / " + Format.bytes(Double(total))).monospacedDigit().font(.caption)
+                Text(Format.bytes(Double(job.completed)) + " / " + Format.bytes(Double(total))).monospacedDigit().font(.detailText)
             }
             switch job.status {
             case .queued: Text(tr("Queued")).foregroundStyle(Palette.muted)
@@ -54,7 +54,7 @@ struct TransferBar: View {
             case .copying:
                 if job.total == nil { ProgressView().controlSize(.small) }
                 else if let rate = job.bytesPerSecond {
-                    Text(Format.rate(rate)).monospacedDigit().font(.caption).foregroundStyle(Palette.muted)
+                    Text(Format.rate(rate)).monospacedDigit().font(.detailText).foregroundStyle(Palette.muted)
                 }
             case .finished: Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.green)
             }

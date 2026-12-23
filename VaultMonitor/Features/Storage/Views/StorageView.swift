@@ -1,5 +1,20 @@
 import SwiftUI
 
+struct DiskUsage {
+    let ratio: Double
+    var isCritical: Bool { ratio > 0.9 }
+
+    var tint: Color {
+        if isCritical { return Palette.red }
+        return ratio >= 0.7 ? Palette.yellow : Palette.green
+    }
+
+    init?(used: Double?, capacity: Double?) {
+        guard let used, let capacity, capacity > 0 else { return nil }
+        ratio = min(1, max(0, used / capacity))
+    }
+}
+
 struct StorageView: View {
     let connection: SSHSession
     @Environment(Workspace.self) private var model
@@ -9,20 +24,27 @@ struct StorageView: View {
 
     var body: some View {
         VStack(spacing: Spacing.row) {
-            HStack(spacing: Spacing.row) {
-                PanelTabs(section: $vm.mounts, titles: [tr("Disks and Partitions"), tr("Mount Points"), "systemd"])
-                Spacer()
-                SearchBox(query: $vm.query, hint: tr("Device, path or file system")).frame(maxWidth: 310)
+            PanelToolbar {
+                PanelTabs(.primary, section: $vm.mounts, titles: [tr("Disks and Partitions"), tr("Mount Points"), "systemd"])
+            } trailing: {
+                SearchBox(query: $vm.query, hint: tr("Device, path or file system")).frame(minWidth: 220, maxWidth: 310)
             }
             if vm.mounts == 2 { MountUnitsView(feed: vm.units, query: vm.query, all: $vm.includeTransient) }
             else if vm.mounts == 1 {
                 let rows = vm.visibleMounts
-                RecordList(rows: rows, error: vm.filesystems.error, loading: vm.filesystems.loading) { mount($0) }
+                let grid = RecordGrid(columns: [
+                    .init(tr("Path"), weight: 64, minimum: 148),
+                    .init(tr("File system"), weight: 12, minimum: 105),
+                    .init(tr("Used") + " / " + tr("Capacity"), weight: 24, minimum: 212, numeric: true)
+                ])
+                RecordList(rows: rows, error: vm.filesystems.error, loading: vm.filesystems.loading,
+                           filtered: !vm.query.isEmpty, selected: model.inspectorVisible ? model.inspection?.id : nil,
+                           header: { grid.header }) { mount($0, grid: grid) }
                     .task(id: model.refreshID) {
                         await vm.loadMounts(on: connection, revision: model.refreshID)
                     }
             } else {
-                VStack(spacing: 0) { diskList }.task(id: model.refreshID) {
+                DiskList(vm: vm, selected: $selected, partition: $partition).task(id: model.refreshID) {
                     await vm.loadDisks(on: connection, revision: model.refreshID)
                 }
             }
@@ -31,140 +53,142 @@ struct StorageView: View {
             await vm.loadUnits(on: connection, revision: model.refreshID)
         }
         .onChange(of: vm.mounts) { vm.query = ""; model.inspection = nil }
-        .sheet(item: $partition) { PartitionView(disk: $0, connection: connection) }
+        .sheet(item: $partition) { PartitionView(disk: $0, connection: connection, vm: vm) }
         .sheet(item: $selected) { SMARTView(disk: $0, connection: connection) }
     }
 
-    @ViewBuilder private var diskList: some View {
-        let groups = vm.visibleDiskGroups
-        if let error = vm.disks.error {
-            PanelMessage(message: error, failed: true).panel()
-        } else if groups.isEmpty {
-            if vm.disks.loading {
-                ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                PanelMessage(message: tr("No entries")).panel()
-            }
-        } else {
-            ScrollView {
-                LazyVStack(spacing: Spacing.row) {
-                    ForEach(groups) { group in
-                        VStack(spacing: 0) {
-                            ForEach(group.rows) { item in
-                                if item.id != group.rows.first?.id { Divider().padding(.horizontal, Spacing.row) }
-                                disk(item)
-                            }
-                        }.panel()
-                    }
+    private func mount(_ item: MountRecord, grid: RecordGrid) -> some View {
+        let capacity = item.size.map(Format.bytes) ?? "—"
+        let used = item.used.map(Format.bytes) ?? "—"
+        return Button {
+            model.inspect(.record(item, title: item.target, symbol: "externaldrive", in: vm.filesystems) { mount in
+                [(tr("Source"), mount.source), (tr("File system"), mount.filesystem),
+                 (tr("Size"), mount.size.map(Format.bytes) ?? "—"), (tr("Used"), mount.used.map(Format.bytes) ?? "—"),
+                 (tr("Available"), mount.available.map(Format.bytes) ?? "—")]
+            })
+        } label: {
+            grid.row {
+                HStack(spacing: Spacing.small) {
+                    Glyph(name: "externaldrive")
+                    VStack(alignment: .leading, spacing: Spacing.tight) {
+                        Text(item.target).font(.rowTitle).help(item.target)
+                        Text(item.source).font(.detailText).foregroundStyle(Palette.muted).help(item.source)
+                    }.truncationMode(.middle)
                 }
-            }
+                Text(item.filesystem)
+                if let usage = DiskUsage(used: item.used, capacity: item.size) {
+                    VStack(alignment: .leading, spacing: Spacing.tight) {
+                        HStack(spacing: Spacing.tight) {
+                            Text(used + " / " + capacity)
+                            Spacer(minLength: 0)
+                            if usage.isCritical {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .foregroundStyle(usage.tint).font(.detailLabel)
+                                    .accessibilityLabel(tr("More than 90% of disk space is used."))
+                                    .help(tr("More than 90% of disk space is used."))
+                            }
+                            Text(Format.percent(usage.ratio * 100)).monospacedDigit()
+                        }
+                        GeometryReader { area in
+                            Capsule().fill(Palette.track).overlay(alignment: .leading) {
+                                Capsule().fill(usage.tint).frame(width: area.size.width * usage.ratio)
+                            }
+                        }.frame(height: 6)
+                    }
+                } else { Text("—") }
+            }.lineLimit(1).recordInsets(.detail).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+}
+
+struct DiskList: View {
+    let vm: StorageViewModel
+    @Binding var selected: DiskRecord?
+    @Binding var partition: DiskRecord?
+    @Environment(Workspace.self) private var model
+
+    static var grid: RecordGrid {
+        RecordGrid(columns: [
+            .init(tr("Name"), weight: 46, minimum: 154),
+            .init(tr("Type"), weight: 9, minimum: 68),
+            .init(tr("File system"), weight: 7, minimum: 67),
+            .init(tr("Mount point"), weight: 38, minimum: 122),
+            .init(tr("Size"), weight: 0, minimum: 83, numeric: true)
+        ], actionsWidth: LayoutMetrics.rowActionSize)
+    }
+
+    var body: some View {
+        let grid = Self.grid
+        RecordList(groups: vm.visibleDiskGroups, error: vm.disks.error, loading: vm.disks.loading,
+                   filtered: !vm.query.isEmpty, selected: model.inspectorVisible ? model.inspection?.id : nil,
+                   rowStyle: .detail, header: { grid.header }) { item in
+            disk(item, grid: grid)
         }
     }
 
-    private func disk(_ item: DiskRecord) -> some View {
+    private func disk(_ item: DiskRecord, grid: RecordGrid) -> some View {
         let path = "/dev/" + item.device
-        let size = item.size.map(Format.bytes) ?? "—"
-        let mounted = item.mounts.joined(separator: ", ")
-        return HStack(spacing: Spacing.control) {
-            Button {
-                model.inspect(.details(item.name, "internaldrive", { [(tr("Path"), path), (tr("Model"), item.model), (tr("Type"), Format.diskType(item.type)),
-                    (tr("Size"), item.size.map(Format.bytes) ?? "—"), (tr("File system"), item.filesystem), (tr("Mounted at"), mounted)] }))
-            } label: {
-                HStack(spacing: Spacing.row) {
-                    HStack(spacing: 9) {
-                        Image(systemName: item.depth == 0 ? "internaldrive" : "arrow.turn.down.right")
-                            .font(item.depth == 0 ? .title2 : .smallSymbol)
-                            .foregroundStyle(item.depth == 0 ? Palette.symbol : Palette.muted).frame(width: 24)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(item.name).fontWeight(item.depth == 0 ? .semibold : .medium)
-                            Text(item.model.isEmpty ? path : item.model).font(.detailText).foregroundStyle(Palette.muted)
-                        }
-                    }.padding(.leading, CGFloat(min(item.depth, 4)) * 14).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(Format.diskType(item.type)).foregroundStyle(Palette.muted).frame(width: 80, alignment: .leading)
-                    Text(item.filesystem).frame(width: 70, alignment: .leading)
-                    Text(mounted).truncationMode(.middle).help(mounted).frame(maxWidth: .infinity, alignment: .leading)
-                    Text(size).monospacedDigit().frame(width: 92, alignment: .trailing)
-                }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            Group {
-                if item.type == "disk" {
-                    if let plan = model.sections.inventory?.plan(for: .smart) {
-                        InstallSoftwareButton(plan: plan, label: "SMART")
-                    } else {
-                        Button("SMART") { selected = item }.buttonStyle(ActionStyle()).help(tr("Check disk health"))
-                    }
-                } else if item.type == "part" && !item.filesystem.isEmpty && item.filesystem != "swap" {
-                    partitionControl(item).disabled(model.changing || (vm.units.value == nil && vm.units.error == nil))
-                } else { Color.clear.frame(height: 1) }
-            }.frame(width: 126)
-        }.padding(.horizontal, Spacing.row).padding(.vertical, 9).lineLimit(1)
+        let detail = item.model.isEmpty ? path : item.model
+        return grid.row(open: {
+            model.inspect(.record(item, title: item.name, symbol: "internaldrive", in: vm.disks) { disk in
+                [(tr("Path"), "/dev/" + disk.device), (tr("Model"), disk.model), (tr("Type"), Format.diskType(disk.type)),
+                 (tr("Size"), disk.size.map(Format.bytes) ?? "—"), (tr("File system"), disk.filesystem),
+                 (tr("Mounted at"), disk.mounts.joined(separator: ", "))]
+            })
+        }) {
+            HStack(spacing: Spacing.small) {
+                Glyph(name: item.depth == 0 ? "internaldrive" : "arrow.turn.down.right",
+                      color: item.depth == 0 ? Palette.symbol : Palette.muted)
+                VStack(alignment: .leading, spacing: Spacing.tight) {
+                    Text(item.name).font(item.depth == 0 ? .groupHeading : .rowTitle).help(item.name)
+                    Text(detail).font(.detailText).foregroundStyle(Palette.muted).truncationMode(.middle).help(detail)
+                }
+            }.padding(.leading, CGFloat(min(item.depth, 4)) * Spacing.row)
+            Text(Format.diskType(item.type)).foregroundStyle(Palette.muted).help(Format.diskType(item.type))
+            Text(item.filesystem.isEmpty ? "—" : item.filesystem)
+            VStack(alignment: .leading, spacing: Spacing.tight) {
+                Text(item.mounts.first ?? "—")
+                if item.mounts.count > 1 {
+                    let extra = item.mounts.count > 2 ? "  +\(item.mounts.count - 2)" : ""
+                    Text(item.mounts[1] + extra).font(.detailText).foregroundStyle(Palette.muted)
+                }
+            }.truncationMode(.middle).help(item.mounts.joined(separator: "\n"))
+            Text(item.size.map(Format.bytes) ?? "—")
+        } commands: {
+            if item.type == "disk" {
+                if let plan = model.sections.inventory?.plan(for: .smart) {
+                    InstallSoftwareButton(plan: plan, subject: item.name)
+                } else {
+                    IconButton("waveform.path.ecg", "SMART · " + tr("Check disk health"), subject: item.name) { selected = item }
+                }
+            } else if item.type == "part" && !item.filesystem.isEmpty && item.filesystem != "swap" {
+                partitionControl(item).disabled(model.changing || (vm.units.value == nil && vm.units.error == nil))
+            } else {
+                Color.clear.frame(height: 1).accessibilityHidden(true)
+            }
+        }
     }
 
     @ViewBuilder private func partitionControl(_ item: DiskRecord) -> some View {
         let actions = vm.partitionActions(for: item)
+        let title = item.mounts.isEmpty ? tr("Mount") : tr("Unmount")
         if actions.count > 1 {
-            let paths = ForEach(actions) { action in
-                Button(action.id) { model.propose { try action.change() } }.disabled(!action.available)
-            }
-            Group {
-                if item.mounts.isEmpty {
-                    Menu(tr("Mount")) { paths }
-                } else {
-                    Menu { paths } label: {
-                        HStack(spacing: Spacing.tight) {
-                            Image(systemName: "eject").font(.itemLabel)
-                            Image(systemName: "chevron.down").font(.caption2)
-                        }
-                        .padding(.horizontal, Spacing.compact)
-                        .frame(height: LayoutMetrics.iconButtonSize).barControl()
+            MoreMenu(subject: item.name, hint: title) {
+                Section(title) {
+                    ForEach(actions) { action in
+                        Button(action.id) { model.propose { try vm.change(action, for: item) } }
+                            .disabled(!action.available)
                     }
-                    .barMenu().fixedSize()
-                    .accessibilityLabel(tr("Unmount"))
-                    .help(tr("Unmount") + " · " + item.name)
                 }
             }.disabled(!actions.contains(where: \.available))
         } else if let action = actions.first {
-            switch action {
-            case .unmount:
-                IconButton("eject", tr("Unmount") + " · " + action.id) {
-                    model.propose { try action.change() }
-                }.barControl().disabled(!action.available)
-            case .start:
-                Button(tr("Mount")) { model.propose { try action.change() } }
-                    .buttonStyle(ActionStyle()).disabled(!action.available).help(action.id)
-            }
+            IconButton(item.mounts.isEmpty ? "externaldrive.badge.plus" : "eject", title,
+                       subject: item.name + " · " + action.id) {
+                model.propose { try vm.change(action, for: item) }
+            }.disabled(!action.available)
         } else {
-            Button(tr("Mount")) { partition = item }.buttonStyle(ActionStyle()).disabled(item.uuid.isEmpty)
+            IconButton("externaldrive.badge.plus", tr("Mount"), subject: item.name) { partition = item }
+                .disabled(item.uuid.isEmpty)
         }
-    }
-
-    private func mount(_ item: MountRecord) -> some View {
-        let capacity = item.size.map(Format.bytes) ?? "—"
-        let used = item.used.map(Format.bytes) ?? "—"
-        return Button {
-            model.inspect(.details(item.target, "externaldrive", { [(tr("Source"), item.source), (tr("File system"), item.filesystem),
-                (tr("Size"), item.size.map(Format.bytes) ?? "—"), (tr("Used"), item.used.map(Format.bytes) ?? "—"),
-                    (tr("Available"), item.available.map(Format.bytes) ?? "—")] }))
-        } label: {
-            HStack(spacing: Spacing.row) {
-                Glyph(name: "externaldrive", size: 32)
-                VStack(alignment: .leading, spacing: Spacing.tight) {
-                    Text(item.target).fontWeight(.semibold).help(item.target)
-                    Text(item.source).foregroundStyle(Palette.muted).help(item.source)
-                }.truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
-                Text(item.filesystem).frame(width: 90, alignment: .leading)
-                if let size = item.size, let busy = item.used, size > 0 {
-                    let ratio = min(1, busy / size)
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack { Text(used + " / " + capacity); Spacer(); Text(Format.percent(ratio * 100)) }
-                        GeometryReader { area in
-                            Capsule().fill(Palette.track).overlay(alignment: .leading) {
-                                Capsule().fill(ratio > 0.9 ? Palette.amber : Palette.accent).frame(width: area.size.width * ratio)
-                            }
-                        }.frame(height: 6)
-                    }.frame(width: 205)
-                } else { Text("—").frame(width: 205, alignment: .trailing) }
-            }.lineLimit(1).padding(.horizontal, Spacing.row).padding(.vertical, 9).contentShape(Rectangle())
-        }.buttonStyle(.plain)
     }
 }

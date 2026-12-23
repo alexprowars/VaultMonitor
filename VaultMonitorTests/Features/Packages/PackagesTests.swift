@@ -18,7 +18,9 @@ final class PackagesTests: XCTestCase {
         XCTAssertTrue(all.contains("exec apt-get upgrade --with-new-pkgs --no-remove"))
         XCTAssertTrue(all.contains("exec sudo apt-get upgrade"))
         vm.checked = [rows[1].id, rows[3].id]
-        let selected = try XCTUnwrap(vm.upgradeBatch).command()
+        let batch = try XCTUnwrap(vm.upgradeBatch)
+        XCTAssertTrue(vm.isAvailable(batch))
+        let selected = try batch.command()
         XCTAssertTrue(selected.contains("--only-upgrade -- chromium-common libc6:i386"))
         XCTAssertFalse(selected.contains(" chromium "))
         vm.query = "CHROMIUM"
@@ -34,9 +36,13 @@ final class PackagesTests: XCTestCase {
         XCTAssertNil(vm.upgradeBatch)
         vm.query = ""
         vm.records.error = "offline"
+        XCTAssertFalse(vm.isAvailable(batch))
         XCTAssertNil(vm.upgradeBatch)
         vm.records.error = nil
         vm.records.value = [rows[2]]
+        XCTAssertFalse(vm.isAvailable(batch))
+        XCTAssertFalse(vm.isAvailable(.remove(rows[0].name)))
+        XCTAssertTrue(vm.isAvailable(.remove(rows[2].name)))
         XCTAssertNil(vm.upgradeBatch)
         for invalid in [[], ["htop", "--allow-unauthenticated"], ["libc6:amd64", "bad;name"]] {
             XCTAssertThrowsError(try Debian.PackageAction.upgradeSelected(invalid).command())

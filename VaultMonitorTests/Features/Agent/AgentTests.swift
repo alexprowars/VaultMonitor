@@ -85,8 +85,9 @@ final class AgentTests: XCTestCase {
                                               server: Server(name: "Vault", host: "vault.local"),
                                               config: current.config) { _ in }
                 let host = NSHostingView(rootView: sheet.environment(model))
-                XCTAssertEqual(host.fittingSize.width, 472, accuracy: 1)
-                XCTAssertLessThan(host.fittingSize.height, 565)
+                let expectedWidth = action == .configure ? LayoutMetrics.formWidth : LayoutMetrics.promptWidth
+                XCTAssertEqual(host.fittingSize.width, expectedWidth, accuracy: 1)
+                XCTAssertLessThanOrEqual(host.fittingSize.height, LayoutMetrics.editorHeight + 1)
             }
         }
     }

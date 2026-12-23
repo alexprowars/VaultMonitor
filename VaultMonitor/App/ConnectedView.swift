@@ -51,10 +51,18 @@ struct ConnectedView: View {
             }
         }
         .modifier(PackageExecutionSheet(connection: connection))
+        .onChange(of: model.pendingChange?.isAvailable()) {
+            // A native alert can keep the button state it had at presentation.
+            if model.pendingChange?.isAvailable() == false {
+                model.pendingChange = nil
+                model.error = tr("Unavailable")
+            }
+        }
         .alert(model.pendingChange?.title ?? "", isPresented: .init(get: { model.pendingChange != nil },
             set: { if !$0 { model.pendingChange = nil } }), presenting: model.pendingChange) { change in
             Button(tr("Cancel"), role: .cancel) {}
             Button(tr("Confirm"), role: change.destructive ? .destructive : nil) { model.apply(change, on: connection) }
+                .disabled(!change.isAvailable())
         } message: { change in
             Text("\(connection.server.name) · \(connection.server.address)\n\(change.detail)")
         }

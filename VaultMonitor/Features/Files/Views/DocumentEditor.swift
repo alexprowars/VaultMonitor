@@ -5,32 +5,26 @@ struct DocumentEditor: View {
     @Bindable var edit: DocumentDraft
     let connection: SSHSession
     let onSaved: @MainActor () -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var discard = false
     @State private var restore = false
     private var document: OpenDocument { edit.document }
 
     var body: some View {
         VStack(spacing: Spacing.row) {
             HStack {
-                Glyph(name: "doc.text", size: 34)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(document.name).font(.dialogTitle)
-                    Text((document.remote ? connection.server.name : tr("This Mac")) + " · " + document.path)
-                        .foregroundStyle(Palette.muted).lineLimit(1).truncationMode(.middle)
-                }
-                Spacer()
+                EditorHeader(title: document.name, symbol: "doc.text",
+                             context: (document.remote ? connection.server.name : tr("This Mac")) + " · " + document.path)
                 Text("UTF-8 · " + Format.bytes(Double(edit.text.utf8.count))).foregroundStyle(Palette.muted)
             }
+            Hairline()
             Group {
                 if let review = edit.review { difference(review) }
                 else { CodeText(text: $edit.text, nginx: document.path.contains("/nginx/")).disabled(edit.saving) }
             }.panel(Palette.field, radius: 8).clipShape(RoundedRectangle(cornerRadius: 8))
             if let error = edit.error { Notice(text: error).lineLimit(4).textSelection(.enabled) }
             if let check = edit.check { Text(check.note).foregroundStyle(Palette.muted) }
-            HStack {
-                Button(tr("Cancel")) { if edit.dirty && edit.version == nil { discard = true } else { dismiss() } }.buttonStyle(ActionStyle())
-                    .keyboardShortcut(.cancelAction)
+            Hairline()
+            HStack(spacing: Spacing.compact) {
+                DraftCancel(dirty: edit.dirty && edit.version == nil)
                 Spacer()
                 if edit.saving { ProgressView().controlSize(.small) }
                 if edit.version != nil {
@@ -48,17 +42,13 @@ struct DocumentEditor: View {
                 }
             }.disabled(edit.saving)
         }
-        .frame(height: 510).sheetBody(width: 825)
+        .frame(height: LayoutMetrics.editorHeight - 2 * Spacing.sheet).sheetBody(width: LayoutMetrics.documentWidth)
         .interactiveDismissDisabled((edit.dirty && edit.version == nil) || edit.saving)
         .alert(tr("Restore this configuration?"), isPresented: $restore) {
             Button(tr("Cancel"), role: .cancel) {}
             Button(tr("Restore version"), role: .destructive) { edit.save(on: connection, onSaved: onSaved) }
         } message: {
             Text(connection.server.name + " · " + document.path + "\n" + tr("VaultMonitor will save the current file, test the restored version and roll back on failure."))
-        }
-        .alert(tr("Discard changes?"), isPresented: $discard) {
-            Button(tr("Cancel"), role: .cancel) {}
-            Button(tr("Discard"), role: .destructive) { dismiss() }
         }
     }
 

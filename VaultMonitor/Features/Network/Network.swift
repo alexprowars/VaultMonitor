@@ -28,19 +28,25 @@ struct NetInterface: Identifiable, Sendable {
 }
 
 struct SocketRow: Identifiable, Sendable {
-    let id: Int
+    let id: String
     let transport, state, local, peer, queues: String
     let owners: [String]
     var listener: Bool { state == "LISTEN" || state == "UNCONN" }
     static let command = "LC_ALL=C ss -H -t -u -n -a -p"
     static func parse(_ output: String) -> [Self] {
-        output.split(separator: "\n").enumerated().compactMap { index, line in
+        var occurrences: [String: Int] = [:]
+        return output.split(separator: "\n").compactMap { line in
             let fields = line.split(maxSplits: 6, whereSeparator: \.isWhitespace).map(String.init)
             guard fields.count >= 6, ["tcp", "udp"].contains(fields[0]) else { return nil }
             let owners = fields.count == 7 ? fields[6].matches(of: /"([^"]+)",pid=([0-9]+)/).map {
                 "\($0.1) · \($0.2)"
             } : []
-            return Self(id: index, transport: fields[0].uppercased(), state: fields[1], local: fields[4],
+            // State and queue sizes change during a connection. Only count
+            // duplicates within the same endpoints and process owners.
+            let key = ([fields[0], fields[4], fields[5]] + owners.sorted()).joined(separator: "\0")
+            occurrences[key, default: 0] += 1
+            return Self(id: key + "\0" + String(occurrences[key, default: 0]),
+                        transport: fields[0].uppercased(), state: fields[1], local: fields[4],
                         peer: fields[5], queues: fields[2] + " / " + fields[3], owners: owners)
         }
     }

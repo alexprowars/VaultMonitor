@@ -57,9 +57,7 @@ struct VMDiskTools: View {
                     Divider()
                     amount(tr("Free in pool"), info.available)
                 }.fixedSize(horizontal: false, vertical: true).padding(Spacing.row).panel()
-                Picker(tr("Action"), selection: $mode) {
-                    ForEach(info.modes, id: \.self) { Text($0.title).tag($0) }
-                }.panelTabStyle()
+                PanelTabs(selection: $mode, values: info.modes, label: tr("Action")) { $0.title }
                 Text(mode.explanation).fixedSize(horizontal: false, vertical: true)
                 if mode == .convert {
                     conversion(info)
@@ -80,7 +78,7 @@ struct VMDiskTools: View {
             }
             Divider()
             HStack(spacing: Spacing.row) {
-                Button(tr("Cancel")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
+                DraftCancel(dirty: compressed || !switchGuest || output != (feed.value?.suggestion ?? ""))
                 Spacer()
                 Text(tr("Keep SSH connected.")).font(.detailText).foregroundStyle(Palette.muted)
                 Button(mode.title) { confirm = true }
@@ -106,7 +104,7 @@ struct VMDiskTools: View {
     private func amount(_ label: String, _ bytes: Double) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.detailText).foregroundStyle(Palette.muted)
-            Text(Format.bytes(bytes)).font(.headline).monospacedDigit()
+            Text(Format.bytes(bytes)).font(.groupHeading).monospacedDigit()
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -161,7 +159,7 @@ struct VMDiskJobBar: View {
             Glyph(name: "internaldrive", size: 32)
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
-                    Text((job.request.destination as NSString).lastPathComponent).font(.headline)
+                    Text((job.request.destination as NSString).lastPathComponent).font(.groupHeading)
                         .lineLimit(1).truncationMode(.middle).help(job.request.destination)
                     Spacer()
                     if job.running && !job.cancelled {

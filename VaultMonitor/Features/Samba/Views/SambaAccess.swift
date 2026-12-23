@@ -1,14 +1,15 @@
 import SwiftUI
 
 private extension SMBAccess {
-    var tint: Color {
+    var displayStatus: StatusPresentation {
         switch self {
-        case .read: Palette.blue
-        case .write: Palette.green
-        case .blocked: Palette.red
-        case .unknown: Palette.amber
+        case .read: .init(title, .informational)
+        case .write: .init(title, .active)
+        case .blocked: .init(title, .denied)
+        case .unknown: .init(title, .warning)
         }
     }
+    var tint: Color { displayStatus.kind.color }
 }
 
 struct SambaMatrix: View {
@@ -31,7 +32,7 @@ struct SambaMatrix: View {
                                 VStack(spacing: 3) {
                                     Text(share.name)
                                     if !share.forcedIdentity.isEmpty {
-                                        Label(share.forcedIdentity, systemImage: "person.fill").font(.caption).foregroundStyle(Palette.muted)
+                                        Label(share.forcedIdentity, systemImage: "person.fill").font(.detailText).foregroundStyle(Palette.muted)
                                     }
                                 }.frame(width: 137).lineLimit(1).help(share.path + "\n" + share.forcedIdentity)
                             }
@@ -84,12 +85,12 @@ struct SambaAccessCheck: View {
             let rule = share.access(guest ? account : result.value?.user ?? account, guestName: info.guest,
                                     guestGroups: guest ? result.value?.groups ?? [] : [])
             VStack(alignment: .leading, spacing: Spacing.row) {
-                HStack { Text(tr("Samba rules")); Spacer(); StateLabel(text: rule.title, color: rule.tint) }
+                HStack { Text(tr("Samba rules")); Spacer(); StateLabel(rule.displayStatus) }
                 if let value = result.value {
                     Divider()
                     Text(tr("System") + " · " + value.identity + (value.primaryGroup.map { " · " + $0 } ?? "")).fontWeight(.medium)
                     if !share.forcedIdentity.isEmpty {
-                        Text(share.identityDetails).font(.caption.monospaced()).foregroundStyle(Palette.muted)
+                        Text(share.identityDetails).font(.codeDetail).foregroundStyle(Palette.muted)
                     }
                     HStack(spacing: 20) {
                         permission(tr("Traverse"), value.modes & 1 != 0)
@@ -106,7 +107,7 @@ struct SambaAccessCheck: View {
                 Notice(text: tr("Client address restrictions apply. Check hosts allow and hosts deny."))
             }
             Text(tr("Local check without SMB login or file creation. Client policies, Windows ACLs and individual files can change the result."))
-                .font(.caption).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+                .font(.detailText).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             HStack { Spacer(); Button(tr("Close")) { dismiss() }.buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction) }
         }.sheetBody(width: 520)
             .task(id: user + refresh.uuidString) {
@@ -125,7 +126,6 @@ struct SambaACLView: View {
     let connection: SSHSession
     let info: SambaInventory
     let share: SambaShare
-    @Environment(\.dismiss) private var dismiss
     @State private var entry = ""
     @State private var mode = "r-x"
     @State private var current = Feed<SMBACL>()
@@ -133,39 +133,35 @@ struct SambaACLView: View {
     @State private var pending: RemoteChange?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            Label(tr("Directory ACL") + " · " + share.name, systemImage: "person.2.badge.key").font(.dialogTitle)
+        EditorSheet(title: tr("Directory ACL") + " · " + share.name, symbol: "person.2.badge.key", context: connection.server.name,
+                    width: LayoutMetrics.formWidth, height: 500, dirty: !entry.isEmpty || mode != "r-x", message: issue) {
             Text(share.path).foregroundStyle(Palette.muted)
             ScrollView {
                 Text(current.value?.text ?? current.error ?? tr("Loading…"))
                     .font(.codeText).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(Spacing.row)
             }.frame(height: 165).panel(Palette.field)
-            HStack {
-                TextField(tr("User or @group"), text: $entry).formField()
+            HStack(alignment: .bottom) {
+                Field(label: tr("User or @group")) { TextField(tr("User or @group"), text: $entry).formField() }
                 SMBPrincipalMenu(info: info) { entry = $0 }
                 Picker(tr("Mode"), selection: $mode) {
                     Text("r-x").tag("r-x")
                     Text("rwx").tag("rwx")
                     Text("---").tag("---")
                     Text(tr("Remove entry")).tag("remove")
-                }.labelsHidden().frame(width: 155)
+                }.formPicker().frame(width: 155)
             }
             Text(tr("Applies to this directory only. setfacl recalculates the ACL mask and can affect other entries."))
                 .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-            if let issue { Notice(text: issue) }
-            HStack {
-                Spacer()
-                Button(tr("Cancel")) { dismiss() }.buttonStyle(ActionStyle())
-                Button(tr("Apply")) {
-                    do {
-                        pending = try SambaRequest(action: "setacl", revision: info.revision, name: share.name,
-                                                   user: entry, mode: mode, stamp: current.value?.revision)
-                            .change(tr("Change directory ACL?"), share.path + "\n" + entry + " · " + mode, destructive: mode == "---" || mode == "remove")
-                    } catch { issue = error.localizedDescription }
-                }.buttonStyle(ActionStyle(primary: true)).disabled(entry.isEmpty || current.value == nil)
-            }
-        }.sheetBody(width: 530).modifier(ConfirmSheetAction(action: $pending, connection: connection))
+        } actions: {
+            Button(tr("Apply")) {
+                do {
+                    pending = try SambaRequest(action: "setacl", revision: info.revision, name: share.name,
+                                               user: entry, mode: mode, stamp: current.value?.revision)
+                        .change(tr("Change directory ACL?"), share.path + "\n" + entry + " · " + mode, destructive: mode == "---" || mode == "remove")
+                } catch { issue = error.localizedDescription }
+            }.buttonStyle(ActionStyle(primary: true)).disabled(entry.isEmpty || current.value == nil)
+        }.modifier(ConfirmSheetAction(action: $pending, connection: connection))
             .task {
                 await current.loadACL(on: connection, info: info, share: share)
             }

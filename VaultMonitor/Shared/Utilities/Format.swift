@@ -73,9 +73,6 @@ enum Format {
         case "disabled": tr("Disabled")
         case "static": tr("Static")
         case "masked": tr("Masked")
-        case "active": tr("Active timer")
-        case "inactive": tr("Inactive timer")
-        case "failed": tr("Failed")
         default: status
         }
     }

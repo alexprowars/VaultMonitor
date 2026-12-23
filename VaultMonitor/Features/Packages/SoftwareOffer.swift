@@ -57,7 +57,7 @@ struct SoftwareOffer: View {
         VStack(spacing: Spacing.panel) {
             Glyph(name: symbol, size: 50)
             Text(plan.component == .kvm ? tr("Prepare the server for virtual machines") :
-                    tr("\(plan.component.rawValue) is not installed")).font(.title3.bold())
+                    tr("\(plan.component.rawValue) is not installed")).font(.sectionTitle)
             Text([model.session?.server.name, plan.system].compactMap { $0 }.joined(separator: " · "))
                 .foregroundStyle(Palette.muted)
             Text(plan.component == .kvm ?
@@ -83,19 +83,29 @@ struct SoftwareOffer: View {
 struct InstallSoftwareButton: View {
     let plan: InstallationPlan
     var label: String? = nil
+    var subject: String? = nil
     var beforeInstall: (() -> Void)? = nil
     var presenter: UUID? = nil
     @Environment(Workspace.self) private var model
     @State private var confirming = false
     @State private var sessionID: UUID?
+    @Environment(\.commandPlacement) private var placement
+
+    private func confirm() {
+        sessionID = model.session?.id
+        confirming = true
+    }
 
     var body: some View {
-        Button {
-            sessionID = model.session?.id
-            confirming = true
-        } label: {
-            Label(label ?? tr("Install"), systemImage: "arrow.down.circle")
-        }.buttonStyle(ActionStyle(primary: true))
+        Group {
+            if placement == .row {
+                IconButton("arrow.down.circle", plan.title, subject: subject, action: confirm)
+            } else {
+                Button(action: confirm) {
+                    Label(label ?? tr("Install"), systemImage: "arrow.down.circle")
+                }.buttonStyle(ActionStyle(primary: true))
+            }
+        }
             .disabled(model.changing || model.packageJob != nil || model.sections.software.loading)
             .alert(plan.title + "?", isPresented: $confirming) {
                 Button(tr("Cancel"), role: .cancel) {}
