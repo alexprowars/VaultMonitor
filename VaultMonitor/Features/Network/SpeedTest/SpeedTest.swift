@@ -34,6 +34,7 @@ struct SpeedTest: Sendable {
 
     func run(_ session: SSHSession) async throws -> Double {
         guard (1024...65535).contains(port), [3,5,10].contains(seconds) else { throw Failure(tr("Invalid port or test duration.")) }
+        try session.requireWrite()
         try session.server.validate()
         guard let tool = ["/opt/homebrew/bin/iperf3", "/usr/local/bin/iperf3"].first(where: FileManager.default.isExecutableFile) else {
             throw Failure(tr("Install iperf3 on your Mac with brew install iperf3."))

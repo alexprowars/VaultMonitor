@@ -2,6 +2,25 @@ import XCTest
 @testable import VaultMonitor
 
 final class WebServersTests: XCTestCase {
+    func testEnabledSiteUsesTheActiveIndicatorUntilAnHTTPResultIsAvailable() throws {
+        func status(_ fields: [String: Any] = [:], state: NginxSite.State = .enabled("app.conf")) throws -> StatusPresentation {
+            var summary: [String: Any] = ["domains": ["app.example.org"], "runtime": "static", "tls": false]
+            summary.merge(fields) { _, value in value }
+            let data = try JSONSerialization.data(withJSONObject: ["summary": summary, "statistics": [:]])
+            let snapshot = try JSONDecoder().decode(SiteSnapshot.self, from: data)
+            return SiteRow(site: NginxSite(id: "dev/app.conf", state: state), snapshot: snapshot).displayStatus
+        }
+        XCTAssertEqual(try status(), .enabled(true))
+        XCTAssertEqual(try status(state: .disabled), .enabled(false))
+        XCTAssertEqual(try status(state: .conflict(.multiple)).kind, .warning)
+        XCTAssertEqual(try status(["failure": "skipped"]).kind, .unknown)
+        XCTAssertEqual(try status(["failure": "timeout"]).kind, .failure)
+        XCTAssertEqual(try status(["status": 200]).kind, .active)
+        XCTAssertEqual(try status(["status": 301]).kind, .informational)
+        XCTAssertEqual(try status(["status": 403]).kind, .warning)
+        XCTAssertEqual(try status(["status": 503]).kind, .failure)
+    }
+
     @MainActor func testNginxSearchMatchesInsideNamesAndLinks() {
         let vm = NginxViewModel()
         let site = "dev/sportly.dev.example.org.conf"

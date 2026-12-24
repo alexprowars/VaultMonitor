@@ -9,7 +9,7 @@ final class PaletteViewModel {
     var loading = false
     var unavailable: [String] = []
 
-    func entries(servers: [SavedServer], keys: [SSHKey], connected: Bool) -> [PaletteEntry] {
+    func entries(servers: [SavedServer], keys: [SSHKey], connected: Bool, readOnly: Bool = false) -> [PaletteEntry] {
         var list = SidebarPreferences.pages.map { page in
             PaletteEntry(page.title, "VaultMonitor", page.symbol, page == .samba ? "Samba SMB" : page == .vm ? "VM KVM QEMU libvirt виртуальные машины" : page.rawValue, .page(page))
         }
@@ -18,15 +18,25 @@ final class PaletteViewModel {
         if connected {
             list.append(PaletteEntry(tr("Firewall"), Page.network.title, "shield.lefthalf.filled", "Firewall UFW", .firewall))
             list.append(PaletteEntry("SSL", Page.web.title, "lock.rectangle", "Certbot TLS certificates сертификаты", .ssl))
-            list.append(PaletteEntry(tr("New SSH Tab"), "SSH", "terminal", "terminal", .newTab))
-            list += ServerUtility.allCases.map { PaletteEntry($0.title, "SSH", $0.icon, $0.rawValue, .utility($0)) }
+            if !readOnly {
+                list.append(PaletteEntry(tr("New SSH Tab"), "SSH", "terminal", "terminal", .newTab))
+                list += ServerUtility.allCases.filter { $0 != .hardware }.map { PaletteEntry($0.title, "SSH", $0.icon, $0.rawValue, .utility($0)) }
+            }
         }
         for record in servers {
             let server = record.value
             let encrypted = keys.first { $0.id == server.keyID }?.encrypted == true
             list.append(PaletteEntry(tr("Connect") + " · " + server.name, "SSH", "server.rack", server.host, .connect(server, encrypted)))
         }
-        return (list + extra).filter { $0.matches(query) }
+        return (list + extra).filter { entry in
+            if readOnly {
+                switch entry.action {
+                case .service, .update, .page(.terminal): return false
+                default: break
+                }
+            }
+            return entry.matches(query)
+        }
     }
 
     func load(on session: SSHSession?) async {

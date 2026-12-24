@@ -83,6 +83,7 @@ struct VMSSHLaunch {
 
     init(profile: VMSSHProfile, guestID: String, detected: [String], session: SSHSession,
          trustFile: URL, agent: ImportAgent?, service: VMGuestService? = nil) throws {
+        try session.requireWrite()
         let ip = try profile.destination(detected)
         guard let uuid = UUID(uuidString: guestID), guestID == uuid.uuidString.lowercased() else {
             throw Failure(tr("Invalid VM identifier."))

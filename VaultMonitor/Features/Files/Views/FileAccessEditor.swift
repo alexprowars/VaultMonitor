@@ -63,7 +63,7 @@ struct FileAccessEditor: View {
                     guard let owner = UInt32(uid), let group = UInt32(gid), let bits else { return }
                     guard !model.access.locked, connection == nil || connection === model.session else { return }
                     submitted = true
-                    model.files.setAccess(item, uid: owner, gid: group, mode: bits, session: connection) { dismiss() }
+                    model.files.setAccess(item, uid: owner, gid: group, mode: bits, session: connection, access: model.access) { dismiss() }
                 }
             } message: { Text(item.path + "\nUID \(uid) · GID \(gid) · \(mode)") }
     }

@@ -110,9 +110,10 @@ final class SettingsWindowTests: XCTestCase {
                 XCTAssertLessThanOrEqual(document.bounds.width, viewport.width + 1)
                 let switches = descendants(NSSwitch.self, in: document)
                 let expected: Int = switch section {
-                case .monitoring: 2
+                case .monitoring: 3
                 case .sidebar: Page.allCases.count
-                case .appearance, .security: 1
+                case .appearance: 1
+                case .security: 2
                 default: 0
                 }
                 XCTAssertEqual(switches.count, expected, section.rawValue)
@@ -122,6 +123,11 @@ final class SettingsWindowTests: XCTestCase {
                     XCTAssertLessThanOrEqual(frame.maxX, document.bounds.width)
                 }
                 if section == .monitoring {
+                    let keepInMenuBar = try XCTUnwrap(switches.first { $0.state == .off })
+                    keepInMenuBar.performClick(nil)
+                    XCTAssertTrue(store.bool(forKey: Preferences.menuKey))
+                    keepInMenuBar.performClick(nil)
+                    XCTAssertFalse(store.bool(forKey: Preferences.menuKey))
                     let tabs = try XCTUnwrap(descendants(PanelTabControl.self, in: document).first)
                     XCTAssertTrue(tabs.more.isHidden)
                     XCTAssertEqual(tabs.segments.segmentCount, Preferences.intervals.count)

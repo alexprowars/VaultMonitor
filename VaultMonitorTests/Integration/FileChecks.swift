@@ -16,7 +16,7 @@ extension ConnectionTests {
         let data = OpenDocument(path: "/etc/nginx/sites-available/example.org", original: Data(text.utf8), remote: true)
         let draft = DocumentDraft(data, check: .nginx)
         workspace.files.editor = draft
-        let host = NSHostingView(rootView: DocumentEditor(edit: draft, connection: connection) {})
+        let host = NSHostingView(rootView: DocumentEditor(edit: draft, connection: connection) {}.environment(workspace))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 825, height: 558),
                               styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = host

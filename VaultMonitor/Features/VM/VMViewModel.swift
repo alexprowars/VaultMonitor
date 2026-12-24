@@ -195,7 +195,9 @@ final class VMViewModel {
 
 extension VMRequest {
     func send<T: Decodable & Sendable>(_ session: SSHSession, as: T.Type) async throws -> T {
-        let output = try await session.execute(RemoteTool.python(.vm), timeout: 30, input: JSONEncoder().encode(self))
+        var request = self
+        if session.profile.readOnly { request.readOnly = true }
+        let output = try await session.execute(RemoteTool.python(.vm), timeout: 30, input: JSONEncoder().encode(request))
         return try JSONDecoder().decode(T.self, from: Data(output.utf8))
     }
 }

@@ -179,7 +179,7 @@ struct FileTable: NSViewRepresentable {
         }
         func tableView(_ tableView: NSTableView, validateDrop info: NSDraggingInfo, proposedRow row: Int,
                        proposedDropOperation op: NSTableView.DropOperation) -> NSDragOperation {
-            guard owner.folder != nil else { return [] }
+            guard owner.folder != nil, !owner.remote || !owner.connection.profile.readOnly else { return [] }
             if let start = origin(info) {
                 guard start !== self, start.owner.queue === owner.queue, !start.dragged.isEmpty else { return [] }
             } else if info.draggingPasteboard.types?.contains(.fileURL) != true { return [] }
@@ -194,6 +194,7 @@ struct FileTable: NSViewRepresentable {
             return enqueue(from: origin(info), pasteboard: info.draggingPasteboard, folder: folder)
         }
         func enqueue(from start: Coordinator?, pasteboard: NSPasteboard, folder: String) -> Bool {
+            guard !owner.remote || !owner.connection.profile.readOnly else { return false }
             let paths: [String], fromServer: Bool
             if let start {
                 guard start !== self, start.owner.queue === owner.queue else { return false }

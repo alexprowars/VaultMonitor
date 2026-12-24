@@ -109,7 +109,11 @@ def main():
         request = json.loads(sys.stdin.buffer.readline())
     write = request["op"] not in READS
     try:
-        conn, writable = connected(write)
+        if request.get("readOnly"):
+            require(not write, "VM_KVM_PERMISSION")
+            conn, writable = lv.openReadOnly(URI), False
+        else:
+            conn, writable = connected(write)
         if writable and (request["op"] in ("screen", "guestInfo", "agentInfo") or
                          request["op"] == "inventory" and request.get("section") in ("resources", "provision", "pci")):
             conn.close()

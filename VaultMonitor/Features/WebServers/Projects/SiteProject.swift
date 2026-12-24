@@ -87,6 +87,8 @@ struct WebRequest: Encodable, Sendable {
 
     var cleanup: [String:String]?
     var confirmation: String?
+    var parts: [String]?
+    var backupStamp: String?
 
     func read<T: Decodable & Sendable>(_ type: T.Type, on connection: SSHSession) async throws -> T {
         let response = try await connection.execute(RemoteTool.python(.web), timeout: action == "prepareDelete" ? 140 : 30, input: JSONEncoder().encode(self))

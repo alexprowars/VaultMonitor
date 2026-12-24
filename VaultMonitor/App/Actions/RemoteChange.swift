@@ -37,8 +37,9 @@ struct RemoteChange: Identifiable {
 
 extension RemoteChange {
     init(title: String, detail: String, command tool: RemoteTool.Python, destructive: Bool = false,
-         input: Data, success: String? = nil, showOutput: Bool = false, timeout: TimeInterval = 180) {
+         input: Data, success: String? = nil, resultMessage: (@MainActor (String) -> String?)? = nil,
+         showOutput: Bool = false, timeout: TimeInterval = 180) {
         self.init(title: title, detail: detail, command: tool.command, destructive: destructive,
-                  input: tool.input(input), success: success, showOutput: showOutput, timeout: timeout)
+                  input: tool.input(input), success: success, resultMessage: resultMessage, showOutput: showOutput, timeout: timeout)
     }
 }

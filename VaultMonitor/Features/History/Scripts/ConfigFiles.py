@@ -28,6 +28,8 @@ def target(row):
                         and re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*\.conf", tail[1])))))
     elif kind == "samba":
         config_require(path == SAMBA)
+    elif kind in ("mysql", "mariadb"):
+        config_require(path in mysql_paths(kind), "MYSQL_PATH")
     elif kind == "compose":
         project = row["project"]
         config_require(re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,127}", project["name"]))

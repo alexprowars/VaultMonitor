@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SidebarPreferences {
-    static let pages: [Page] = [.dashboard, .processes, .services, .docker, .vm, .packages, .files, .storage, .samba,
+    static let pages: [Page] = [.dashboard, .problems, .hardware, .processes, .services, .docker, .vm, .packages, .files, .storage, .samba,
                                .network, .databases, .web, .users, .cron, .security, .logs, .history, .terminal]
     static func visible(_ id: String, in hidden: String) -> Bool {
         !hidden.split(separator: ",").contains(Substring(id))

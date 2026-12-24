@@ -16,7 +16,7 @@ Start here after connecting. The cards summarize CPU, memory, disk space and net
 
 Choose **Overview → Monitoring** for the host. For a guest, click its name or charts in **VM → Machines** to open **Overview**. **Now** shows live SSH samples from the current session, up to five minutes for the host and the most recent 60 samples for a VM. These charts still work without an agent. The Overview CPU and network charts can also start with recent samples from the agent.
 
-Install or update to **VaultMonitor Agent 1.1.0** in **Settings → Monitoring** to see historical data. Existing host CPU and RAM samples from 1.0 remain readable. Disk, network and per-VM charts begin with the first samples collected by 1.1. VM history follows the libvirt UUID across renames and remains available while the VM is off.
+Install or update to **VaultMonitor Agent 1.2.0** in **Settings → Monitoring** to see historical data. Existing host CPU and RAM samples from 1.0 remain readable. Disk, network and per-VM charts begin with the first samples collected by 1.1. VM history follows the libvirt UUID across renames and remains available while the VM is off.
 
 | Time range | Average per point |
 | --- | --- |
@@ -25,7 +25,9 @@ Install or update to **VaultMonitor Agent 1.1.0** in **Settings → Monitoring**
 | 7 days | 30 minutes |
 | 30 days | 2 hours |
 
-Hover over a chart to inspect the same time across all four panels. Switch the disk chart between bytes per second and IOPS. Host disk totals cover whole devices. Network totals include non-loopback interfaces, so traffic forwarded across a bridge can be counted on multiple interfaces. VM CPU is normalized by allocated vCPUs. RSS measures the resident memory of the VM process on the host. Missing readings leave gaps.
+Hover over a chart to inspect the same time across all charts. Switch the disk chart between bytes per second and IOPS. Host disk totals cover whole devices. Network totals include non-loopback interfaces, so traffic forwarded across a bridge can be counted on multiple interfaces. VM CPU is normalized by allocated vCPUs. RSS measures the resident memory of the VM process on the host. Missing readings leave gaps.
+
+In **Overview → Monitoring**, select a historical range to see temperature and power readings below the other charts. If several sensors are available, use the chart title to switch between them. The agent collects these readings and traffic totals starting with version 1.2.0. Traffic totals also appear in [Network → Traffic](../network/README.md).
 
 ## Where history comes from
 

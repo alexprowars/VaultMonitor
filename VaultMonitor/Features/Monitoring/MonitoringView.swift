@@ -24,12 +24,10 @@ struct MonitoringView: View {
                     Text(tr("Monitoring")).font(.groupHeading)
                     Spacer(minLength: 0)
                 }
-                Picker(tr("Chart time range"), selection: Binding(get: {
+                PanelTabs(selection: Binding(get: {
                     if period != .live, current?.history == nil && (current != nil || response.error != nil) { return MonitorPeriod.live }
                     return period
-                }, set: { period = $0 })) {
-                    ForEach(MonitorPeriod.allCases) { item in Text(item.title).tag(item) }
-                }.labelsHidden().pickerStyle(.segmented).fixedSize(horizontal: true, vertical: false)
+                }, set: { period = $0 }), values: MonitorPeriod.allCases, label: tr("Chart time range")) { $0.title }
                 if series == "host" { Spacer(minLength: 0) }
                 if period != .live {
                     if response.loading {
@@ -52,7 +50,11 @@ struct MonitoringView: View {
                 }.padding(Spacing.control).panel()
             }
             if period != .live, let data = current?.history {
+                if series == "host" { TrafficPanel(data: data, period: period) }
                 charts(data.points, step: data.step, end: data.end, range: period)
+                if series == "host" {
+                    SensorCharts(data: data, period: period, highlighted: $highlighted)
+                }
             } else if period == .live || current != nil || response.error != nil {
                 let cadence = series == "host" ? Preferences.interval(refreshSeconds) : 4
                 charts(live, step: Int64(cadence + 2) * 1000, end: live.last?.date ?? .now, range: .live)
@@ -115,7 +117,7 @@ struct MonitoringView: View {
 
     private func card(_ title: String, _ symbol: String, _ fields: [MonitorField], _ samples: [MonitorSample],
                       _ step: Int64, _ range: MonitorPeriod, _ end: Date) -> some View {
-        MonitorChart(title: title, symbol: symbol, fields: fields, samples: samples, step: step, period: range,
-                     end: end, highlighted: $highlighted, iops: $iops)
+        MonitorChart(symbol: symbol, fields: fields, samples: samples, step: step, period: range,
+                     end: end, highlighted: $highlighted, iops: $iops) { Text(title) }
     }
 }

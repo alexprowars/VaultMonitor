@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory(prefix='vm-redis-',dir='/private/tmp') as folde
             self.socket.connect(sock)
             self.stream = self.socket.makefile('rb')
     worker['RedisConnection'] = TestRedis
-    worker['location'] = lambda: Path(folder)
+    worker['location'] = lambda create=True: Path(folder)
     env = {'PATH':'/usr/bin:/bin','HOME':folder}
     with subprocess.Popen([binary,'--port','0','--unixsocket',sock,'--unixsocketperm','700',
                            '--save','','--appendonly','no','--dir',folder],env=env,cwd=folder,stdout=subprocess.DEVNULL) as proc:

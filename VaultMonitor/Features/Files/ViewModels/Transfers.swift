@@ -43,6 +43,7 @@ struct TransferRequest: Sendable {
         try FilePath.validate((destination as NSString).lastPathComponent)
         guard source.hasPrefix("/"), destination.hasPrefix("/"), !source.contains("\0"), !destination.contains("\0"),
               !(fromServer || toServer) || session != nil else { throw Failure(tr("Invalid path.")) }
+        if toServer { try session?.requireWrite() }
         let local = try FileStore(nil)
         let remote = try FileStore((fromServer || toServer) ? session : nil)
         let input = fromServer ? remote : local, output = toServer ? remote : local

@@ -72,7 +72,7 @@ struct PackagesView: View {
             Button(tr("Cancel"), role: .cancel) {}
             Button(tr("Run")) {
                 guard !busy, vm.isAvailable(action) else { return }
-                do { model.packageJob = try vm.job(action) }
+                do { model.startPackage(try vm.job(action)) }
                 catch { model.error = error.localizedDescription }
             }
         } message: { action in

@@ -34,7 +34,7 @@ final class NetworkTests: XCTestCase {
                     let control = try XCTUnwrap(segmentedControl(in: host))
                     // Compare rendered edges after AppKit scales the native segmented control.
                     let rect = host.backingAlignedRect(control.convert(control.bounds, to: host), options: .alignAllEdgesNearest)
-                    XCTAssertEqual(control.segmentCount, 5)
+                    XCTAssertEqual(control.segmentCount, NetworkTab.allCases.count)
                     XCTAssertEqual(host.fittingSize.height, frame.height, accuracy: 0.5)
                     XCTAssertEqual(rect.height, LayoutMetrics.toolbarItemHeight)
                     XCTAssertGreaterThanOrEqual(rect.minX, -0.5)

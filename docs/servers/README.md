@@ -10,7 +10,7 @@ Save one profile per destination. You can keep several profiles on this Mac and 
 
 Use an Apple silicon Mac with macOS Tahoe 26 or later and a Debian or Ubuntu server.
 
-Download the **VaultMonitor** disk image and its matching `.sha256` file from [GitHub Releases](https://github.com/alexprowars/VaultMonitor/releases/latest). To check the download, run `shasum -a 256 -c VaultMonitor-0.4.0-arm64.dmg.sha256` in the folder containing both files, replacing `0.4.0` with the version you downloaded.
+Download the **VaultMonitor** disk image and its matching `.sha256` file from [GitHub Releases](https://github.com/alexprowars/VaultMonitor/releases/latest). To check the download, run `shasum -a 256 -c VaultMonitor-0.5.0-arm64.dmg.sha256` in the folder containing both files, replacing `0.5.0` with the version you downloaded.
 
 Open the DMG, drag VaultMonitor to **Applications**, eject the disk image, and open the installed copy.
 
@@ -39,9 +39,13 @@ The matching public key must already be authorized on the server. An account pas
 
 Commands run with your SSH account’s permissions and use the tools installed on the server. File transfers require SFTP. Archive handling, Samba management, web projects, Compose editing and configuration history use Python 3 on the server.
 
+## Read-only connections
+
+Disconnect before editing an active profile. Enable **Read-only connection** and reconnect. A lock marks the profile. Monitoring, browsing and SFTP downloads remain available. VaultMonitor blocks server changes, uploads, terminals and interactive VM consoles. SSH permissions on the host remain unchanged. Use a restricted server account to enforce permissions across clients.
+
 ## Switching servers and power controls
 
-To connect automatically, select a saved profile in **Settings → Monitoring → SSH → Connect at launch**. The default is **Off**. VaultMonitor attempts one connection after you unlock the app and still asks for credentials or host key confirmation when needed. The macOS menu bar shows CPU and memory icons with percentages while the session is unlocked.
+To connect automatically, select a saved profile in **Settings → Monitoring → SSH → Connect at launch**. The default is **Off**. VaultMonitor attempts one connection after you unlock the app and still asks for credentials or host key confirmation when needed. Enable the [menu bar item](../settings/README.md#keep-vaultmonitor-in-the-menu-bar) to see CPU and memory usage while the session is unlocked.
 
 Before switching profiles, save drafts and finish transfers. Disconnecting closes terminal tabs, cancels unfinished transfers and stops external editing. Unsent edits stay on the Mac.
 

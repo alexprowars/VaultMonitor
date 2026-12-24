@@ -30,7 +30,7 @@ struct TerminalSplit<Content: View>: View {
 
     var body: some View {
         GeometryReader { area in
-            let full = model.page == .terminal
+            let full = model.page == .terminal && !connection.profile.readOnly
             let pinned = model.terminalDocked && !full
             let dock = TerminalDockLayout(height: area.size.height, page: model.page, preferredHeight: model.terminal.dockHeight)
             let adjusted = dock.height(drag: drag)

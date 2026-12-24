@@ -42,12 +42,13 @@ extension MonitorField {
         case .write, .writeOps: Palette.Chart.diskWrite
         case .received: Palette.Chart.received
         case .sent: Palette.Chart.sent
+        case .temperature: Palette.amber
+        case .watts: Palette.green
         }
     }
 }
 
-struct MonitorChart: View {
-    let title: String
+struct MonitorChart<Heading: View>: View {
     let symbol: String
     let fields: [MonitorField]
     let samples: [MonitorSample]
@@ -56,6 +57,7 @@ struct MonitorChart: View {
     let end: Date
     @Binding var highlighted: Int64?
     @Binding var iops: Bool
+    @ViewBuilder let heading: () -> Heading
 
     private var start: Date { end.addingTimeInterval(-period.duration) }
     private var inspected: MonitorSample? {
@@ -66,6 +68,8 @@ struct MonitorChart: View {
     private func ceiling(_ traces: [MonitorTrace]) -> Double {
         if fields.first == .cpu { return 100 }
         let peak = traces.compactMap { $0.points.map(\.value).max() }.max() ?? 0
+        if fields.first == .temperature { return max(40, ceil(peak / 10) * 10) }
+        if fields.first == .watts { return max(1, ceil(peak * 1.1)) }
         if fields.first == .ram {
             return max(1, peak, samples.compactMap { $0[.capacity] }.max() ?? 0)
         }
@@ -80,7 +84,7 @@ struct MonitorChart: View {
         VStack(alignment: .leading, spacing: Spacing.compact) {
             HStack(spacing: Spacing.small) {
                 Image(systemName: symbol).foregroundStyle(fields[0].tint)
-                Text(title).font(.groupHeading).lineLimit(1)
+                heading().font(.groupHeading).lineLimit(1)
                 Spacer(minLength: 0)
                 if fields.first == .read || fields.first == .readOps {
                     Picker(tr("Disk units"), selection: $iops) {
@@ -134,7 +138,7 @@ struct MonitorChart: View {
         }
         .chartLegend(.hidden)
         .chartXScale(domain: start...end)
-        .chartYScale(domain: 0...maximum)
+        .chartYScale(domain: min(0, traces.flatMap(\.points).map(\.value).min() ?? 0)...maximum)
         .chartYAxis {
             AxisMarks(position: .leading, values: [0, maximum / 2, maximum]) { tick in
                 AxisGridLine().foregroundStyle(Palette.grid)

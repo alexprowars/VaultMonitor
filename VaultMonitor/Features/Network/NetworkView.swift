@@ -9,6 +9,8 @@ struct NetworkView: View {
         VStack(spacing: Spacing.row) {
             NetworkToolbar(vm: vm)
             switch vm.section {
+            case .traffic:
+                ScrollView { TrafficHistory(connection: connection) }
             case .firewall:
                 RequiresSoftware(.ufw) { FirewallView(connection: connection, vm: vm.firewall) }
             case .speed:
@@ -120,10 +122,11 @@ struct NetworkToolbar: View {
             PanelTabs(.primary, selection: $vm.section, values: NetworkTab.allCases) { tab in
                 switch tab {
                 case .interfaces: tr("Interfaces")
-                case .ports: tr("Listening ports")
+                case .ports: tr("Ports")
                 case .connections: tr("Connections")
+                case .traffic: tr("Traffic")
                 case .speed: "iperf3"
-                case .firewall: tr("Firewall")
+                case .firewall: "UFW"
                 }
             }
         } trailing: {
@@ -140,7 +143,7 @@ struct NetworkToolbar: View {
                         if model.sections.inventory?.missing(.network) != true {
                             SearchBox(query: $vm.query, hint: tr("Search"))
                         }
-                    case .speed: EmptyView()
+                    case .speed, .traffic: EmptyView()
                     }
                 }
             }.frame(minWidth: 112, maxWidth: 255)

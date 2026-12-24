@@ -5,6 +5,21 @@ import XCTest
 final class SiteProjectTests: XCTestCase {
     let pool = PHPDestination(version: "8.4", name: "test", endpoint: "unix:/run/php/test.sock", live: true)
 
+    func testFileBackupUsesTheServerPlanIndependentlyOfWizardPathsAndDatabase() throws {
+        func plan(_ fields: String) throws -> SiteArchivePlan {
+            let json = """
+            {"stamp":"v1","database":null,"configs":["nginx"],"archives":{"path":"/private","files":[]},\(fields)}
+            """
+            return try JSONDecoder().decode(SiteArchivePlan.self, from: Data(json.utf8))
+        }
+        let files = try plan(#""root":"/home/dev/web/shop.example.org","rootIssue":null"#)
+        XCTAssertNil(files.fileRestriction)
+        XCTAssertEqual(files.components(files: true, sql: true, config: false), ["files"])
+        let restricted = try plan(#""root":null,"rootIssue":"access""#)
+        XCTAssertEqual(restricted.fileRestriction, tr("The SSH account cannot read this folder."))
+        XCTAssertEqual(restricted.components(files: true, sql: false, config: true), ["config"])
+    }
+
     func testProcessManagerAndInstallationRequirementsFollowTheSelectedTasks() throws {
         let vm = SiteWizardModel()
         vm.domain = "jobs.example.org"

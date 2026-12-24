@@ -13,7 +13,7 @@ final class SQLAccessViewModel {
 
     func loadDatabases(postgres: Bool, on connection: SSHSession) async {
         do {
-            let output = try await connection.execute(postgres ? Postgres.client() : Database.client,
+            let output = try await connection.inspect(postgres ? Postgres.client() : Database.client,
                                                       input: Data((postgres ? Postgres.databases : Database.databases).utf8))
             let rows = postgres ? Postgres.parse(output, roles: false) : Database.parse(output, users: false)
             databases = rows.filter { !$0.protected }.map(\.name)

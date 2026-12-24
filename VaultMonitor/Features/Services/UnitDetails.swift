@@ -13,7 +13,7 @@ struct UnitDetails {
         pid=$(printf '%s\n' "$info" | sed -n 's/^MainPID=\([1-9][0-9]*\)$/\1/p')
         if [ -n "$pid" ]; then ps -p "$pid" -o pcpu= | awk '{ print "CPU=" $1 }'; fi
         """#
-        let text = try await connection.execute(command)
+        let text = try await connection.inspect(command)
         guard let row = ServiceRow.parse(text).first, row.id == unit else { throw Failure(tr("The service is unavailable.")) }
         var values: [String: String] = [:]
         for line in text.split(separator: "\n") {

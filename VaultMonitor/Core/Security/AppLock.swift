@@ -20,6 +20,8 @@ extension LAContext: OwnerAuthentication {
 
 @MainActor @Observable
 final class AppLock {
+    private static let criticalKey = "touchIDForChanges"
+    private(set) var protectsChanges: Bool
     private static let key = "requireTouchID"
     private let defaults: UserDefaults
     private let makeContext: () -> any OwnerAuthentication
@@ -33,11 +35,39 @@ final class AppLock {
         self.makeContext = makeContext
         self.defaults = defaults
         let required = defaults.bool(forKey: Self.key)
+        protectsChanges = defaults.bool(forKey: Self.criticalKey)
         enabled = required
         locked = required
     }
 
     var available: Bool { makeContext().touchIDAvailable }
+
+    func setChangeProtection(_ enabled: Bool) async {
+        do {
+            try await verifyChange(tr("Confirm critical operations with Touch ID"), force: true)
+            defaults.set(enabled, forKey: Self.criticalKey)
+            protectsChanges = enabled
+        } catch { self.error = error.localizedDescription }
+    }
+
+    /// Use a fresh context for each approval. Unlocking the app never authorizes a change.
+    func verifyChange(_ reason: String, force: Bool = false) async throws {
+        guard !locked else { throw CancellationError() }
+        guard force || protectsChanges else { return }
+        guard !busy else { throw Failure(tr("Wait for the previous operation to finish.")) }
+        let auth = makeContext()
+        guard auth.touchIDAvailable else { throw Failure(tr("Touch ID is unavailable. Check your Mac settings.")) }
+        error = nil
+        busy = true
+        context = auth
+        defer {
+            auth.invalidate()
+            if context === auth { context = nil; busy = false }
+        }
+        guard try await auth.verify(biometricsOnly: true, reason: reason),
+              context === auth, !locked else { throw CancellationError() }
+        try Task.checkCancellation()
+    }
 
     func lock() {
         context?.invalidate()

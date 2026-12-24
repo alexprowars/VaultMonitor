@@ -24,7 +24,7 @@ enum MonitorPeriod: Int, CaseIterable, Identifiable, Sendable {
 
 // Matches the positional, nullable fields sent by Agent/metrics.go.
 enum MonitorField: Int, CaseIterable, Sendable {
-    case cpu, ram, capacity, read, write, received, sent, readOps, writeOps
+    case cpu, ram, capacity, read, write, received, sent, readOps, writeOps, temperature, watts
 
     var title: String {
         switch self {
@@ -35,6 +35,8 @@ enum MonitorField: Int, CaseIterable, Sendable {
         case .write, .writeOps: tr("Write")
         case .received: tr("Download")
         case .sent: tr("Upload")
+        case .temperature: tr("Temperature")
+        case .watts: tr("Power draw")
         }
     }
 
@@ -42,6 +44,8 @@ enum MonitorField: Int, CaseIterable, Sendable {
         guard let amount else { return "—" }
         switch self {
         case .cpu: return Format.percent(amount)
+        case .temperature: return Format.number(amount) + " °C"
+        case .watts: return Format.number(amount) + " W"
         case .ram, .capacity: return Format.bytes(amount)
         case .readOps, .writeOps: return Format.number(amount) + " IOPS"
         default: return Format.rate(amount)
@@ -70,12 +74,16 @@ struct MonitorSample: Decodable, Identifiable, Sendable {
 
     subscript(_ field: MonitorField) -> Double? {
         guard values.indices.contains(field.rawValue), let n = values[field.rawValue],
-              n.isFinite, n >= 0, n <= 1e24 else { return nil }
+              n.isFinite, n >= (field == .temperature ? -50 : 0), n <= 1e24 else { return nil }
         return n
     }
 }
 
 struct MonitorHistory: Decodable, Sendable {
+    // Separate optional fields keep the v1.1 wire format and legacy VM rows valid.
+    var sensors: [SensorTrace]?
+    var traffic: NetworkVolume?
+    var truncated: Bool?
     let now, step: Int64
     let points: [MonitorSample]
     var end: Date { Date(timeIntervalSince1970: Double(now) / 1000) }
@@ -104,9 +112,14 @@ struct MonitorHistory: Decodable, Sendable {
 
     func valid(period: MonitorPeriod) -> Bool {
         guard (1...32_503_680_000_000).contains(now), (1...7_200_000).contains(step), points.count <= 361 else { return false }
+        if let sensors {
+            guard sensors.count <= 48, Set(sensors.map(\.name)).count == sensors.count,
+                  sensors.allSatisfy({ $0.name.utf8.count <= 256 && $0.values.count == points.count }) else { return false }
+        }
+        if let traffic, traffic.observed < 0 || traffic.rx < 0 || traffic.tx < 0 { return false }
         var previous = now - Int64(period.duration * 1000) - 1
         for point in points {
-            guard point.time > previous, point.time <= now, point.values.count == MonitorField.allCases.count else { return false }
+            guard point.time > previous, point.time <= now, point.values.count == MonitorField.writeOps.rawValue + 1 else { return false }
             previous = point.time
         }
         return true

@@ -189,9 +189,19 @@ final class SSHSession: Identifiable, Sendable {
                           read: .init(command: command, timeout: timeout, seconds: seconds))
     }
 
-    /// Writes, validation, stdin and sensitive output always run independently.
-    func execute(_ command: String, timeout: TimeInterval = 20, input: Data? = nil) async throws -> String {
+    func requireWrite() throws {
+        guard !profile.readOnly else { throw Failure(tr("This connection is read only.")) }
+    }
+
+    /// Uncached, audited observations such as counters, process information and SQL listings.
+    func inspect(_ command: String, timeout: TimeInterval = 20, input: Data? = nil) async throws -> String {
         try await perform(command, timeout: timeout, input: input, read: nil)
+    }
+
+    /// New commands default to requiring write access.
+    func execute(_ command: String, timeout: TimeInterval = 20, input: Data? = nil) async throws -> String {
+        try requireWrite()
+        return try await perform(command, timeout: timeout, input: input, read: nil)
     }
 
     private func perform(_ command: String, timeout: TimeInterval, input: Data?, read: SSHRequests.Read?) async throws -> String {

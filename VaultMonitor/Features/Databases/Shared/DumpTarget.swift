@@ -14,7 +14,7 @@ struct DumpList: Decodable, Sendable {
 }
 
 struct DumpTarget: Identifiable, Encodable, Sendable {
-    enum Engine: String, Encodable, Sendable { case mysql, postgres, redis }
+    typealias Engine = DatabaseEngine
     let engine: Engine
     let target: String
     var id: String { engine.rawValue + "-" + target }

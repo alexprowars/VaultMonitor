@@ -2,10 +2,12 @@ import SwiftUI
 import SwiftData
 
 struct MonitoringSettings: View {
+    @Environment(Workspace.self) private var model
+    @AppStorage(WidgetPublisher.key) private var shareWidgets = false
     @Query(sort: \SavedServer.name) private var servers: [SavedServer]
     @AppStorage(Preferences.startupServerKey) private var startupServer = ""
     @AppStorage("autoReconnect") private var autoReconnect = true
-    @AppStorage(Preferences.menuKey) private var showMenuMetrics = true
+    @AppStorage(Preferences.menuKey) private var keepInMenuBar = false
     @AppStorage(Preferences.refreshKey) private var seconds = Preferences.defaultInterval
 
     var body: some View {
@@ -19,7 +21,18 @@ struct MonitoringSettings: View {
             SettingsToggle(title: tr("Automatically reconnect after a lost SSH connection"), isOn: $autoReconnect)
         }
         SettingsGroup(title: tr("Menu Bar")) {
-            SettingsToggle(title: tr("Show server CPU and RAM while connected"), isOn: $showMenuMetrics)
+            SettingsToggle(title: tr("Show VaultMonitor in the menu bar"),
+                           detail: tr("Shows server CPU and RAM while connected. Closing the window hides the Dock icon and keeps SSH connected."),
+                           isOn: $keepInMenuBar)
+        }
+        SettingsGroup(title: tr("Desktop widgets")) {
+            SettingsToggle(title: tr("Share server metrics with widgets"),
+                           detail: tr("Widgets show the server name, usage, capacity and 15 minutes of metrics. macOS controls refresh timing."),
+                           isOn: $shareWidgets)
+                .onChange(of: shareWidgets) { if !shareWidgets { model.widgets.clear(force: true) } }
+            if shareWidgets && model.widgets.unavailable {
+                Notice(text: tr("Cannot save the widget snapshot. Check permissions in Application Support."))
+            }
         }
         SettingsGroup(title: tr("Overview refresh interval"),
                       detail: tr("Shorter intervals update the charts more often and increase SSH traffic.")) {

@@ -91,7 +91,8 @@ struct SiteRow: Identifiable, Sendable {
         if let code = info?.status {
             return .init(status, code >= 400 ? .warning : code >= 300 ? .informational : .active)
         }
-        return .init(status, info?.failure == "skipped" ? .unknown : .neutral)
+        if info?.failure == "skipped" { return .init(status, .unknown) }
+        return .enabled(true)
     }
 
     var failed: Bool {

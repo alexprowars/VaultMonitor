@@ -6,11 +6,14 @@ enum Page: String, CaseIterable, Identifiable {
     case storage = "Storage", users = "Users", cron = "Cron", logs = "Logs"
     case files = "Files", network = "Network", databases = "Databases"
     case web = "Web Servers", security = "Security", samba = "Samba", history = "Change History"
+    case problems = "Problems", hardware = "Hardware"
     var id: String { rawValue }
     var title: String {
         switch self {
         case .dashboard: tr("Overview")
         case .servers: tr("Servers")
+        case .hardware: tr("Hardware")
+        case .problems: tr("Problem Center")
         case .processes: tr("Processes")
         case .terminal: tr("Terminal")
         case .packages: tr("Packages")
@@ -35,6 +38,8 @@ enum Page: String, CaseIterable, Identifiable {
         switch self {
         case .dashboard: "square.grid.2x2"
         case .servers: "server.rack"
+        case .hardware: "cpu"
+        case .problems: "exclamationmark.triangle"
         case .processes: "waveform.path.ecg"
         case .terminal: "terminal"
         case .packages: "shippingbox"

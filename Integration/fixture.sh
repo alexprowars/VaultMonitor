@@ -93,8 +93,12 @@ if header["action"] == "history":
         samples.append(dict(time=now-(count-1-i)*step, segment=1 if i<count//2 else 2,
             values=[30+18*math.sin(x)+12*math.sin(3*x), 4e9+i*1000000+1e9*math.sin(x/4), 8e9,
                     2e6+1e6*math.cos(x), 2e5+i*50, 3e6+1e6*math.sin(x*2), 5e5+2e5*math.cos(x), i*3, i]))
+    history = dict(now=now, step=step, points=samples)
+    if series == "host":
+        history.update(traffic=dict(rx=12345678, tx=9876543, observed=hours*3600000),
+                       sensors=[dict(name="CPU", values=[55 + i%3 for i in range(count)])])
     print(json.dumps(dict(state="active", series=series, hours=hours, retention=30, vmStatus="ready",
-                          history=dict(now=now, step=step, points=samples))))
+                          history=history)))
     sys.exit(0)
 installed = header["action"] == "install"
 if installed:
@@ -123,6 +127,19 @@ print(json.dumps(dict(arch="amd64", installed=installed, enabled=installed, heal
     ;;
 esac
 case "$SSH_ORIGINAL_COMMAND" in
+  'python3 -I -c '*' HardwareTool '*)
+    case "$request" in
+      *'"action":"inventory"'*)
+        cat <<'JSON'
+[
+  {"title":"CPU","value":"Test host","detail":"x86_64","depth":0},
+  {"title":"cores","value":"8","detail":"","depth":0},
+  {"title":"threads","value":"16","detail":"","depth":0}
+]
+JSON
+        ;;
+      *) exit 126 ;;
+    esac ;;
   'python3 -I -c '*' VMTool '*)
     display=${2:-0}
     if [ "$display" = 0 ]; then display=5900; fi
@@ -269,7 +286,7 @@ JSON
     printf '%s\n' '[{"name":"mnt-media.mount","what":"/dev/disk/by-uuid/2f74-9a65","device":"/dev/sdb1","where":"/mnt/media","boot":"enabled","loaded":true,"status":"active","file":"/etc/systemd/system/mnt-media.mount"},{"name":"srv-archive.automount","what":"","where":"/srv/archive","device":"","boot":"enabled","loaded":true,"status":"active","file":"/etc/systemd/system/srv-archive.automount"},{"name":"srv-archive.mount","what":"/dev/disk/by-uuid/be22-59c4","device":"/dev/sdc1","where":"/srv/archive","boot":"disabled","loaded":true,"status":"inactive","file":"/etc/systemd/system/srv-archive.mount"}]' ;;
   'python3 -I -c '*' RepositoryTool '*)
     printf '%s\n' '[{"path":"/etc/apt/sources.list.d/debian.sources","revision":"r1","text":"Types: deb\nURIs: https://deb.debian.org/debian\nSuites: trixie trixie-updates\nComponents: main non-free-firmware","line":0,"enabled":true},{"path":"/etc/apt/sources.list.d/debian.sources","revision":"r1","text":"Types: deb\nURIs: https://deb.debian.org/debian-security\nSuites: trixie-security\nComponents: main","line":6,"enabled":true},{"path":"/etc/apt/sources.list.d/docker.list","revision":"r2","text":"# deb https://download.docker.com/linux/debian trixie stable","line":0,"enabled":false}]' ;;
-  'redis-cli -e --raw INFO memory') printf 'used_memory:31899100\r\nused_memory_rss:40000241\r\nused_memory_peak:51000100\r\nmem_fragmentation_ratio:1.26\r\n' ;;
+  'redis-cli -e --raw INFO memory'|'LC_ALL=C.UTF-8 redis-cli -e --raw INFO memory') printf 'used_memory:31899100\r\nused_memory_rss:40000241\r\nused_memory_peak:51000100\r\nmem_fragmentation_ratio:1.26\r\n' ;;
   'python3 -I -c '*' FPMTool '*)
     case "$request" in
       *'"version":"8.3"'*) printf '%s\n' '{"version":"8.3","pools":[],"users":["www-data"],"groups":["www-data"]}'; exit 0 ;;
@@ -307,8 +324,29 @@ JSON
       *) exit 126 ;;
     esac
     ;;
-  'psql -X '*)
+  'export LC_ALL=C'*'for name in mysql mysqld mariadb; do'*)
+    printf '%s\n' 'systemd mariadb.service loaded inactive yes' ;;
+  'export LC_ALL=C'*'for name in redis-server redis; do'*)
+    printf '%s\n' 'systemd redis-server.service loaded inactive yes' ;;
+  'current=$('*'for name in mysql mysqld mariadb; do'*'systemctl --no-ask-password start -- mariadb.service')
+    : > "$1/.mysql-running" ;;
+  'current=$('*'for name in redis-server redis; do'*'systemctl --no-ask-password start -- redis-server.service')
+    : > "$1/.redis-running" ;;
+  'LC_ALL=C pg_lsclusters --no-header --start-conf')
+    printf '%s\n' '16 archive 5433 online,auto postgres /data/16' '17 main 5432 down,auto postgres /data/17' ;;
+  *'systemctl show --no-pager -p Id -p LoadState '*' -- postgresql@17-main.service'*)
+    printf '%s\n' 'Id=postgresql@17-main.service' 'LoadState=loaded' 'ActiveState=inactive' 'SubState=dead' 'CanStart=yes' ;;
+  'export LC_ALL=C'*'pg_lsclusters --no-header --start-conf'*'systemctl --no-ask-password start -- postgresql@17-main.service')
+    : > "$1/.pg-running" ;;
+  'psql -X '*|'LC_ALL=C.UTF-8 psql -X '*)
     input=$(cat)
+    case "$SSH_ORIGINAL_COMMAND" in
+      'LC_ALL=C.UTF-8 psql -X '*)
+        if ! test -f "$1/.pg-running"; then
+            echo 'psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: No such file or directory' >&2
+            exit 2
+        fi ;;
+    esac
     case "$input" in
       *'aclexplode'*) printf 'DATABASE\tCONNECT\nTABLE projects\tSELECT\n' ;;
       *'FROM pg_roles'*) printf 'ops\tLOGIN\t0\t1\nreader\tNOLOGIN\t0\t0\n' ;;
@@ -318,7 +356,15 @@ JSON
     esac
     ;;
   'redis-cli -e --raw INFO keyspace') printf '# Keyspace\r\ndb0:keys=3,expires=2,avg_ttl=1320\r\ndb2:keys=1,expires=0,avg_ttl=0\r\n' ;;
-  'redis-cli -e -n 0 --json SCAN 0 '*) printf '["0",["app:settings","cache:categories","cache:articles"]]\n' ;;
+  'redis-cli -e -n 0 --json SCAN 0 '*|'LC_ALL=C.UTF-8 redis-cli -e -n 0 --json SCAN 0 '*)
+    case "$SSH_ORIGINAL_COMMAND" in
+      'LC_ALL=C.UTF-8 '*)
+        if ! test -f "$1/.redis-running"; then
+            echo 'Could not connect to Redis at 127.0.0.1:6379: Connection refused' >&2
+            exit 1
+        fi ;;
+    esac
+    printf '["0",["app:settings","cache:categories","cache:articles"]]\n' ;;
   'docker compose ls --all --format json') printf '[{"Name":"vault","Status":"running(3)","ConfigFiles":"/srv/vault/compose.yaml"}]\n' ;;
   'cd '*' && docker compose '*' config --services') printf 'app\nredis\nmysql\n' ;;
   'docker inspect --type container '*'Config.Env'*) printf '["LANG=C.UTF-8","TZ=UTC","APP_ENV=production"]\n' ;;
@@ -345,6 +391,13 @@ JSON
   'LC_ALL=C fail2ban-client status sshd') printf 'Currently failed: 1\nTotal banned: 5\nBanned IP list:\t192.0.2.3\n' ;;
   *'--batch --skip-column-names --raw --binary-mode'*)
     input=$(cat)
+    case "$SSH_ORIGINAL_COMMAND" in
+      'export LC_ALL=C.UTF-8'*)
+        if ! test -f "$1/.mysql-running"; then
+            echo "ERROR 2002 (HY000): Can't connect to local server through socket '/run/mysqld/mysqld.sock' (2)" >&2
+            exit 1
+        fi ;;
+    esac
     case "$input" in
       *'SCHEMA_PRIVILEGES'*) printf 'app_db\tSELECT\n' ;;
       *'FROM mysql.user'*) printf 'ops\tlocalhost\tauth_socket\t1\n' ;;

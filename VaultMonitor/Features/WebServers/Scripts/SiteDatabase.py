@@ -94,7 +94,7 @@ class SiteDatabase:
         try:
             if self.mysql:
                 db = f"`{self.name}`"
-                db_run(self.client, "DB", f"CREATE DATABASE {db} CHARACTER SET utf8mb4;\n".encode())
+                db_run(self.client, "DB", f"CREATE DATABASE {db};\n".encode())
             else:
                 db_run(["createdb", "--no-password", self.name], "DB")
             if self.login is not None:

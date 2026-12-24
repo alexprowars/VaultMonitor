@@ -1,7 +1,7 @@
 import Foundation
 
 enum ConfigurationCheck: Sendable {
-    case nginx, fpm, cli, samba, compose(ComposeProject)
+    case nginx, fpm, cli, samba, mysql, mariadb, compose(ComposeProject)
 
     static func inferred(_ path: String) -> Self? {
         if path.hasPrefix(NginxSite.folder), NginxSite.validPath(String(path.dropFirst(NginxSite.folder.count))) { return .nginx }
@@ -18,6 +18,8 @@ enum ConfigurationCheck: Sendable {
         case .fpm: "fpm"
         case .cli: "cli"
         case .samba: "samba"
+        case .mysql: "mysql"
+        case .mariadb: "mariadb"
         }
     }
 
@@ -28,6 +30,7 @@ enum ConfigurationCheck: Sendable {
         case .fpm: tr("PHP-FPM will test the configuration on save. Reload the service separately to apply it.")
         case .cli: tr("Only CLI php.ini will change. New CLI processes will use the saved settings.")
         case .samba: tr("Only smb.conf will change. Check scheduled tasks and reload Samba separately.")
+        case .mysql, .mariadb: tr("Restart the database service separately to apply the saved configuration.")
         }
     }
 }

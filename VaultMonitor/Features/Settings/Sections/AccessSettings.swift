@@ -14,6 +14,11 @@ struct AccessSettings: View {
                                Task { await access.authenticate(setting: enabled) }
                            }))
                 .disabled(access.busy || unavailable)
+            SettingsToggle(title: tr("Confirm critical operations with Touch ID"),
+                           detail: tr("Requires a fingerprint for server changes, power, package operations and remote file edits. Commands typed in interactive consoles are outside this protection."), symbol: "hand.raised",
+                           isOn: Binding(get: { access.protectsChanges }, set: { enabled in
+                               Task { await access.setChangeProtection(enabled) }
+                           })).disabled(access.busy || !access.available)
             if access.enabled {
                 SettingsRow {
                     Text("⇧⌘L").foregroundStyle(Palette.muted)

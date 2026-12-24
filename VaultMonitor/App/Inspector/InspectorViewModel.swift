@@ -21,7 +21,7 @@ final class InspectorViewModel {
 
     func monitor(_ item: ProcessRow, on connection: SSHSession) async {
         await process.poll(every: 5) {
-            let output = try await connection.execute(Debian.verifyProcess(item.id))
+            let output = try await connection.inspect(Debian.verifyProcess(item.id))
             return try item.verified(in: output)
         }
     }
@@ -33,7 +33,7 @@ final class RecentLogsViewModel {
 
     func monitor(_ source: LogSource, on connection: SSHSession) async {
         await logs.poll(every: 10) {
-            let output = try await connection.execute(source.command(live: false))
+            let output = try await connection.inspect(source.command(live: false))
             return output.split(separator: "\n").suffix(6).map { source.entry(String($0)) }
         }
     }

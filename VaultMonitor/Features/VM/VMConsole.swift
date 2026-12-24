@@ -20,6 +20,7 @@ final class VMConsole {
     }
 
     static func resolve(_ machine: VMGuest, on session: SSHSession) async throws -> VMDisplay {
+        try session.requireWrite()
         let display = try await VMRequest(.display, machine).send(session, as: VMDisplay.self)
         try Task.checkCancellation()
         guard display == machine.display else { throw Failure(tr("The VM changed. Refresh and retry.")) }
@@ -99,6 +100,7 @@ final class VMDisplayStream {
     func start(_ session: SSHSession, target: String) throws {
         guard session.connected else { throw Failure(tr("The SSH connection is closed.")) }
         process.executableURL = URL(filePath: "/usr/bin/ssh")
+        try session.requireWrite()
         process.arguments = ["-W", target] + session.arguments(tty: false)
         process.standardInput = input
         process.standardOutput = output

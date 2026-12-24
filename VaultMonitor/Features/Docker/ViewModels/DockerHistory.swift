@@ -35,7 +35,7 @@ final class DockerHistory {
     func update(on connection: SSHSession) async {
         while !Task.isCancelled {
             do {
-                let output = try await connection.execute(Debian.dockerStats)
+                let output = try await connection.inspect(Debian.dockerStats)
                 try Task.checkCancellation()
                 var fresh: [String: [DockerSample]] = [:]
                 for point in DockerSample.parse(output) {

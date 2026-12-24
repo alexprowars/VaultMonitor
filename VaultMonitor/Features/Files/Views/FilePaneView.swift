@@ -17,6 +17,7 @@ struct FilePaneView: View {
     private var browser: FileBrowser { model.files }
     private var tab: FolderTab { pane.current }
     private var session: SSHSession? { remote ? connection : nil }
+    private var cannotWrite: Bool { remote && connection.profile.readOnly }
     private var destination: FolderTab { (remote ? browser.local : browser.remote).current }
 
     var body: some View {
@@ -34,14 +35,14 @@ struct FilePaneView: View {
                 } label: {
                     Label(remote ? tr("Download files") : tr("Upload files"), systemImage: remote ? "arrow.left" : "arrow.right")
                 }.buttonStyle(ActionStyle(primary: true))
-                    .disabled(selected.isEmpty || !destination.ready || !tab.ready || selected.contains(where: \.link) || browser.busy)
+                    .disabled((!remote && connection.profile.readOnly) || selected.isEmpty || !destination.ready || !tab.ready || selected.contains(where: \.link) || browser.busy)
             }
             tabs
             FileLocationBar(tab: tab, remote: remote)
             HStack(spacing: 3) {
                 SearchBox(query: $tab.query, hint: tr("Search"))
-                IconButton("folder.badge.plus", tr("New folder")) { prompt(.folder) }.disabled(!tab.ready || browser.busy)
-                IconButton("doc.badge.plus", tr("New file")) { prompt(.file) }.disabled(!tab.ready || browser.busy)
+                IconButton("folder.badge.plus", tr("New folder")) { prompt(.folder) }.disabled(cannotWrite || !tab.ready || browser.busy)
+                IconButton("doc.badge.plus", tr("New file")) { prompt(.file) }.disabled(cannotWrite || !tab.ready || browser.busy)
                 MoreMenu(subject: remote ? connection.server.name : tr("This Mac")) {
                     Toggle(tr("Hidden files"), isOn: $tab.hidden)
                     Picker(tr("Sort by"), selection: $tab.order) {
@@ -74,8 +75,8 @@ struct FilePaneView: View {
                 Spacer(minLength: 0)
                 IconButton("square.and.pencil", tr("Open")) { if let item = selected.first { open(item) } }
                     .disabled(selected.count != 1 || browser.busy)
-                IconButton("pencil", tr("Rename")) { prompt(.rename, selected) }.disabled(selected.count != 1 || browser.busy)
-                IconButton("trash", tr("Delete")) { prompt(.remove, selected) }.disabled(selected.isEmpty || browser.busy)
+                IconButton("pencil", tr("Rename")) { prompt(.rename, selected) }.disabled(cannotWrite || selected.count != 1 || browser.busy)
+                IconButton("trash", tr("Delete")) { prompt(.remove, selected) }.disabled(cannotWrite || selected.isEmpty || browser.busy)
             }.font(.detailText).foregroundStyle(Palette.muted)
         }
         .padding(Spacing.control).frame(maxWidth: .infinity, maxHeight: .infinity).panel()
@@ -88,7 +89,7 @@ struct FilePaneView: View {
         .alert(tr("Delete"), isPresented: $removing) {
             Button(tr("Cancel"), role: .cancel) {}
             Button(tr("Delete"), role: .destructive) {
-                browser.perform(.remove, items: targets, name: "", folder: tab.path, session: session)
+                browser.perform(.remove, items: targets, name: "", folder: tab.path, session: session, access: model.access)
             }
         } message: {
             Text((remote ? tr("Delete permanently? Only empty folders can be deleted.") : tr("Move to Trash?")) + "\n" +
@@ -129,7 +130,7 @@ struct FilePaneView: View {
                 let app = EditorApplication.url(editorPath)
                 Button(tr("Edit in") + " " + app.deletingPathExtension().lastPathComponent) {
                     external(item, application: app)
-                }.disabled(browser.busy)
+                }.disabled(cannotWrite || browser.busy)
                 Button(tr("Choose editor…")) {
                     Task {
                         if let url = await EditorApplication.choose(), model.session === connection, !model.access.locked {
@@ -137,7 +138,7 @@ struct FilePaneView: View {
                             external(item, application: url)
                         }
                     }
-                }.disabled(browser.busy)
+                }.disabled(cannotWrite || browser.busy)
             }
             if item.directory {
                 Button(tr("Open in new tab")) { pane.add(item.path) }
@@ -148,9 +149,9 @@ struct FilePaneView: View {
                     }
                 }
             }
-            Button(tr("Rename")) { prompt(.rename, items) }.disabled(browser.busy)
-            Button(tr("Owner and permissions")) { properties = item }.disabled(item.link || browser.busy)
-            Button(tr("Create symbolic link")) { prompt(.symlink, items) }.disabled(browser.busy)
+            Button(tr("Rename")) { prompt(.rename, items) }.disabled(cannotWrite || browser.busy)
+            Button(tr("Owner and permissions")) { properties = item }.disabled(cannotWrite || item.link || browser.busy)
+            Button(tr("Create symbolic link")) { prompt(.symlink, items) }.disabled(cannotWrite || browser.busy)
             Button(tr("Details")) {
                 model.inspect(.details(item.name, item.icon, {
                     [(tr("Path"), item.path), (tr("Size"), Format.bytes(Double(item.size))),
@@ -162,27 +163,27 @@ struct FilePaneView: View {
         }
         if !items.isEmpty {
             Button(remote ? tr("Download files") : tr("Upload files")) { browser.copy(items, upload: !remote, session: connection) }
-                .disabled(browser.busy || !destination.ready)
+                .disabled((!remote && connection.profile.readOnly) || browser.busy || !destination.ready)
             Menu(tr("Archives")) {
                 Button(tr("Create ZIP")) { prompt(.zip, items) }
                 Button(tr("Create TAR.GZ")) { prompt(.gzip, items) }
                 if items.count == 1, let item = items.first, FileArchive.supports(item.name) {
                     Button(tr("Extract into folder")) { prompt(.extract, items) }
                 }
-            }.disabled(browser.busy || items.contains(where: \.link))
+            }.disabled(cannotWrite || browser.busy || items.contains(where: \.link))
             let other = pane.tabs.filter { $0 !== tab && $0.ready && $0.path != tab.path }
             if !other.isEmpty {
                 ForEach([false, true], id: \.self) { move in
                     Menu(move ? tr("Move to tab") : tr("Copy to tab")) {
                         ForEach(other) { destination in
                             Button(destination.path) {
-                                browser.send(items, into: destination.path, move: move, remote: remote, connection: connection)
+                                browser.send(items, into: destination.path, move: move, remote: remote, connection: connection, access: model.access)
                             }
                         }
-                    }.disabled(browser.busy)
+                    }.disabled(cannotWrite || browser.busy)
                 }
             }
-            Button(tr("Delete"), role: .destructive) { prompt(.remove, items) }.disabled(browser.busy)
+            Button(tr("Delete"), role: .destructive) { prompt(.remove, items) }.disabled(cannotWrite || browser.busy)
         }
     }
 
@@ -205,6 +206,7 @@ struct FilePaneView: View {
     }
 
     private func prompt(_ operation: FileOperation, _ items: [FileEntry] = []) {
+        guard !cannotWrite else { return }
         action = operation
         targets = items
         input = (items.first?.name ?? "") + (operation == .symlink ? ".link" : "")
@@ -251,7 +253,7 @@ private struct FileNameEditor: View {
             Button(tr("Save")) {
                 guard !model.access.locked, session == nil || model.session === session else { return }
                 submitted = true
-                browser.perform(operation, items: items, name: name, folder: folder, session: session) { document in
+                browser.perform(operation, items: items, name: name, folder: folder, session: session, access: model.access) { document in
                     saved(document)
                     dismiss()
                 }

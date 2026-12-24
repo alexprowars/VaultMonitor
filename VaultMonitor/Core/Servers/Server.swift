@@ -11,6 +11,7 @@ struct Server: Identifiable, Equatable, Sendable {
     // With system SSH, a missing port or empty user lets OpenSSH supply it.
     var port: Int?
     var keyID: UUID?
+    var readOnly = false
 
     var effectivePort: Int { port ?? 22 }
 

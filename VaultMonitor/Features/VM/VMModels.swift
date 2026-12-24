@@ -298,6 +298,7 @@ typealias VMFieldIssue = FormIssue<VMInput>
 
 struct VMRequest: Encodable, Identifiable, Equatable {
     var op: VMAction
+    var readOnly: Bool?
     var template: VMTemplate.Reference?
     var id = "", stamp = "", token = "", name = "", section = ""
     var pool = "", poolPath = "", poolStamp = "", sourcePool = "", image = "", imageStamp = ""
@@ -313,7 +314,7 @@ struct VMRequest: Encodable, Identifiable, Equatable {
     private var connectsPCI = false
 
     enum CodingKeys: String, CodingKey {
-        case op, template, id, stamp, token, name, section, pool, poolPath, poolStamp, sourcePool, image, imageStamp
+        case op, readOnly, template, id, stamp, token, name, section, pool, poolPath, poolStamp, sourcePool, image, imageStamp
         case mount, mountDevice, network, mode, address, user, key, graphics, device
         case cpu, memory, size, hour, windows, efi, start, dhcp, vncClipboard, virtioVideo, installGuestAgent
         case tuning, resourceStamp

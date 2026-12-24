@@ -100,12 +100,12 @@ class References:
         return any(value in text for text in self.contents)
 
 
-def contains_mount(root):
+def contains_mount(root, *, include_root=True):
     # st_dev alone does not distinguish bind mounts of the same filesystem.
     with open("/proc/self/mountinfo", encoding="utf8", errors="replace") as mounts:
         for line in mounts:
             mount = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), line.split()[4])
-            if Path(mount).is_relative_to(root):
+            if Path(mount).is_relative_to(root) and (include_root or Path(mount) != root):
                 return True
     return False
 

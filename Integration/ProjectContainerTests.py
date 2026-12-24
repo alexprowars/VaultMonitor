@@ -13,8 +13,8 @@ import time
 if not (Path("/.dockerenv").is_file() and os.environ.get("VM_DISPOSABLE_WEB") == "1"):
     sys.exit("Run this only inside the disposable project test container.")
 
-tools = {"web": ["ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", "WebTool"],
-         "cache": ["PHPRuntime", "OPcacheTool"], "config": ["ConfigStore", "ConfigFiles", "ConfigTool"],
+tools = {"web": ["ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", "SiteBackup", "WebTool"],
+         "cache": ["PHPRuntime", "OPcacheTool"], "config": ["ConfigStore", "ConfigFiles", "MySQLSettings", "ConfigTool"],
          "supervisor": ["ConfigStore", "SupervisorRuntime", "SupervisorTool"],
          "pool": ["ConfigStore", "FPMTool"]}
 source = {k: "\n".join(Path("/tmp/" + file + ".py").read_text() for file in files) for k, files in tools.items()}
@@ -182,8 +182,26 @@ def provision(engine, domain, name, user, error=None):
 
 
 admin = ["mariadb", "--batch", "--skip-column-names"]
+settings = request("config", "mysqlSettings")
+assert settings["kind"] == "mariadb"
+assert settings["values"]["collation_server"] in settings["collations"][settings["values"]["character_set_server"]]
+request("config", "mysqlSave", revision=settings["revision"],
+        changes=dict(character_set_server="latin1", collation_server="latin1_bin", sql_mode=""))
+settings = request("config", "mysqlSettings")
+assert settings["explicitMode"] and settings["values"]["sql_mode"] == ""
+request("config", "mysqlSave", revision=settings["revision"], changes=dict(sql_mode=None))
+assert not request("config", "mysqlSettings")["explicitMode"]
+restore(settings["path"], "mariadb")
+assert request("config", "mysqlSettings")["explicitMode"]
+subprocess.run(["service", "mariadb", "restart"], check=True)
+assert query(admin, "SELECT @@global.character_set_server, @@global.collation_server") == "latin1\tlatin1_bin"
+print("PASS MariaDB settings, empty and inherited SQL mode, history and restart", flush=True)
 query(admin, "CREATE DATABASE appXsql;")
 provision("mysql", "sql.example.org", "app_sql", "web_sql")
+assert query(admin, "SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA "
+                    "WHERE SCHEMA_NAME='app_sql'") == "latin1\tlatin1_bin"
+Path(settings["path"]).unlink()
+subprocess.run(["service", "mariadb", "restart"], check=True)
 client = admin + ["-u", "web_sql"]
 login = dict(os.environ, MYSQL_PWD=secret)
 assert query(client + ["app_sql"], "CREATE TABLE demo(i int); INSERT INTO demo VALUES(9); SELECT i FROM demo;", login) == "9"

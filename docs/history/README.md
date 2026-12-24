@@ -15,7 +15,7 @@ Use **Change History** to review previous configuration files saved by VaultMoni
 
 ## Scope and sensitive data
 
-**Change History** keeps previous Nginx site, PHP, Samba and Compose configurations under `~/.local/share/vaultmonitor/versions` on the server. This directory is private to the SSH account. Snapshots can contain embedded secrets. Separate `.env` files are excluded. History covers changes made through the corresponding VaultMonitor editors and forms.
+**Change History** keeps previous Nginx site, PHP, MySQL, MariaDB, Samba and Compose configurations under `~/.local/share/vaultmonitor/versions` on the server. This directory is private to the SSH account. Snapshots can contain embedded secrets. Separate `.env` files are excluded. History covers changes made through the corresponding VaultMonitor editors and forms.
 
 Restoring a configuration does not restore databases, certificates, share contents, symlinks or schedules.
 

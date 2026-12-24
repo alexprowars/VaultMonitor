@@ -89,7 +89,7 @@ final class DockerViewModel {
             guard !Task.isCancelled, token == checkID else { return }
             let result: ImageUpdate
             do {
-                let output = try await connection.execute(ImageUpdate.command(item.reference), timeout: 40)
+                let output = try await connection.inspect(ImageUpdate.command(item.reference), timeout: 40)
                 result = ImageUpdate.parse(output)
             } catch { result = .unknown(error.localizedDescription) }
             guard !Task.isCancelled, token == checkID else { return }
@@ -117,7 +117,7 @@ final class DockerViewModel {
         inspecting = true
         workspace.runRead(on: connection) { [self] in
             defer { inspecting = false }
-            let info = try await ContainerDeployment(item, raw: connection.execute(ContainerDeployment.inspect(item.id)))
+            let info = try await ContainerDeployment(item, raw: connection.inspect(ContainerDeployment.inspect(item.id)))
             try Task.checkCancellation()
             guard section == .containers else { return }
             if edit { open(info) }

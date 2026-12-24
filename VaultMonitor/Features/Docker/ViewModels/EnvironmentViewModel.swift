@@ -46,7 +46,7 @@ final class EnvironmentViewModel {
         busy = true
         defer { busy = false }
         do {
-            let output = try await connection.execute(ContainerDeployment.environment(deployment.item.id))
+            let output = try await connection.inspect(ContainerDeployment.environment(deployment.item.id))
             try Task.checkCancellation()
             rows = try EnvironmentField.parse(output)
             original = rows.map { $0.key + "=" + $0.value }

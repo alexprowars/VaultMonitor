@@ -383,7 +383,7 @@ final class ConnectionTests: XCTestCase {
         try await waitUntil("stale schedule rejection") { !workspace.changing }
         XCTAssertEqual(workspace.error, tr("The schedule changed on the server. Refresh the list and try editing again."))
         workspace.error = nil
-        for page in [Page.processes, .services, .docker, .users, .cron, .storage, .samba, .logs, .packages, .servers, .files, .network, .databases, .web, .security, .dashboard] {
+        for page in [Page.processes, .hardware, .problems, .services, .docker, .users, .cron, .storage, .samba, .logs, .packages, .servers, .files, .network, .databases, .web, .security, .dashboard] {
             workspace.page = page
             await layout()
             if page == .files {

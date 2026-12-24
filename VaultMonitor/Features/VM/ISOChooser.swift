@@ -115,8 +115,15 @@ struct ISOChooser: View {
                 DraftCancel(dirty: dirty)
                 Spacer()
                 Text(tr("Keep the SSH session connected.")).font(.detailText).foregroundStyle(Palette.muted)
-                Button(tr("Download to server")) { start() }.buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
-                    .disabled(request == nil || problem != nil || model.changing || vm.downloading || vm.feed.value?.writable != true)
+                Button(tr("Download to server")) {
+                    Task {
+                        do {
+                            try await model.authorize(tr("Download to server"), on: connection)
+                            start()
+                        } catch { model.error = error.localizedDescription }
+                    }
+                }.buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
+                    .disabled(connection.profile.readOnly || request == nil || problem != nil || model.changing || vm.downloading || vm.feed.value?.writable != true)
             }
         }
         .sheetBody(width: 600)

@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 enum NetworkTab: CaseIterable {
-    case interfaces, ports, connections, speed, firewall
+    case interfaces, ports, connections, traffic, speed, firewall
 }
 
 @MainActor @Observable

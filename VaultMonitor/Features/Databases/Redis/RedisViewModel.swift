@@ -2,11 +2,15 @@ import Foundation
 import Observation
 
 @MainActor @Observable
-final class RedisViewModel {
+final class RedisViewModel: DatabaseMonitor {
     let memory = Feed<RedisMemory>()
     let meta = Feed<[String:RedisMeta]>()
     let keyspace = Feed<[Int: Int]>()
     let page = Feed<RedisPage>()
+    let engine = DatabaseEngine.redis
+    let diagnosis = Feed<DatabaseDiagnosis>()
+    var listingError: String? { page.loading ? nil : page.error }
+    private(set) var reconnect = 0
     var adding = false
     var name = ""
     var reenterValue = false
@@ -45,18 +49,40 @@ final class RedisViewModel {
         meta.reset()
     }
 
-    func loadPage(on connection: SSHSession, revision: UUID) async {
+    // INFO has separate ACL permissions. Only recheck the listing if its
+    // connection may have gone away since the last successful SCAN.
+    func checkConnectionAfterInfoError() {
+        guard let error = memory.error, page.value != nil, page.error == nil, !page.loading,
+              ["Could not connect to Redis", "Connection reset", "NOAUTH", "WRONGPASS", "LOADING Redis"]
+                .contains(where: { error.contains($0) }) else { return }
+        clearPage()
+        reconnect += 1
+    }
+
+    func load(on connection: SSHSession, revision: UUID) async {
+        guard !Task.isCancelled else { return }
+        diagnosis.reset()
         let script = Result { try Redis.scan(db, cursor: cursor, pattern: query) }
         let database = db
         await page.poll(revision: revision, freshFor: 5) {
-            try await RedisPage(connection.execute(script.get()))
+            try await RedisPage(connection.inspect("LC_ALL=C.UTF-8 " + script.get()))
         }
-        guard !Task.isCancelled, page.error == nil, let keys = page.value?.keys, !keys.isEmpty else { return }
+        guard !Task.isCancelled else { return }
+        if page.error != nil {
+            memory.reset()
+            keyspace.reset()
+            meta.reset()
+            await diagnose(on: connection, revision: revision)
+            return
+        }
+        guard let keys = page.value?.keys, !keys.isEmpty else { return }
         await meta.poll { try await RedisMeta.fetch(database, keys: keys, connection: connection) }
     }
 
     func loadMemory(on connection: SSHSession, revision: UUID) async {
-        await memory.poll(every: 10, revision: revision, freshFor: 10) { try await RedisMemory(connection.read("redis-cli -e --raw INFO memory")) }
+        await memory.poll(every: 10, revision: revision, freshFor: 10) {
+            try await RedisMemory(connection.read("LC_ALL=C.UTF-8 redis-cli -e --raw INFO memory"))
+        }
     }
 
     func loadDatabases(on connection: SSHSession, revision: UUID) async {

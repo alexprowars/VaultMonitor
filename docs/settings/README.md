@@ -13,11 +13,29 @@ Open **Settings** with **⌘,**. Search by a section name or by a term such as `
 | General | Follow the system language or choose English or Russian. Select an external editor and reveal local copies in Finder. DMG builds also include update settings. |
 | Appearance | Choose Light, Dark or System Default. Liquid Glass applies to the toolbar and search fields. Check Reduce Transparency in macOS if the effect is unavailable. |
 | Sidebar | Hide sections you seldom use. The Server menu and shortcuts still work. **Show all** restores the list. |
-| Monitoring | Choose the startup profile, automatic reconnection, menu bar CPU/RAM indicators and Overview refresh interval. Faster polling increases SSH traffic. |
+| Monitoring | Choose the startup profile, automatic reconnection, menu bar behavior and Overview refresh interval. Faster polling increases SSH traffic. |
 | Terminal | Set the default font size. The terminal toolbar also has size controls. |
 | Security | Enable Touch ID, then use **Lock VaultMonitor** to lock immediately. |
 
 With App Lock enabled, launching, minimizing the window, hiding the app or putting the Mac to sleep locks the interface. Use Touch ID or your Mac password to unlock it. SSH sessions stay open.
+
+## Keep VaultMonitor in the menu bar
+
+Enable **Monitoring → Menu Bar → Show VaultMonitor in the menu bar**. The menu bar shows server CPU and RAM usage while connected. When disconnected or locked, it shows only the VaultMonitor icon.
+
+Click the red close button or press **⌘W** to hide the window and Dock icon while keeping SSH connected. Choose **Open VaultMonitor** in the menu bar to bring back the window and Dock icon. With App Lock enabled, you’ll need to unlock VaultMonitor when you return. Choose **Quit VaultMonitor** to exit.
+
+Turning this setting off removes the menu bar item. Closing the window then ends the SSH session.
+
+## Approving changes
+
+Turn on **Confirm critical operations with Touch ID** under **Security**. Changing this setting and each approval require a fingerprint. This covers confirmed server changes, power, packages, agent management, VM operations, remote deletions and edits. App Lock is independent. Commands typed in interactive consoles and copying new files do not prompt individually.
+
+## Desktop widgets
+
+Enable **Monitoring → Desktop widgets → Share server metrics with widgets**. In the macOS widget gallery, find VaultMonitor and add **Server load** or **Network**. Both come in three sizes. The load bar shows CPU usage. The network bar compares the combined download and upload speed with its peak over the last 15 minutes. Large widgets chart peaks in 30-second intervals and mark the latest reading. Gaps indicate missing samples. Data comes from the current connection while the app runs.
+
+The app exports the profile name, timestamp, memory and root filesystem usage and capacity, and up to 15 minutes of CPU and network metrics to a private file at `~/Library/Application Support/VaultMonitor/Widgets/ServerSnapshot.json`. The extension receives read-only access to that file. Locking, disconnecting or disabling sharing removes the snapshot and requests a refresh. macOS schedules the actual redraw. Snapshots expire after 15 minutes.
 
 ## Install the optional monitoring agent
 

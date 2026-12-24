@@ -119,7 +119,7 @@ final class SSHConnector {
                 let fresh = try await open(server, key: key, phrase: phrase, allowTrustPrompt: false)
                 guard let previousBoot else { return fresh }
                 do {
-                    let id = try await fresh.execute(RecoveryStatus.bootCommand).trimmingCharacters(in: .whitespacesAndNewlines)
+                    let id = try await fresh.inspect(RecoveryStatus.bootCommand).trimmingCharacters(in: .whitespacesAndNewlines)
                     if UUID(uuidString: id) != nil, id != previousBoot { return fresh }
                     fresh.close()
                     last = tr("Still waiting for the boot ID to change.")

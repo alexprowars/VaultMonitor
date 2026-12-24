@@ -6,6 +6,7 @@ import Darwin
 /// fields, never shell arguments. Bound both packet sizes and idle reads.
 final class SFTP {
     private let process = Process()
+    private let readOnly: Bool
     private let input = Pipe(), output = Pipe()
     private var sequence: UInt32 = 0
     private var extensions = Set<String>()
@@ -54,6 +55,7 @@ final class SFTP {
     }
 
     init(_ connection: SSHSession) throws {
+        readOnly = connection.profile.readOnly
         guard connection.connected else { throw Failure(tr("The SSH connection is closed.")) }
         process.executableURL = URL(filePath: "/usr/bin/ssh")
         process.arguments = ["-s"] + connection.arguments(tty: false) + ["sftp"]
@@ -111,6 +113,10 @@ final class SFTP {
     }
 
     private func send(_ type: UInt8, id: UInt32, _ payload: Packet = Packet()) throws {
+        // INIT, OPEN (read flags checked separately), CLOSE, READ, LSTAT, OPENDIR, READDIR, REALPATH.
+        if readOnly && ![1, 3, 4, 5, 7, 11, 12, 16].contains(type) {
+            throw Failure(tr("This connection is read only."))
+        }
         var header = Packet()
         guard payload.data.count <= Self.maxPacket - 5 else { throw Failure(tr("SFTP request too large.")) }
         header.put(UInt32(payload.data.count + 5))
@@ -180,6 +186,7 @@ final class SFTP {
     }
 
     func open(_ path: String, writing: Bool) throws -> Data {
+        if readOnly && writing { throw Failure(tr("This connection is read only.")) }
         var response = try request(3, expecting: 102) { p in
             p.text(path)
             p.put(writing ? 0x02 | 0x08 | 0x20 : 1) // WRITE | CREAT | EXCL

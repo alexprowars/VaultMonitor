@@ -39,7 +39,7 @@ Press **⌘J** to open a terminal below the current section. On a server running
 | Area | Guides |
 | --- | --- |
 | Connection | [Servers and SSH keys](docs/servers/README.md) · [Settings](docs/settings/README.md) · [Terminal](docs/terminal/README.md) |
-| Monitoring | [Overview](docs/overview/README.md) · [Processes](docs/processes/README.md) · [Services](docs/services/README.md) · [Logs](docs/logs/README.md) |
+| Monitoring | [Overview](docs/overview/README.md) · [Hardware and Problem Center](docs/hardware/README.md) · [Processes](docs/processes/README.md) · [Services](docs/services/README.md) · [Logs](docs/logs/README.md) |
 | Applications | [Docker](docs/docker/README.md) · [Virtual machines](docs/vm/README.md) · [Web Servers](docs/web-servers/README.md) · [Databases](docs/databases/README.md) |
 | Data | [Files](docs/files/README.md) · [Storage](docs/storage/README.md) · [Samba](docs/samba/README.md) · [Change History](docs/history/README.md) |
 | System | [Packages](docs/packages/README.md) · [Network](docs/network/README.md) · [Users](docs/users/README.md) · [Cron](docs/cron/README.md) · [Security](docs/security/README.md) |
@@ -70,7 +70,7 @@ VaultMonitor — приложение для macOS, которое помога�
 | Задача | Руководства |
 | --- | --- |
 | Подключение | [Серверы и SSH-ключи](docs/servers/README.ru.md) · [Настройки](docs/settings/README.ru.md) · [Терминал](docs/terminal/README.ru.md) |
-| Мониторинг | [Обзор](docs/overview/README.ru.md) · [Процессы](docs/processes/README.ru.md) · [Службы](docs/services/README.ru.md) · [Журналы](docs/logs/README.ru.md) |
+| Мониторинг | [Обзор](docs/overview/README.ru.md) · [Оборудование и Центр проблем](docs/hardware/README.ru.md) · [Процессы](docs/processes/README.ru.md) · [Службы](docs/services/README.ru.md) · [Журналы](docs/logs/README.ru.md) |
 | Приложения | [Docker](docs/docker/README.ru.md) · [Виртуальные машины](docs/vm/README.ru.md) · [Веб-серверы](docs/web-servers/README.ru.md) · [Базы данных](docs/databases/README.ru.md) |
 | Данные | [Файлы](docs/files/README.ru.md) · [Хранилище](docs/storage/README.ru.md) · [Samba](docs/samba/README.ru.md) · [История изменений](docs/history/README.ru.md) |
 | Система | [Пакеты](docs/packages/README.ru.md) · [Сеть](docs/network/README.ru.md) · [Пользователи](docs/users/README.ru.md) · [Cron](docs/cron/README.ru.md) · [Безопасность](docs/security/README.ru.md) |

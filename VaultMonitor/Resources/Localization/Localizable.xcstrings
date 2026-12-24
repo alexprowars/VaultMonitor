@@ -1,6 +1,2284 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Redis denied INFO access. Keys are still available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redis denied INFO access. Keys are still available."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redis запретил команду INFO. Список ключей доступен."
+          }
+        }
+      }
+    },
+    "Redis client missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redis client missing"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клиент Redis не найден"
+          }
+        }
+      }
+    },
+    "Install redis-tools on the SSH server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install redis-tools on the SSH server."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Установите пакет redis-tools на сервере, к которому вы подключились по SSH."
+          }
+        }
+      }
+    },
+    "Redis access denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redis access denied"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет доступа к Redis"
+          }
+        }
+      }
+    },
+    "Check the SSH user’s redis-cli authentication and Redis ACL permissions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the SSH user’s redis-cli authentication and Redis ACL permissions."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте вход через redis-cli для пользователя SSH и права доступа в Redis ACL."
+          }
+        }
+      }
+    },
+    "Redis is loading data": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redis is loading data"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redis загружает данные"
+          }
+        }
+      }
+    },
+    "Redis database unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redis database unavailable"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "База Redis недоступна"
+          }
+        }
+      }
+    },
+    "Choose a database number configured on this Redis server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a database number configured on this Redis server."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите номер базы, доступный на этом сервере Redis."
+          }
+        }
+      }
+    },
+    "Redis is unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redis is unavailable"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redis недоступен"
+          }
+        }
+      }
+    },
+    "Check that redis-cli can connect to 127.0.0.1 on port 6379 and run SCAN.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check that redis-cli can connect to 127.0.0.1 on port 6379 and run SCAN."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте, что redis-cli подключается к 127.0.0.1 на порту 6379 и выполняет команду SCAN."
+          }
+        }
+      }
+    },
+    "Cannot verify the %@ service": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot verify the %@ service"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось проверить службу %@"
+          }
+        }
+      }
+    },
+    "Check the installed services and the SSH user’s access to their status.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the installed services and the SSH user’s access to their status."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте, установлена ли служба и может ли пользователь SSH просматривать её состояние."
+          }
+        }
+      }
+    },
+    "No local %@ service found": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No local %@ service found"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальная служба %@ не найдена"
+          }
+        }
+      }
+    },
+    "Check the server installation, container or client connection settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the server installation, container or client connection settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте установку сервера, состояние контейнера или настройки подключения клиента."
+          }
+        }
+      }
+    },
+    "Multiple %@ services found": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiple %@ services found"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найдено несколько служб %@"
+          }
+        }
+      }
+    },
+    "Check which service uses %@ in Services.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check which service uses %@ in Services."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В разделе «Службы» проверьте, какая служба использует %@."
+          }
+        }
+      }
+    },
+    "Startup is blocked for %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Startup is blocked for %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запуск %@ запрещён"
+          }
+        }
+      }
+    },
+    "Check the service startup policy on the server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the service startup policy on the server."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте настройки запуска службы на сервере."
+          }
+        }
+      }
+    },
+    "%@ is running": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is running"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ работает"
+          }
+        }
+      }
+    },
+    "The client cannot connect. Check the socket or listening port.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The client cannot connect. Check the socket or listening port."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клиент не может подключиться. Проверьте путь к сокету или порт сервера."
+          }
+        }
+      }
+    },
+    "%@ service failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ service failed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбой службы %@"
+          }
+        }
+      }
+    },
+    "%@ is stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is stopped"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ остановлен"
+          }
+        }
+      }
+    },
+    "Start %@?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start %@?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запустить %@?"
+          }
+        }
+      }
+    },
+    "Checking %@…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking %@…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка %@…"
+          }
+        }
+      }
+    },
+    "MySQL / MariaDB client missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MySQL / MariaDB client missing"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клиент MySQL или MariaDB не найден"
+          }
+        }
+      }
+    },
+    "Install the mysql or mariadb client on the SSH server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install the mysql or mariadb client on the SSH server."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Установите клиент mysql или mariadb на сервере, к которому вы подключились по SSH."
+          }
+        }
+      }
+    },
+    "MySQL / MariaDB access denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MySQL / MariaDB access denied"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет доступа к MySQL или MariaDB"
+          }
+        }
+      }
+    },
+    "Check the SSH user’s database login and privileges for this operation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the SSH user’s database login and privileges for this operation."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте параметры входа в базу для пользователя SSH и его права на эту операцию."
+          }
+        }
+      }
+    },
+    "Connection limit reached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection limit reached"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Достигнут лимит подключений"
+          }
+        }
+      }
+    },
+    "The database server is running. Check active connections and max_connections.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The database server is running. Check active connections and max_connections."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер баз данных работает. Проверьте число активных подключений и значение max_connections."
+          }
+        }
+      }
+    },
+    "MySQL / MariaDB rejected the request": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MySQL / MariaDB rejected the request"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MySQL или MariaDB отклонили запрос"
+          }
+        }
+      }
+    },
+    "MySQL / MariaDB is unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MySQL / MariaDB is unavailable"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MySQL или MariaDB недоступны"
+          }
+        }
+      }
+    },
+    "Check the host, port and socket in the SSH user’s MySQL client settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the host, port and socket in the SSH user’s MySQL client settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте адрес сервера, порт и путь к сокету в настройках клиента MySQL для пользователя SSH."
+          }
+        }
+      }
+    },
+    "The database service changed. Check its status again before starting it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The database service changed. Check its status again before starting it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Состояние службы базы данных изменилось. Проверьте его ещё раз перед запуском."
+          }
+        }
+      }
+    },
+    "PostgreSQL is stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL is stopped"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL остановлен"
+          }
+        }
+      }
+    },
+    "Cluster %@/%@ · Port %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cluster %@/%@ · Port %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кластер %@/%@ · Порт %@"
+          }
+        }
+      }
+    },
+    "Start PostgreSQL?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start PostgreSQL?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запустить PostgreSQL?"
+          }
+        }
+      }
+    },
+    "Checking PostgreSQL…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking PostgreSQL…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка PostgreSQL…"
+          }
+        }
+      }
+    },
+    "Check again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check again"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить снова"
+          }
+        }
+      }
+    },
+    "The PostgreSQL cluster changed. Check its status again before starting it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PostgreSQL cluster changed. Check its status again before starting it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Состояние кластера PostgreSQL изменилось. Проверьте его ещё раз перед запуском."
+          }
+        }
+      }
+    },
+    "PostgreSQL is unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL is unavailable"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL недоступен"
+          }
+        }
+      }
+    },
+    "Check the host, port and socket used by psql for the SSH user.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the host, port and socket used by psql for the SSH user."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте адрес сервера, порт и путь к сокету в настройках psql для пользователя SSH."
+          }
+        }
+      }
+    },
+    "PostgreSQL client missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL client missing"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клиент PostgreSQL не найден"
+          }
+        }
+      }
+    },
+    "Install postgresql-client on the SSH server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install postgresql-client on the SSH server."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Установите пакет postgresql-client на сервере, к которому вы подключились по SSH."
+          }
+        }
+      }
+    },
+    "PostgreSQL is starting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL is starting"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL запускается"
+          }
+        }
+      }
+    },
+    "PostgreSQL is stopping": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL is stopping"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL останавливается"
+          }
+        }
+      }
+    },
+    "The status will update automatically.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The status will update automatically."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статус обновится автоматически."
+          }
+        }
+      }
+    },
+    "PostgreSQL access denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL access denied"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет доступа к PostgreSQL"
+          }
+        }
+      }
+    },
+    "Check the database role, permissions and non-interactive psql login for the SSH user.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the database role, permissions and non-interactive psql login for the SSH user."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте роль и права в PostgreSQL. Пользователь SSH должен входить через psql без запроса пароля."
+          }
+        }
+      }
+    },
+    "PostgreSQL rejected the request": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL rejected the request"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL отклонил запрос"
+          }
+        }
+      }
+    },
+    "The server responded. Check the database name and permissions in Details.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server responded. Check the database name and permissions in Details."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер ответил. Откройте подробности и проверьте имя базы и права доступа."
+          }
+        }
+      }
+    },
+    "No local PostgreSQL clusters found": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No local PostgreSQL clusters found"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальные кластеры PostgreSQL не найдены"
+          }
+        }
+      }
+    },
+    "Check the server installation or configure psql for an external database.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the server installation or configure psql for an external database."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте установку PostgreSQL или настройте psql для подключения к внешней базе."
+          }
+        }
+      }
+    },
+    "PostgreSQL port mismatch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL port mismatch"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Порт PostgreSQL не совпадает"
+          }
+        }
+      }
+    },
+    "psql tried port %@. Local clusters use %@. Check PGPORT for the SSH user.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "psql tried port %@. Local clusters use %@. Check PGPORT for the SSH user."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клиент psql использует порт %@. У локальных кластеров другие порты (%@). Проверьте PGPORT для пользователя SSH."
+          }
+        }
+      }
+    },
+    "Multiple PostgreSQL clusters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiple PostgreSQL clusters"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найдено несколько кластеров PostgreSQL"
+          }
+        }
+      }
+    },
+    "Several clusters use port %@. Check the socket directory for the intended cluster.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Several clusters use port %@. Check the socket directory for the intended cluster."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Порт %@ используют несколько кластеров. Проверьте каталог сокета нужного кластера."
+          }
+        }
+      }
+    },
+    "PostgreSQL is running": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL is running"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL работает"
+          }
+        }
+      }
+    },
+    "Check the socket directory and the connection settings of the SSH user.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the socket directory and the connection settings of the SSH user."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте каталог сокета и настройки подключения пользователя SSH."
+          }
+        }
+      }
+    },
+    "PostgreSQL cannot be started here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL cannot be started here"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запуск PostgreSQL недоступен"
+          }
+        }
+      }
+    },
+    "Check the cluster startup policy and service status on the server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the cluster startup policy and service status on the server."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте настройки запуска кластера и состояние службы на сервере."
+          }
+        }
+      }
+    },
+    "PostgreSQL service failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PostgreSQL service failed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сбой службы PostgreSQL"
+          }
+        }
+      }
+    },
+    "Use the server character set and collation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the server character set and collation."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать кодировку и правила сравнения строк сервера."
+          }
+        }
+      }
+    },
+    "Server settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server settings"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки сервера"
+          }
+        }
+      }
+    },
+    "%@ settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ settings"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки %@"
+          }
+        }
+      }
+    },
+    "Save server settings?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save server settings?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить настройки сервера?"
+          }
+        }
+      }
+    },
+    "This disconnects database clients and applies all pending server settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This disconnects database clients and applies all pending server settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Клиенты базы данных будут отключены. Сервер применит все сохранённые настройки."
+          }
+        }
+      }
+    },
+    "Restart the database service separately to apply the saved configuration.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart the database service separately to apply the saved configuration."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для применения настроек отдельно перезапустите службу базы данных."
+          }
+        }
+      }
+    },
+    "Configuration saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuration saved"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфигурация сохранена"
+          }
+        }
+      }
+    },
+    "Cannot read the server settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot read the server settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать настройки сервера."
+          }
+        }
+      }
+    },
+    "Cannot read the local MySQL or MariaDB server. Check the client, socket and SSH user's database access.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot read the local MySQL or MariaDB server. Check the client, socket and SSH user's database access."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось получить данные локального сервера MySQL или MariaDB. Проверьте клиент, сокет и доступ пользователя SSH к СУБД."
+          }
+        }
+      }
+    },
+    "No supported configuration directory is included by /etc/mysql/my.cnf.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No supported configuration directory is included by /etc/mysql/my.cnf."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В /etc/mysql/my.cnf не подключён поддерживаемый каталог конфигурации."
+          }
+        }
+      }
+    },
+    "A setting is ambiguous or overridden. Check the server option files before saving.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A setting is ambiguous or overridden. Check the server option files before saving."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Параметр задан неоднозначно или переопределён. Проверьте конфигурационные файлы сервера."
+          }
+        }
+      }
+    },
+    "Check the character set, collation, SQL modes and numeric limits for this server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the character set, collation, SQL modes and numeric limits for this server."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте кодировку, сравнение строк, режимы SQL и числовые ограничения сервера."
+          }
+        }
+      }
+    },
+    "The database server rejected the configuration. The changes were not saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The database server rejected the configuration. The changes were not saved."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сервер базы данных отклонил конфигурацию. Изменения не сохранены."
+          }
+        }
+      }
+    },
+    "Empty list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty list"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пустой список"
+          }
+        }
+      }
+    },
+    "Omit from this file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omit from this file"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не задавать в файле"
+          }
+        }
+      }
+    },
+    "Select modes…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select modes…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать режимы…"
+          }
+        }
+      }
+    },
+    "Choose a collation for this character set.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a collation for this character set."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите правило сравнения строк для этой кодировки."
+          }
+        }
+      }
+    },
+    "Select at least one SQL mode.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select at least one SQL mode."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите хотя бы один режим SQL."
+          }
+        }
+      }
+    },
+    "Use between %@ and 100000 connections.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use between %@ and 100000 connections."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Укажите от %@ до 100000 подключений."
+          }
+        }
+      }
+    },
+    "Enter a threshold from 0 to 31536000 seconds with up to six decimal places.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a threshold from 0 to 31536000 seconds with up to six decimal places."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите порог от 0 до 31536000 секунд, до шести знаков после запятой."
+          }
+        }
+      }
+    },
+    "Use a buffer of at least 5 MiB and a temporary table limit of at least 1 KiB. Enter whole bytes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a buffer of at least 5 MiB and a temporary table limit of at least 1 KiB. Enter whole bytes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Минимальный буфер — 5 МиБ, лимит временной таблицы — от 1 КиБ. Размер в байтах должен быть целым."
+          }
+        }
+      }
+    },
+    "No changes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No changes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет изменений"
+          }
+        }
+      }
+    },
+    "Character set": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Character set"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кодировка"
+          }
+        }
+      }
+    },
+    "Collation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collation"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сравнение строк"
+          }
+        }
+      }
+    },
+    "SQL mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SQL mode"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Режим SQL"
+          }
+        }
+      }
+    },
+    "Separate file for each table": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Separate file for each table"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отдельный файл для каждой таблицы"
+          }
+        }
+      }
+    },
+    "InnoDB buffer pool": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "InnoDB buffer pool"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Буфер InnoDB"
+          }
+        }
+      }
+    },
+    "Temporary table limit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporary table limit"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимит временной таблицы"
+          }
+        }
+      }
+    },
+    "Maximum connections": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum connections"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Максимум подключений"
+          }
+        }
+      }
+    },
+    "Slow query log": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slow query log"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Журнал медленных запросов"
+          }
+        }
+      }
+    },
+    "Log threshold": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log threshold"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Порог записи"
+          }
+        }
+      }
+    },
+    "GiB": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GiB"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ГиБ"
+          }
+        }
+      }
+    },
+    "MiB": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MiB"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "МиБ"
+          }
+        }
+      }
+    },
+    "All interfaces except loopback. Bridges may count traffic more than once.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All interfaces except loopback. Bridges may count traffic more than once."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все интерфейсы, кроме loopback. На сетевых мостах возможен повторный учёт трафика."
+          }
+        }
+      }
+    },
+    "Assign to VM": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign to VM"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назначить ВМ"
+          }
+        }
+      }
+    },
+    "Cannot save the widget snapshot. Check permissions in Application Support.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot save the widget snapshot. Check permissions in Application Support."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось записать показатели виджета. Проверьте права в Application Support."
+          }
+        }
+      }
+    },
+    "Checking…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка…"
+          }
+        }
+      }
+    },
+    "Configuration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configuration"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Конфигурация"
+          }
+        }
+      }
+    },
+    "Confirm critical operations with Touch ID": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm critical operations with Touch ID"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтверждать критические операции через Touch ID"
+          }
+        }
+      }
+    },
+    "Coverage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coverage"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Охват периода"
+          }
+        }
+      }
+    },
+    "Create archive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create archive"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать архив"
+          }
+        }
+      }
+    },
+    "Database export failed. Check the client, permissions and available space.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Database export failed. Check the client, permissions and available space."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось выгрузить базу. Проверьте наличие клиента, права и свободное место."
+          }
+        }
+      }
+    },
+    "Desktop widgets": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desktop widgets"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виджеты рабочего стола"
+          }
+        }
+      }
+    },
+    "Disables server changes, uploads and interactive consoles in VaultMonitor. SSH account permissions stay unchanged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disables server changes, uploads and interactive consoles in VaultMonitor. SSH account permissions stay unchanged."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрещает изменения на сервере, загрузку файлов на сервер и интерактивные консоли в VaultMonitor. Права учётной записи SSH сохраняются."
+          }
+        }
+      }
+    },
+    "Empty slot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty slot"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свободный слот"
+          }
+        }
+      }
+    },
+    "No daily backup found in the last 36 hours.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No daily backup found in the last 36 hours."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "За последние 36 часов нет ежедневной резервной копии."
+          }
+        }
+      }
+    },
+    "No problems found in the available checks.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No problems found in the available checks."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступные проверки не выявили проблем."
+          }
+        }
+      }
+    },
+    "No readable hardware data.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No readable hardware data."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет доступных данных об оборудовании."
+          }
+        }
+      }
+    },
+    "Power draw": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Power draw"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Энергопотребление"
+          }
+        }
+      }
+    },
+    "Private server archive. Files may contain secrets. External links and special files are skipped.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private server archive. Files may contain secrets. External links and special files are skipped."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архив доступен владельцу на сервере. Файлы могут содержать пароли и ключи. Внешние ссылки и специальные файлы пропускаются."
+          }
+        }
+      }
+    },
+    "Problem Center": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Problem Center"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Центр проблем"
+          }
+        }
+      }
+    },
+    "Processor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processor"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Процессор"
+          }
+        }
+      }
+    },
+    "Read-only connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read-only connection"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только чтение"
+          }
+        }
+      }
+    },
+    "Readings depend on the driver and SSH permissions. Power sources may overlap.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Readings depend on the driver and SSH permissions. Power sources may overlap."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показания зависят от драйвера и прав SSH. Датчики мощности могут учитывать одни и те же компоненты."
+          }
+        }
+      }
+    },
+    "Recent archives": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent archives"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последние архивы"
+          }
+        }
+      }
+    },
+    "Requires a fingerprint for server changes, power, package operations and remote file edits. Commands typed in interactive consoles are outside this protection.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requires a fingerprint for server changes, power, package operations and remote file edits. Commands typed in interactive consoles are outside this protection."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрашивает отпечаток при изменениях на сервере, управлении питанием, пакетами и файлами. Защита не распространяется на команды, введённые в интерактивных консолях."
+          }
+        }
+      }
+    },
+    "Root filesystem": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Root filesystem"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Корневая файловая система"
+          }
+        }
+      }
+    },
+    "Sensor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensor"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Датчик"
+          }
+        }
+      }
+    },
+    "Sensors": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensors"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Датчики"
+          }
+        }
+      }
+    },
+    "Share server metrics with widgets": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share server metrics with widgets"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передавать показатели сервера виджетам"
+          }
+        }
+      }
+    },
+    "Showing the first 48 sensor channels.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing the first 48 sensor channels."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показаны первые 48 каналов датчиков."
+          }
+        }
+      }
+    },
+    "Site archive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site archive"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архив сайта"
+          }
+        }
+      }
+    },
+    "Skipped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропущено"
+          }
+        }
+      }
+    },
+    "Software": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Software"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Программы"
+          }
+        }
+      }
+    },
+    "The project contains another mounted device. Back it up separately.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The project contains another mounted device. Back it up separately."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В каталоге проекта есть другой подключённый диск. Создайте его резервную копию отдельно."
+          }
+        }
+      }
+    },
+    "This connection is read only.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This connection is read only."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для этого подключения разрешено только чтение."
+          }
+        }
+      }
+    },
+    "Total": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всего"
+          }
+        }
+      }
+    },
+    "Traffic and sensor history require Agent 1.2 or later.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traffic and sensor history require Agent 1.2 or later."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для истории трафика и показаний датчиков нужен агент версии 1.2 или новее."
+          }
+        }
+      }
+    },
+    "Unavailable checks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable checks"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Недоступные проверки"
+          }
+        }
+      }
+    },
+    "Waiting for consecutive network samples.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for consecutive network samples."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ожидание последовательных замеров сетевого трафика."
+          }
+        }
+      }
+    },
+    "Warnings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warnings"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предупреждения"
+          }
+        }
+      }
+    },
+    "Widgets show the server name, usage, capacity and 15 minutes of metrics. macOS controls refresh timing.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widgets show the server name, usage, capacity and 15 minutes of metrics. macOS controls refresh timing."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виджеты показывают имя сервера, объём памяти и диска, нагрузку и скорость сети за 15 минут. Время обновления выбирает macOS."
+          }
+        }
+      }
+    },
     "General settings": {
       "extractionState": "manual",
       "localizations": {
@@ -13342,6 +15620,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Уже выполняется другая операция с VM."
+          }
+        }
+      }
+    },
+    "This folder is protected and cannot be archived.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This folder is protected and cannot be archived."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта папка защищена. Добавить её в архив нельзя."
+          }
+        }
+      }
+    },
+    "The SSH account cannot read this folder.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The SSH account cannot read this folder."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У пользователя SSH нет доступа на чтение этой папки."
           }
         }
       }
@@ -28986,6 +31298,23 @@
         }
       }
     },
+    "Quit VaultMonitor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quit VaultMonitor"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершить VaultMonitor"
+          }
+        }
+      }
+    },
     "Quick Look": {
       "extractionState": "manual",
       "localizations": {
@@ -31689,19 +34018,36 @@
         }
       }
     },
-    "Show server CPU and RAM while connected": {
+    "Show VaultMonitor in the menu bar": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show server CPU and RAM while connected"
+            "value": "Show VaultMonitor in the menu bar"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показывать ЦП и ОЗУ сервера при подключении"
+            "value": "Показывать VaultMonitor в строке меню"
+          }
+        }
+      }
+    },
+    "Shows server CPU and RAM while connected. Closing the window hides the Dock icon and keeps SSH connected.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows server CPU and RAM while connected. Closing the window hides the Dock icon and keeps SSH connected."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При подключении видны загрузка ЦП и расход ОЗУ сервера. При закрытии окна значок скрывается из Dock, а сеанс SSH остаётся открытым."
           }
         }
       }
@@ -39763,19 +42109,19 @@
         }
       }
     },
-    "Previous versions of Nginx, PHP, Samba and Compose files are saved on this server for your SSH account. Separate .env files are excluded.": {
+    "Previous versions of Nginx, PHP, MySQL, MariaDB, Samba and Compose files are saved on this server for your SSH account. Separate .env files are excluded.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Previous versions of Nginx, PHP, Samba and Compose files are saved on this server for your SSH account. Separate .env files are excluded."
+            "value": "Previous versions of Nginx, PHP, MySQL, MariaDB, Samba and Compose files are saved on this server for your SSH account. Separate .env files are excluded."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Предыдущие версии файлов Nginx, PHP, Samba и Compose хранятся на сервере для вашей учётной записи SSH. Отдельные файлы .env исключены."
+            "value": "Предыдущие версии файлов Nginx, PHP, MySQL, MariaDB, Samba и Compose хранятся на сервере для вашей учётной записи SSH. Отдельные файлы .env исключены."
           }
         }
       }

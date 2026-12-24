@@ -118,7 +118,7 @@ final class PanelTabsTests: XCTestCase {
             XCTAssertEqual(more, language == .ru ? "Ещё" : "More")
             if language == .ru { XCTAssertEqual(tr("More"), "Дополнительно") }
             for titles in [SambaViewModel.tabTitles, DockerSection.allCases.map(\.title), VMSection.hostTabs.map(\.title),
-                           VMGuestTab.allCases.map(\.title),
+                           VMGuestTab.allCases.map(\.title), HardwareSection.allCases.map(\.title),
                            ["systemd", "Supervisor"]] {
                 for selected in titles.indices {
                     control.configure(level: .primary, titles: titles, selected: selected, label: tr("Category"), moreTitle: more, enabled: true) { _ in }

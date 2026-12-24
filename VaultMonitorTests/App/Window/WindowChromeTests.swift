@@ -4,6 +4,49 @@ import XCTest
 
 final class WindowChromeTests: XCTestCase {
     @MainActor
+    func testMenuBarModeHidesAndRestoresTheSameWindow() async throws {
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "VaultMonitor" })
+        let anchor = try XCTUnwrap(find(MainWindowLink.Anchor.self, in: XCTUnwrap(window.contentView)))
+        let app = try XCTUnwrap(anchor.link?.app)
+        // Override only this test process, without writing the user's preferences.
+        let defaults = UserDefaults.standard
+        let original = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        func setMenuBar(_ enabled: Bool?) {
+            var arguments = original
+            if let enabled { arguments[Preferences.menuKey] = enabled }
+            defaults.removeVolatileDomain(forName: UserDefaults.argumentDomain)
+            defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        }
+        defer { setMenuBar(nil); app.showWindow() }
+        setMenuBar(true)
+        try await Task.sleep(for: .milliseconds(300))
+        guard anchor.link?.keepInMenuBar == true else { return XCTFail("Menu bar mode did not activate") }
+
+        window.performClose(nil)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertTrue(app.isWindowHidden)
+        XCTAssertFalse(window.isVisible)
+        XCTAssertEqual(NSApp.activationPolicy(), .accessory)
+        XCTAssertFalse(app.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false))
+        XCTAssertFalse(app.isWindowHidden)
+        XCTAssertTrue(window.isVisible)
+        XCTAssertEqual(NSApp.activationPolicy(), .regular)
+
+        // A background XCTest host has no key window. Send the actual ⌘W action to its main window.
+        let close = try XCTUnwrap(NSApp.mainMenu?.items.flatMap { $0.submenu?.items ?? [] }.first {
+            $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == .command
+        })
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(close.action), to: window, from: close))
+        XCTAssertTrue(app.isWindowHidden)
+        setMenuBar(false)
+        try await Task.sleep(for: .milliseconds(350))
+        XCTAssertEqual(anchor.link?.keepInMenuBar, false)
+        XCTAssertTrue(window.isVisible)
+        XCTAssertEqual(NSApp.activationPolicy(), .regular)
+        XCTAssertTrue(app.applicationShouldTerminateAfterLastWindowClosed(NSApp))
+    }
+
+    @MainActor
     func testNativeControlsAlignWithConnectionBarAfterResize() throws {
         let window = try XCTUnwrap(NSApp.windows.first { $0.title == "VaultMonitor" })
         let original = window.frame
@@ -12,7 +55,7 @@ final class WindowChromeTests: XCTestCase {
         for size in [LayoutMetrics.minimumWindowSize, NSSize(width: 1280, height: 790)] {
             window.setContentSize(size)
             root.layoutSubtreeIfNeeded()
-            let anchor = try XCTUnwrap(findToolbar(in: root))
+            let anchor = try XCTUnwrap(find(WindowToolbar.Anchor.self, in: root))
             let header = anchor.convert(anchor.bounds, to: nil)
             XCTAssertEqual(header.height, LayoutMetrics.toolbarHeight, accuracy: 0.5)
             for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
@@ -27,10 +70,10 @@ final class WindowChromeTests: XCTestCase {
     }
 
     @MainActor
-    private func findToolbar(in view: NSView) -> WindowToolbar.Anchor? {
-        if let anchor = view as? WindowToolbar.Anchor { return anchor }
+    private func find<T: NSView>(_ type: T.Type, in view: NSView) -> T? {
+        if let anchor = view as? T { return anchor }
         for child in view.subviews {
-            if let anchor = findToolbar(in: child) { return anchor }
+            if let anchor = find(type, in: child) { return anchor }
         }
         return nil
     }

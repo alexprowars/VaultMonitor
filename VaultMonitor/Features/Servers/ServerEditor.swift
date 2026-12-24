@@ -32,7 +32,7 @@ struct ServerEditor: View {
         let editing = servers.contains { $0.id == draft.id }
         EditorSheet(title: editing ? tr("Edit Server") : tr("New Server"), symbol: "server.rack",
                     context: editing ? original.address : tr("SSH connection"),
-                    width: LayoutMetrics.formWidth, height: 426, dirty: dirty, message: error) {
+                    width: LayoutMetrics.formWidth, height: 492, dirty: dirty, message: error) {
             HStack(alignment: .top, spacing: Spacing.row) {
                 Field(label: tr("Address")) {
                     TextField(imported ? "server.example.com" : tr("vault or user@host"), text: $draft.host)
@@ -51,6 +51,9 @@ struct ServerEditor: View {
                 }
             }
             Hairline()
+            Toggle(tr("Read-only connection"), isOn: $draft.readOnly).toggleStyle(.checkbox)
+            Text(tr("Disables server changes, uploads and interactive consoles in VaultMonitor. SSH account permissions stay unchanged."))
+                .font(.detailText).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             Toggle(tr("Use a key stored in VaultMonitor"), isOn: $imported).toggleStyle(.checkbox)
             if imported {
                 Field(label: tr("SSH key")) {

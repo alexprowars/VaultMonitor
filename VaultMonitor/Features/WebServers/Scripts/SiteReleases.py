@@ -2,13 +2,16 @@
 RELEASE_NAME = re.compile(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}")
 
 
-def release_inventory(layout):
+def release_inventory(layout, *, allow_base=None):
     if not layout["root"] or "$" in layout["root"] or not layout["domains"]:
         return None
     root = Path(layout["root"])
     current = root.parent if root.name == "public" else root
     base = current.parent
-    if current.name != "current" or not web_directory(base) or base.resolve() != base or not current.is_symlink():
+    # Release switching keeps the wizard's path restrictions. An archive can
+    # recognize this layout in an existing site's custom document root.
+    allowed = allow_base or web_directory
+    if current.name != "current" or not allowed(base) or base.resolve() != base or not current.is_symlink():
         return None
     folder = base / "releases"
     if folder.resolve() != folder or not folder.is_dir():

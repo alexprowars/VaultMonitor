@@ -22,7 +22,8 @@ with tempfile.TemporaryDirectory(prefix='vm-mysql-',dir='/private/tmp') as folde
     os.chdir(folder)
     daemon = [base/'bin/mysqld','--no-defaults','--basedir='+str(base),'--datadir='+folder+'/db',
               '--skip-networking','--mysqlx=OFF','--skip-log-bin','--socket='+sock,'--pid-file='+folder+'/pid',
-              '--tmpdir='+folder,'--secure-file-priv=NULL','--log-error='+folder+'/test.log']
+              '--tmpdir='+folder,'--secure-file-priv=NULL','--log-error='+folder+'/test.log',
+              '--character-set-server=latin1','--collation-server=latin1_bin']
     options = ['--no-defaults','--no-login-paths','--protocol=SOCKET','--socket='+sock,'--user=root']
     get_args = worker['sql_args']
     def local_args(*args):
@@ -47,6 +48,32 @@ with tempfile.TemporaryDirectory(prefix='vm-mysql-',dir='/private/tmp') as folde
                             pass
                     time.sleep(.04)
                 sql("CREATE DATABASE app_db; CREATE TABLE app_db.example(i INT); INSERT INTO app_db.example VALUES (73);")
+                settings = {"__name__": "offline"}
+                for source in ("History/Scripts/ConfigStore", "History/Scripts/ConfigFiles",
+                               "Databases/Scripts/MySQLSettings", "History/Scripts/ConfigTool"):
+                    exec(compile((root / "VaultMonitor/Features" / (source + ".py")).read_text(), source, "exec"), settings)
+                config = Path(folder) / "mysql"
+                includes = config / "mysql.conf.d"
+                includes.mkdir(parents=True)
+                (config / "my.cnf").write_text(f"[mysqld]\nbasedir={base}\ndatadir={folder}/db\ntmpdir={folder}\n"
+                                               f"secure-file-priv=NULL\n!includedir {includes}\n")
+                settings.update(MYSQL_ROOT=config, VERSION_HOME=Path(folder) / "versions",
+                                mysql_client=lambda: ["mysql", *options], mysql_daemon=lambda maria: base / "bin/mysqld")
+                request = settings["configuration_request"]
+                snapshot = request(dict(action="mysqlSettings"))
+                assert snapshot["values"]["collation_server"] == "latin1_bin"
+                assert "utf8mb4_unicode_ci" in snapshot["collations"]["utf8mb4"]
+                request(dict(action="mysqlSave", revision=snapshot["revision"],
+                             changes=dict(character_set_server="utf8mb4", collation_server="utf8mb4_unicode_ci",
+                                          sql_mode="", slow_query_log="OFF", tmp_table_size="67108864")))
+                after = request(dict(action="mysqlSettings"))
+                assert after["explicitMode"] and after["values"]["sql_mode"] == ""
+                assert after["values"]["tmp_table_size"] == "67108864"
+                request(dict(action="mysqlSave", revision=after["revision"],
+                             changes=dict(sql_mode="STRICT_TRANS_TABLES", max_connections="200")))
+                assert len(request(dict(action="list"))) == 1
+                assert sql("SELECT @@global.collation_server") == "latin1_bin"
+                print("MySQL settings, validation, history and deferred application passed")
                 sql("CREATE USER 'reader'@'localhost' ACCOUNT LOCK;")
                 pattern = 'app_db' if sql("SHOW GLOBAL VARIABLES LIKE 'partial_revokes';").endswith('\tON') else 'app\\_db'
                 tick = chr(96)
@@ -65,6 +92,8 @@ with tempfile.TemporaryDirectory(prefix='vm-mysql-',dir='/private/tmp') as folde
                                                       dbLogin=dict(name=username, password=password)))
                     plan.client[1:1] = options
                     plan.create()
+                    assert sql(f"SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME FROM "
+                               f"information_schema.SCHEMATA WHERE SCHEMA_NAME='{name}'") == "latin1\tlatin1_bin"
                     other = name.replace("_", "x")
                     sql("CREATE DATABASE " + other + ";")
                     user = ['mysql', *options[:-1], '--user='+username, '--batch', '--skip-column-names']

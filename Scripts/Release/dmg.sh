@@ -22,6 +22,8 @@ install -m 644 "$work/Sparkle/LICENSE" "$app/Contents/Resources/Sparkle-LICENSE.
 xcrun strip -S "$app/Contents/MacOS/VaultMonitor"
 codesign --verify --deep --strict "$framework"
 codesign --force --sign - --options runtime --timestamp=none \
+    --entitlements VaultMonitorWidget.entitlements "$app/Contents/PlugIns/VaultMonitorWidget.appex"
+codesign --force --sign - --options runtime --timestamp=none \
     --entitlements Scripts/Release/AdHoc.entitlements "$app"
 codesign --verify --deep --strict "$app"
 

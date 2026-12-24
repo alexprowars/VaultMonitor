@@ -18,6 +18,7 @@ extension FileBrowser {
                 try await EditorApplication.open(URL(filePath: item.path), using: application)
                 return
             }
+            try connection.requireWrite()
             if let existing = self.external.first(where: { $0.path == item.path }) {
                 try await EditorApplication.open(existing.url, using: application)
                 return
@@ -46,7 +47,7 @@ extension FileBrowser {
         }
     }
 
-    func send(_ items: [FileEntry], into folder: String, move: Bool, remote: Bool, connection: SSHSession) {
+    func send(_ items: [FileEntry], into folder: String, move: Bool, remote: Bool, connection: SSHSession, access: AppLock) {
         if !move {
             for item in items {
                 transfers.enqueue(TransferRequest(source: item.path, destination: FilePath.join(folder, item.name),
@@ -55,6 +56,10 @@ extension FileBrowser {
             return
         }
         run(tr("Move to tab")) {
+            if remote {
+                try connection.requireWrite()
+                try await access.verifyChange(tr("Move to tab") + " · " + connection.server.name)
+            }
             try await FileStore.perform(remote ? connection : nil) { store in
                 for item in items {
                     try Task.checkCancellation()
@@ -67,9 +72,16 @@ extension FileBrowser {
         }
     }
 
-    func perform(_ operation: FileOperation, items: [FileEntry], name: String, folder: String, session: SSHSession?,
+    func perform(_ operation: FileOperation, items: [FileEntry], name: String, folder: String, session: SSHSession?, access: AppLock? = nil,
                  onSuccess: (@MainActor (OpenDocument?) -> Void)? = nil) {
         run(operation.title) {
+            if let session {
+                try session.requireWrite()
+                if operation == .remove || operation == .rename {
+                    guard let access else { throw Failure(tr("Unavailable")) }
+                    try await access.verifyChange(operation.title + " · " + session.server.name)
+                }
+            }
             let doc = try await operation.process(items, name: name, folder: folder, session: session)
             try Task.checkCancellation()
             if let onSuccess { onSuccess(doc) }

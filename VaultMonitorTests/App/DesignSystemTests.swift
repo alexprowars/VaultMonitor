@@ -21,6 +21,32 @@ final class DesignSystemTests: XCTestCase {
         XCTAssertNil(DiskUsage(used: 20, capacity: nil))
     }
 
+    func testSensorSelectorFitsInsideTheChartHeader() {
+        let previous = Localization.shared.selection.language
+        defer { Localization.shared.select(previous) }
+        let point = MonitorSample(date: .now, values: [])
+        let cpu = SensorTrace(name: "CPU", values: [49])
+        let power = SensorTrace(name: "W GPU", values: [35])
+        let disk = SensorTrace(name: "Disk " + String(repeating: "nvme0n1", count: 10), values: [37])
+        let chart = MonitorChart(symbol: "cpu", fields: [.cpu], samples: [point], step: 60000,
+                                 period: .hour, end: point.date, highlighted: .constant(nil), iops: .constant(false)) {
+            Text("CPU")
+        }
+        let size = NSHostingView(rootView: chart.frame(width: 360)).fittingSize
+        for language in [AppLanguage.ru, .en] {
+            Localization.shared.select(language)
+            for traces in [[cpu], [cpu, power], [disk, cpu, power]] {
+                let history = MonitorHistory(sensors: traces, now: point.time, step: 60000, points: [point])
+                let sensor = SensorCharts(data: history, period: .hour, highlighted: .constant(nil))
+                let host = NSHostingView(rootView: sensor.frame(width: size.width))
+                XCTAssertEqual(host.fittingSize, size, "\(language) · \(traces.count)")
+            }
+        }
+        let empty = MonitorHistory(now: point.time, step: 60000, points: [point])
+        let sensor = SensorCharts(data: empty, period: .hour, highlighted: .constant(nil))
+        XCTAssertEqual(NSHostingView(rootView: sensor).fittingSize.height, 0)
+    }
+
     func testRowAndControlDimensions() {
         XCTAssertEqual(LayoutMetrics.rowHeight, 36)
         XCTAssertEqual(LayoutMetrics.detailRowHeight, 48)

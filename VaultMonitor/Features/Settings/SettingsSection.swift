@@ -33,10 +33,12 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .appearance: [tr("Theme"), tr("Light, dark, system"), tr("Use Liquid Glass in the toolbar and search fields")]
         case .sidebar: [tr("Visible sections")] + Page.allCases.map(\.title)
         case .monitoring: ["VaultMonitor Agent", tr("Monitoring agent"), "SQLite", tr("Overview refresh interval"), tr("Interval"),
-                           tr("CPU, charts, metrics"), tr("Menu Bar"), "RAM", tr("Show server CPU and RAM while connected"),
+                           tr("CPU, charts, metrics"), tr("Menu Bar"), "RAM", tr("Show VaultMonitor in the menu bar"),
+                           tr("Shows server CPU and RAM while connected. Closing the window hides the Dock icon and keeps SSH connected."),
+                           "док", "tray", "трей", tr("Desktop widgets"), tr("Share server metrics with widgets"),
                            "SSH", tr("Connect at launch"), tr("Automatically reconnect after a lost SSH connection")]
         case .terminal: [tr("Default font size"), tr("Text, size, font, SSH")]
-        case .security: [tr("App Lock"), tr("Protect VaultMonitor with Touch ID"), tr("Lock VaultMonitor"), "Touch ID", tr("Password, fingerprint, lock")]
+        case .security: [tr("Confirm critical operations with Touch ID"), tr("App Lock"), tr("Protect VaultMonitor with Touch ID"), tr("Lock VaultMonitor"), "Touch ID", tr("Password, fingerprint, lock")]
         }
     }
 

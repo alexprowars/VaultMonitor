@@ -16,7 +16,7 @@ final class ShellController: LocalProcessTerminalViewDelegate {
 
     func start(on connection: SSHSession, command: String? = nil) {
         // A stopped guest tab must never fall back to a host shell.
-        guard guest == nil else { return }
+        guard !connection.profile.readOnly, guest == nil else { finished = true; return }
         var args = connection.arguments(tty: true)
         if let command { args.append(command) }
         launch(args)

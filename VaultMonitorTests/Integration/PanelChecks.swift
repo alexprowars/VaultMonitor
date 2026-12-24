@@ -32,7 +32,39 @@ extension ConnectionTests {
         let installed = try await ServerSoftware(connection.read(ServerSoftware.command))
         XCTAssertEqual(installed.system, "Ubuntu 24.04")
         XCTAssertFalse(installed.missing(.fail2ban))
+        workspace.sections.software.value = installed
         try await checkAgentPanel(workspace, connection: connection)
+        let databases = DatabasesViewModel()
+        let engines: [(any DatabaseMonitor, String)] = [
+            (databases.mysql, "mariadb.service"), (databases.postgres, "postgresql@17-main.service"),
+            (databases.redis, "redis-server.service")
+        ]
+        for (index, record) in engines.enumerated() {
+            databases.engine = index
+            let (monitor, unit) = record
+            try await panel(DatabasesView(connection: connection, vm: databases), loading: monitor.diagnosis) {
+                let target = try XCTUnwrap(monitor.diagnosis.value?.target, monitor.listingError ?? "")
+                XCTAssertEqual(target.unit, unit)
+                workspace.propose { try monitor.startDatabase(target, revision: workspace.refreshID) }
+                let change = try XCTUnwrap(workspace.pendingChange, workspace.error ?? "")
+                XCTAssertTrue(change.detail.contains(unit))
+                workspace.apply(change, on: connection)
+                if index == 2 {
+                    let redis = databases.redis
+                    try await self.waitUntil("Redis refresh after start") {
+                        redis.page.value != nil && redis.memory.value != nil && redis.keyspace.value != nil || workspace.error != nil
+                    }
+                    XCTAssertEqual(redis.page.value?.keys.count, 3, workspace.error ?? redis.page.error ?? "")
+                    XCTAssertEqual(redis.keyspace.value?[2], 1)
+                } else {
+                    let sql = databases.sql
+                    try await self.waitUntil("SQL refresh after start") { sql.rows.value != nil || workspace.error != nil }
+                    XCTAssertEqual(sql.filtered.first?.name, index == 1 ? "projects" : "app_db", workspace.error ?? sql.rows.error ?? "")
+                }
+                XCTAssertNil(monitor.diagnosis.value)
+                XCTAssertFalse(change.isAvailable())
+            }
+        }
         let kvm = try ServerSoftware("ID=debian\nVERSION_ID=13\ntool=x86-64\ntool=kvm\npkg=libvirt-daemon-system\npkg=python3-libvirt\npkg=python3\nVM_SOFTWARE_END")
         for section in VMSection.allCases {
             let vm = VMViewModel()

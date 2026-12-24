@@ -113,6 +113,7 @@ func compute(p, prev *hostPoint, interval int64) []metric {
 	host.Values[size] = number(float64(p.Memory))
 	if continuous {
 		host.Segment = prev.Metrics[0].Segment
+		p.deltas(prev, elapsed)
 		total, idle := p.Total-prev.Total, p.Idle-prev.Idle
 		if total > 0 && idle >= 0 && idle <= total {
 			host.Values[cpu] = number(100 * float64(total-idle) / float64(total))

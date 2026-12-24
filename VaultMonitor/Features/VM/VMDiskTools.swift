@@ -93,7 +93,12 @@ struct VMDiskTools: View {
         }
         .alert(mode.title + "?", isPresented: $confirm) {
             Button(tr("Cancel"), role: .cancel) {}
-            Button(mode.title) { start() }
+            Button(mode.title) {
+                Task {
+                    do { try await model.authorize(mode.title, on: connection); start() }
+                    catch { feed.error = error.localizedDescription }
+                }
+            }
         } message: {
             if let request {
                 Text(confirmation(request))

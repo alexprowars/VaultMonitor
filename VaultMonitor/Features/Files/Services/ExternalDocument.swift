@@ -76,6 +76,9 @@ final class ExternalDocument: Identifiable {
         let expected = base, serverPath = path
         uploading = true
         defer { uploading = false }
+        try connection.requireWrite()
+        try await access.verifyChange(tr("Save") + " · " + path)
+        try Task.checkCancellation()
         try await FileStore.perform(connection) { store in
             try store.save(serverPath, data: bytes, expected: expected)
         }

@@ -19,20 +19,46 @@ struct RedisView: View {
             HStack {
                 Picker("DB", selection: database) {
                     ForEach(Set([0] + Array((vm.keyspace.value ?? [:]).keys)).union([vm.db]).sorted(), id: \.self) { i in
-                        Text("db\(i) · \(vm.keyspace.value?[i] ?? 0)").tag(i)
+                        Text(vm.keyspace.value == nil ? "db\(i)" : "db\(i) · \(vm.keyspace.value?[i] ?? 0)").tag(i)
                     }
-                }.fittedPicker(maxWidth: 145)
-                Stepper("DB", value: database, in: 0...65535).labelsHidden()
+                }.fittedPicker(maxWidth: 145).disabled(vm.waitingForService)
+                Stepper("DB", value: database, in: 0...65535).labelsHidden().disabled(vm.waitingForService)
                 TextField(tr("Key pattern, e.g. cache:*"), text: $vm.pattern).formField().onSubmit { vm.search() }
-                Button(tr("Search")) { vm.search() }.buttonStyle(ActionStyle())
+                    .disabled(vm.waitingForService)
+                Button(tr("Search")) { vm.search() }.buttonStyle(ActionStyle()).disabled(vm.waitingForService)
                 if vm.adding {
                     DraftCancel(dirty: dirty, onCancel: clearDraft)
                 } else {
-                    CreateButton(tr("New key")) { vm.adding = true }
+                    CreateButton(tr("New key")) { vm.adding = true }.disabled(vm.page.error != nil)
                 }
             }.disabled(vm.adding && model.changing)
             if vm.adding { createForm }
-            if let stats = vm.memory.value {
+            if let message = vm.page.error {
+                DatabaseFailureView(monitor: vm, connection: connection, message: message)
+            } else {
+                browser
+            }
+        }
+        .task(id: "\(vm.db)·\(vm.cursor)·\(model.refreshID)·\(vm.reconnect)·\(Localization.shared.selection.resolved.id)·\(vm.query)") {
+            await vm.monitorListing(on: connection, revision: model.refreshID)
+        }
+        .onChange(of: vm.memory.error) { vm.checkConnectionAfterInfoError() }
+        .confirmDiscard(navigation)
+        .onChange(of: vm.db) { clearDraft() }
+        .onDisappear {
+            if !value.isEmpty { vm.reenterValue = true }
+            value = ""
+            pending = nil
+        }
+        .onChange(of: model.refreshID) { vm.positions = [0] }
+        .sheet(isPresented: $dumps) { DatabaseDumps(target: DumpTarget(engine: .redis, target: String(vm.db)), connection: connection) }
+        .sheet(isPresented: $permissions) { RedisAccessSheet(connection: connection) }
+        .sheet(item: $selected) { key in RedisDetails(connection: connection, db: vm.db, key: key) }
+    }
+
+    private var browser: some View {
+        VStack(spacing: Spacing.control) {
+            if let stats = vm.memory.value, vm.memory.error == nil {
                 HStack(spacing: Spacing.row) {
                     Text(tr("Memory") + "  " + stats.size("used_memory")).fontWeight(.medium)
                     Text("RSS  " + stats.size("used_memory_rss"))
@@ -41,9 +67,11 @@ struct RedisView: View {
                     Spacer()
                     if let ratio = stats.values["mem_fragmentation_ratio"] { Text(tr("Fragmentation") + "  " + String(format: "%.2f×", ratio)) }
                 }.lineLimit(1).monospacedDigit().padding(11).panel()
-            } else if let error = vm.memory.error { Notice(text: error) }
+            }
+            if let error = vm.memory.error ?? vm.keyspace.error {
+                Notice(text: error.contains("NOPERM") ? tr("Redis denied INFO access. Keys are still available.") : error)
+            }
             if let error = vm.meta.error { Notice(text: error) }
-            if let error = vm.keyspace.error { Notice(text: error) }
             let grid = RecordGrid(columns: [
                 .init(tr("Key"), weight: 58, minimum: 130),
                 .init(tr("Type"), weight: 11, minimum: 74),
@@ -70,12 +98,10 @@ struct RedisView: View {
                     }
                 }.recordInsets()
             }
-            .task(id: "\(vm.db)·\(vm.cursor)·\(model.refreshID)·\(vm.query)") {
-                await vm.loadPage(on: connection, revision: model.refreshID)
-            }
             HStack {
                 IconButton("externaldrive", tr("Database dumps")) { dumps = true }.disabled(model.changing)
                 IconButton("person.badge.key.fill", tr("Privileges")) { permissions = true }.disabled(model.changing)
+                if vm.page.value != nil { StateLabel(.init(tr("Connected"), .active)).font(.detailLabel) }
                 Text("SCAN · \(vm.page.value?.keys.count ?? 0)").foregroundStyle(Palette.muted)
                 Spacer()
                 Button(tr("Back")) { if vm.positions.count > 1 { vm.positions.removeLast() } }
@@ -84,22 +110,14 @@ struct RedisView: View {
                     .buttonStyle(ActionStyle()).disabled((vm.page.value?.next ?? 0) == 0 || vm.page.loading)
             }
         }
-        .task(id: model.refreshID) {
-            await vm.loadMemory(on: connection, revision: model.refreshID)
+        .task(id: vm.page.value == nil ? nil : model.refreshID) {
+            if vm.page.value != nil { await vm.loadMemory(on: connection, revision: model.refreshID) }
         }
-        .confirmDiscard(navigation)
-        .onChange(of: vm.db) { clearDraft() }
-        .onDisappear {
-            if !value.isEmpty { vm.reenterValue = true }
-            value = ""
-            pending = nil
+        .task(id: vm.page.value == nil ? nil : model.refreshID) {
+            if vm.page.value != nil { await vm.loadDatabases(on: connection, revision: model.refreshID) }
         }
-        .onChange(of: model.refreshID) { vm.positions = [0] }
-        .task(id: model.refreshID) { await vm.loadDatabases(on: connection, revision: model.refreshID) }
-        .sheet(isPresented: $dumps) { DatabaseDumps(target: DumpTarget(engine: .redis, target: String(vm.db)), connection: connection) }
-        .sheet(isPresented: $permissions) { RedisAccessSheet(connection: connection) }
-        .sheet(item: $selected) { key in RedisDetails(connection: connection, db: vm.db, key: key) }
     }
+
     private func clearDraft() {
         vm.clearDraft()
         value = ""
@@ -121,7 +139,7 @@ struct RedisView: View {
                         value = ""
                     } catch let invalid as Redis.Issue { problem = invalid }
                     catch { model.error = error.localizedDescription }
-                }.fieldControl().disabled(model.changing || (vm.reenterValue && value.isEmpty))
+                }.fieldControl().disabled(vm.page.error != nil || model.changing || (vm.reenterValue && value.isEmpty))
             }
             if vm.reenterValue && value.isEmpty && pending == nil {
                 HStack {

@@ -131,6 +131,8 @@ struct SiteActions: View {
     }
 
     @ViewBuilder private var backups: some View {
+        SiteBackups(connection: connection, site: vm.site, report: data)
+        Divider()
         Text(tr("Configuration versions")).font(.groupHeading)
         Text(vm.site.path).font(.codeText).textSelection(.enabled)
         Button(tr("Change History")) {
@@ -144,8 +146,6 @@ struct SiteActions: View {
         } else {
             Button(tr("Link database")) { vm.tab = .databases }.buttonStyle(ActionStyle())
         }
-        Text(tr("Configuration history and dumps do not include site files."))
-            .font(.detailText).foregroundStyle(Palette.muted)
     }
 
     @ViewBuilder private var deployment: some View {

@@ -10,6 +10,7 @@ final class SavedServer {
     // Keep the original SwiftData schema. Zero means no -p override.
     var port: Int
     var keyID: UUID?
+    var readOnly: Bool = false
 
     init(_ server: Server) {
         id = server.id
@@ -18,9 +19,10 @@ final class SavedServer {
         user = server.user
         port = server.port ?? 0
         keyID = server.keyID
+        readOnly = server.readOnly
     }
 
-    var value: Server { Server(id: id, name: name, host: host, user: user, port: port == 0 ? nil : port, keyID: keyID) }
+    var value: Server { Server(id: id, name: name, host: host, user: user, port: port == 0 ? nil : port, keyID: keyID, readOnly: readOnly) }
 
     func update(_ server: Server) {
         name = server.name
@@ -28,6 +30,7 @@ final class SavedServer {
         user = server.user
         port = server.port ?? 0
         keyID = server.keyID
+        readOnly = server.readOnly
     }
 }
 

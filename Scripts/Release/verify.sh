@@ -36,6 +36,11 @@ while IFS= read -r -d '' script; do
 done < <(find VaultMonitor -type f \( -name '*.py' -o -name 'VMViewer.js' \) -print0)
 python3 Agent/verify.py "$resources"
 codesign --verify --strict --deep "$app"
+codesign -d --entitlements - --xml "$app/Contents/PlugIns/VaultMonitorWidget.appex" 2>/dev/null | python3 -c '
+import plistlib, sys
+if plistlib.loads(sys.stdin.buffer.read()) != plistlib.load(open("VaultMonitorWidget.entitlements", "rb")):
+    sys.exit("Unexpected widget entitlements")
+'
 signature="$(codesign -dvv "$app" 2>&1)"
 grep -x 'Signature=adhoc' <<< "$signature"
 grep -F 'runtime)' <<< "$signature"

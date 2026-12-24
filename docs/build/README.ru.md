@@ -30,7 +30,9 @@ Xcode включает локальный [noVNC](https://github.com/novnc/noVNC
 | --- | --- |
 | `make test` | Набор тестов macOS в Xcode |
 | `(cd Agent && go test ./... && go vet ./...)` | Сборщик метрик и SQLite |
-| `python3 -I Integration/SiteReportTests.py` | Серверные сценарии отчётов о сайтах |
+| `python3 -I Integration/SiteReportTests.py` | Отчёты и выборочное резервное копирование сайтов |
+| `python3 -I Integration/HardwareTests.py` | Сведения об оборудовании и датчики Linux на тестовых данных |
+| `python3 -I Integration/WorkerTests.py` | Проверки серверных сценариев и дампов |
 
 ### Интеграционные тесты
 

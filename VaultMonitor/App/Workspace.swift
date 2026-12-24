@@ -48,7 +48,7 @@ final class Workspace {
     }
 
     func newTab(title: String? = nil, command: String? = nil) {
-        guard session != nil, !access.locked else { return }
+        guard session?.profile.readOnly == false, !access.locked else { return }
         terminal.open(title: title, command: command)
         if page != .terminal { terminalDocked = true }
     }
@@ -57,16 +57,38 @@ final class Workspace {
         if terminal.close(id) { setTerminalDocked(false) }
     }
 
+    let widgets = WidgetPublisher()
     let access: AppLock
     var packageJob: PackageJob?
     var pendingChange: RemoteChange?
     private(set) var changing = false
+
+    func authorize(_ title: String, on connection: SSHSession) async throws {
+        try connection.requireWrite()
+        guard session === connection, !access.locked else { throw CancellationError() }
+        try await access.verifyChange(title + " · " + connection.server.name)
+        try Task.checkCancellation()
+        guard session === connection, !access.locked else { throw CancellationError() }
+    }
+
+    func startPackage(_ job: PackageJob, before: (() -> Void)? = nil) {
+        guard let connection = session, packageJob == nil, !changing else { return }
+        Task {
+            do {
+                try await authorize(job.title, on: connection)
+                guard packageJob == nil, !changing else { return }
+                before?()
+                packageJob = job
+            } catch { if session === connection { self.error = error.localizedDescription } }
+        }
+    }
 
     func changeAgent(_ request: AgentRequest, on connection: SSHSession) async throws -> AgentStatus {
         guard session === connection, !access.locked else { throw CancellationError() }
         guard !changing, packageJob == nil else { throw Failure(tr("Wait for the previous operation to finish.")) }
         changing = true
         defer { if session === connection { changing = false } }
+        if request.action != .status { try await authorize(request.action.title, on: connection) }
         let response = try await request.send(connection)
         guard session === connection else { throw CancellationError() }
         refreshID = UUID()
@@ -76,6 +98,7 @@ final class Workspace {
     func lock() {
         guard access.enabled else { return }
         access.lock()
+        widgets.clear()
         guestSSH.cancel()
         cancelViewerRecovery()
         sections.vm.closeViewers()
@@ -101,6 +124,7 @@ final class Workspace {
 
     func propose(_ make: () throws -> RemoteChange) {
         guard session != nil, !access.locked else { return }
+        guard session?.profile.readOnly == false else { error = tr("This connection is read only."); return }
         guard !changing else { error = tr("Wait for the previous operation to finish."); return }
         do {
             let change = try make()
@@ -120,6 +144,12 @@ final class Workspace {
             completion()
             return
         }
+        if connection.profile.readOnly {
+            pendingChange = nil
+            fail(tr("This connection is read only."))
+            completion()
+            return
+        }
         guard change.isAvailable() else {
             pendingChange = nil
             fail(tr("Unavailable"))
@@ -134,6 +164,7 @@ final class Workspace {
                 completion()
             }
             do {
+                try await authorize(change.title, on: connection)
                 if let (check, process) = change.processCheck {
                     _ = try await process.verified(in: connection.execute(check))
                 }
@@ -178,6 +209,7 @@ final class Workspace {
     private(set) var session: SSHSession? {
         didSet {
             guard oldValue !== session else { return }
+            widgets.clear()
             guestSSH.cancel()
             sections.vm.closeViewers()
             sections.vm.isoDownload?.cancel()
@@ -219,7 +251,7 @@ final class Workspace {
     }
 
     func setTerminalDocked(_ visible: Bool) {
-        guard session != nil, !access.locked else { return }
+        guard session?.profile.readOnly == false, !access.locked else { return }
         if page == .terminal { page = pageBeforeTerminal }
         terminalDocked = visible
     }
@@ -311,7 +343,8 @@ final class Workspace {
         guard let command = action.powerCommand, session === connection, !changing, !access.locked else { throw CancellationError() }
         changing = true
         defer { if session === connection { changing = false } }
-        let boot = try await connection.execute(RecoveryStatus.bootCommand).trimmingCharacters(in: .whitespacesAndNewlines)
+        try await authorize(action.title, on: connection)
+        let boot = try await connection.inspect(RecoveryStatus.bootCommand).trimmingCharacters(in: .whitespacesAndNewlines)
         guard session === connection, !access.locked, UUID(uuidString: boot) != nil else { throw Failure(tr("Could not verify the Linux boot ID.")) }
         try Task.checkCancellation()
         expectedPower = (action, boot, Date().addingTimeInterval(120))

@@ -6,7 +6,7 @@ extension Page {
     var minimumContentWidth: CGFloat {
         switch self {
         case .terminal: 0
-        case .dashboard, .servers, .services, .cron, .security, .history: 560
+        case .dashboard, .servers, .problems, .hardware, .services, .cron, .security, .history: 560
         case .logs, .users, .storage: 600
         case .docker, .samba, .vm: 656
         case .processes, .packages, .files, .network, .databases, .web: 680

@@ -2,7 +2,7 @@ import Foundation
 
 struct PackageRow: Identifiable, Sendable {
     @concurrent static func load(from connection: SSHSession) async throws -> [PackageRow] {
-        let output = try await connection.execute(Debian.packages, timeout: 45)
+        let output = try await connection.inspect(Debian.packages, timeout: 45)
         try Task.checkCancellation()
         return try parse(output)
     }

@@ -35,7 +35,7 @@ final class ComposeViewModel {
 
     func loadServices(_ project: ComposeProject, on connection: SSHSession, revision: UUID) async {
         await services.poll(revision: revision, freshFor: 10) {
-            let output = try await connection.execute(project.prefix + " config --services")
+            let output = try await connection.inspect(project.prefix + " config --services")
             return output.split(whereSeparator: \.isNewline).map(String.init)
         }
     }

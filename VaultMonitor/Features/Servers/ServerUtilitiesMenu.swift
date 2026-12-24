@@ -4,8 +4,9 @@ struct ServerUtilitiesMenu: View {
     @Environment(Workspace.self) private var model
     var body: some View {
         ForEach(ServerUtility.allCases) { item in
-            Button(item.title, systemImage: item.icon) { model.utility = item }
-                .disabled(model.changing && item != .hardware)
+            Button(item.title, systemImage: item.icon) {
+                if item == .hardware { model.page = .hardware } else { model.utility = item }
+            }.disabled(item != .hardware && (model.changing || model.session?.profile.readOnly == true))
         }
     }
 }

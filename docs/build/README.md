@@ -24,11 +24,13 @@ You can also run `make app` for the same local build. The DMG build adds Sparkle
 
 Xcode packages the local [noVNC](https://github.com/novnc/noVNC/tree/v1.7.0) client and its [notices](../../VaultMonitor/Resources/Licenses/noVNC-LICENSE.txt). To regenerate the viewer after changing [the WebKit bridge](../../Scripts/VNC/viewer.js) or updating the pinned npm dependencies, run `bash Scripts/VNC/build.sh` with Node.js and npm. Normal builds and the server do not require Node.js for VNC.
 
+The app embeds VaultMonitorWidget.appex. The sandboxed extension uses a [read-only file entitlement](https://developer.apple.com/library/archive/documentation/Miscellaneous/Reference/EntitlementKeyReference/Chapters/AppSandboxTemporaryExceptionEntitlements.html) for a single JSON snapshot. Keep the path in VaultMonitorWidget.entitlements in sync with WidgetShared/ServerSnapshot.swift. This works with the project's local signing configuration without a provisioned app group. See [WidgetKit refresh scheduling](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date) for timeline behavior.
+
 ## Tests
 
 Run `(cd Agent && go test ./... && go vet ./...)` for the collector and SQLite storage. With Docker running, `bash Integration/agent.sh amd64` and `bash Integration/agent.sh arm64` each boot an isolated Debian 13 systemd guest in QEMU. The tests cover installation, monitoring, sudo, updates, rollback, shutdown and both removal options. The guest has no network adapter or access to host folders.
 
-Run `make test` for the macOS suite and `python3 -I Integration/SiteReportTests.py` for local server-side tests. With Docker running, `bash Integration/projects.sh` exercises Nginx, PHP-FPM, MariaDB and PostgreSQL in a disposable Debian container. It uses a local test certificate and publishes no ports.
+Run `make test` for the macOS suite and `python3 -I Integration/SiteReportTests.py`, `python3 -I Integration/HardwareTests.py` and `python3 -I Integration/WorkerTests.py` for offline server-side tests. With Docker running, `bash Integration/projects.sh` exercises Nginx, PHP-FPM, MariaDB and PostgreSQL in a disposable Debian container. It uses a local test certificate and publishes no ports.
 
 Run `bash Integration/guest-agent.sh` to test the guest service script with systemd, a VirtIO serial port and an offline package repository in an isolated Debian VM. This covers the UUID check, sudo installation, diagnostics, stop, start, restart and removal.
 

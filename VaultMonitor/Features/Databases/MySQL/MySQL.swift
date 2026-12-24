@@ -78,8 +78,8 @@ enum Database {
             }
         } else {
             title = drop ? tr("Delete database \(name)?") : tr("Create database \(name)?")
-            detail = drop ? tr("All tables and data will be permanently deleted.") : "MySQL · utf8mb4"
-            sql = (drop ? "DROP DATABASE " : "CREATE DATABASE ") + "\u{60}\(name)\u{60}" + (drop ? ";" : " CHARACTER SET utf8mb4;")
+            detail = drop ? tr("All tables and data will be permanently deleted.") : tr("Use the server character set and collation.")
+            sql = (drop ? "DROP DATABASE " : "CREATE DATABASE ") + "\u{60}\(name)\u{60};"
         }
         return RemoteChange(title: title, detail: detail, command: command, destructive: drop, input: Data((sql + "\n").utf8))
     }

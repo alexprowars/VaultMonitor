@@ -2,7 +2,7 @@
 # Real Debian services, no host mounts, no exposed ports and no ACME requests.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-COPYFILE_DISABLE=1 tar -cf - VaultMonitor/Features/{History,WebServers,Services,SSL}/Scripts/*.py Integration/CertificateFixture.py Integration/ProjectContainerTests.py |
+COPYFILE_DISABLE=1 tar -cf - VaultMonitor/Features/{History,WebServers,Services,SSL}/Scripts/*.py VaultMonitor/Features/Databases/Scripts/MySQLSettings.py Integration/CertificateFixture.py Integration/ProjectContainerTests.py |
     docker run --rm --init -i -e VM_DISPOSABLE_WEB=1 -e VM_TEST_WORDPRESS -e VM_TEST_RUNTIME -e VM_TEST_LARAVEL debian:trixie-slim sh -ec '
         cd /tmp
         tar -xf -

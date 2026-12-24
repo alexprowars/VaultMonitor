@@ -157,6 +157,10 @@ def web_project(req):
     if action == "sites":
         return site_dashboard(req)
     path = target(dict(kind="nginx", path=req["path"]))
+    if action in ("backupPlan", "backup"):
+        data, st = current_file(path)
+        config_require(data is not None, "SITE_CHANGED")
+        return site_archive(req, path, data, st)
     if action == "preview":
         return create_project(req, path)
     if action == "report":

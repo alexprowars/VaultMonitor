@@ -16,6 +16,8 @@ def validate(row, path):
         compose_check(row["project"], path)
     elif kind == "samba":
         checked(["testparm", "-s", str(path)], "SAMBA")
+    elif kind in ("mysql", "mariadb"):
+        mysql_validate(kind, row.get("changes", {}))
     else:
         version = path.relative_to(PHP).parts[0]
         if path.name == "php.ini":
@@ -28,6 +30,8 @@ def validate(row, path):
 
 def change(req, row, path, data):
     config_require(len(data) <= CONFIG_LIMIT and b"\0" not in data)
+    if row["kind"] in ("mysql", "mariadb"):
+        config_require(req["action"] in ("mysqlSave", "restore"))
     new_project = req.get("createProject", False)
     if new_project:
         config_require(row["kind"] == "compose" and path.name == "compose.yaml"
@@ -53,9 +57,15 @@ def change(req, row, path, data):
                     compose_check(row["project"], path, tmp.name)
                 if req["action"] == "check":
                     return
-            config_require(req["action"] in ("save", "restore") and (old is not None or new_project
-                           or path.name == ".env" or req["action"] == "restore"))
-            attrs = dict(uid=st.st_uid, gid=st.st_gid, mode=st.st_mode) if st else row if req["action"] == "restore" else None
+            config_require(req["action"] in ("save", "restore", "mysqlSave"))
+            config_require(old is not None or new_project or path.name == ".env" or req["action"] in ("restore", "mysqlSave"))
+            if st:
+                attrs = dict(uid=st.st_uid, gid=st.st_gid, mode=st.st_mode)
+            elif req["action"] == "mysqlSave":
+                # The daemon needs to read a newly created, server-only drop-in.
+                attrs = dict(uid=os.geteuid(), gid=os.getegid(), mode=0o644)
+            else:
+                attrs = row if req["action"] == "restore" else None
             with configuration_backup(path, row["kind"], old, st, row.get("project")):
                 installed = publish(path, data, st, attrs)
                 try:
@@ -77,6 +87,8 @@ def change(req, row, path, data):
 
 def configuration_request(req):
     op = req["action"]
+    if op in ("mysqlSettings", "mysqlSave"):
+        return mysql_settings(req)
     if op in ("list", "projects"):
         home = private_versions()
         if not home:

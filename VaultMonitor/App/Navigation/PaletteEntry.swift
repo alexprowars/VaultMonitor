@@ -58,7 +58,8 @@ struct PaletteEntry: Identifiable {
         case .settings: model.showSettings = true
         case .connect(let server, let encrypted): model.request(server, encrypted: encrypted)
         case .newTab: model.newTab()
-        case .utility(let item): model.utility = item
+        case .utility(let item):
+            if item == .hardware { model.page = .hardware } else { model.utility = item }
         case .logs(let source): model.openLogs(source)
         case .service(let service, let op):
             model.propose {
@@ -68,7 +69,7 @@ struct PaletteEntry: Identifiable {
         case .update(let item):
             guard let connection = model.session else { return }
             model.runRead(on: connection) {
-                let deployment = try await ContainerDeployment(item, raw: connection.execute(ContainerDeployment.inspect(item.id)))
+                let deployment = try await ContainerDeployment(item, raw: connection.inspect(ContainerDeployment.inspect(item.id)))
                 try Task.checkCancellation()
                 model.propose { try deployment.change() }
             }

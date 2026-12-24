@@ -16,6 +16,26 @@ Choose **MySQL**, **PostgreSQL** or **Redis**. Commands run on the server using 
 
 Redis shows type, TTL and memory information. Reveal string values up to 64 KiB. Creating a string with `SET NX` keeps an existing key intact. Deletion uses `UNLINK` after confirmation. The interactive editor handles text keys and values.
 
+## MySQL and MariaDB settings
+
+On the **MySQL** tab, choose **Server settings**. The form uses the local database socket and the SSH account’s database client. It requires Python 3 and access to the server configuration. Read-only connections can inspect the settings.
+
+Choose a character set and a compatible collation. New databases created here and in the site wizard inherit the running server’s defaults. Existing databases and tables keep their character sets. The separate InnoDB file option affects new tables.
+
+For SQL mode, **Empty list** explicitly disables the modes. **Omit from this file** removes the directive from the edited file. Turn on the slow query log to set the threshold in seconds.
+
+The form reads settings from `custom.cnf` or `z-vaultmonitor.cnf` under a directory included by `/etc/mysql/my.cnf`. Other values come from the running server. Review the path and changes before confirming. VaultMonitor checks the configuration and keeps the previous version of an existing file in [Change History](../history/README.md). Confirm **Restart** separately to apply the settings, or restart the service later. Restarting disconnects database clients.
+
+## Connection diagnostics
+
+Opening a tab requests the databases, roles or keys. If the request fails, VaultMonitor explains the problem. Expand **Details** for the client message. Choose **Check again** after updating your connection settings.
+
+- For **MySQL and MariaDB**, VaultMonitor checks the server service when the standard local socket is unavailable. It counts multiple systemd aliases for the same service only once.
+- For **PostgreSQL**, a missing local socket prompts a check of the Debian or Ubuntu cluster matching the port and its service.
+- For **Redis**, VaultMonitor checks the local service when `127.0.0.1:6379` refuses the connection. Keys remain visible if the server allows `SCAN` but denies `INFO`.
+
+**Start** appears for a single matching stopped service on a writable connection. Check the name before confirming. The SSH account needs permission to start that service. VaultMonitor reloads the list after startup. Login errors and ambiguous matches leave services untouched.
+
 ## Manage permissions
 
 Click the key icon next to a user or role. Choose a database and privileges, then **Grant** or **Revoke**. Review the generated SQL before confirming.

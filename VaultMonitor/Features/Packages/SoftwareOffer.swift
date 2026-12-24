@@ -116,8 +116,7 @@ struct InstallSoftwareButton: View {
                     do {
                         var job = try plan.job()
                         job.presenter = presenter
-                        beforeInstall?()
-                        model.packageJob = job
+                        model.startPackage(job, before: beforeInstall)
                     }
                     catch { model.error = error.localizedDescription }
                 }

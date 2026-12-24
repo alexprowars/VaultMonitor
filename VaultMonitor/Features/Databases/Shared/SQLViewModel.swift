@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 @MainActor @Observable
-final class SQLViewModel {
+final class SQLViewModel: DatabaseMonitor {
     var section = 0 { didSet { if oldValue != section { rows.reset() } } }
     var query = ""
     var selected = "" { didSet { if oldValue != selected { rows.reset() } } }
@@ -11,6 +11,9 @@ final class SQLViewModel {
     var reenterPassword = false
     var adding = false
     let rows = Feed<[SQLRecord]>()
+    let diagnosis = Feed<DatabaseDiagnosis>()
+    var engine: DatabaseEngine { postgres ? .postgres : .mysql }
+    var listingError: String? { rows.loading ? nil : rows.error }
     let postgres: Bool
     var users: Bool { section == 1 }
     var hasDraft: Bool { adding && (!name.isEmpty || host != "localhost" || reenterPassword) }
@@ -32,15 +35,20 @@ final class SQLViewModel {
 
     func load(on connection: SSHSession, revision: UUID) async {
         let accounts = users, db = selected
+        guard !Task.isCancelled else { return }
+        diagnosis.reset()
         await rows.poll(revision: revision, freshFor: 10) {
             if postgres {
                 let query = db.isEmpty ? (accounts ? Postgres.roles : Postgres.databases) : Postgres.tables
                 let command = try Postgres.client(db.isEmpty ? "postgres" : db)
-                return try await Postgres.parse(connection.execute(command, input: Data(query.utf8)), roles: accounts)
+                // Keep client diagnostics predictable without changing the SSH user's connection settings.
+                let output = try await connection.inspect("LC_ALL=C.UTF-8 " + command, input: Data(query.utf8))
+                return Postgres.parse(output, roles: accounts)
             }
             let sql = try db.isEmpty ? Data((accounts ? Database.users : Database.databases).utf8) : Database.listTables(db)
-            return try await Database.parse(connection.execute(Database.client, input: sql), users: accounts)
+            return try await Database.parse(connection.inspect("export LC_ALL=C.UTF-8\n" + Database.client, input: sql), users: accounts)
         }
+        await diagnose(on: connection, revision: revision)
     }
 
     func create(password: String) throws -> RemoteChange {

@@ -79,7 +79,12 @@ struct VMImportSheet: View {
         }
         .alert(tr("Import VM") + "?", isPresented: $confirmImport) {
             Button(tr("Cancel"), role: .cancel) {}
-            Button(tr("Import VM")) { start() }
+            Button(tr("Import VM")) {
+                Task {
+                    do { try await model.authorize(tr("Import VM"), on: connection); start() }
+                    catch { draft.error = error.localizedDescription }
+                }
+            }
         } message: {
             Text(confirmation)
         }

@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 scripts = Path(__file__).resolve().parents[1] / "VaultMonitor/Features"
 worker = {"__name__": "offline"}
-for name in ("ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", "WebTool"):
+for name in ("ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", "SiteBackup", "WebTool"):
     source = next(scripts.glob("*/Scripts/" + name + ".py"))
     exec(compile(source.read_text(), str(source), "exec"), worker)
 
@@ -34,6 +34,185 @@ class SiteTests(unittest.TestCase):
 
     def report(self):
         return worker["web_project"](dict(action="report", path=str(self.site)))
+
+    def test_selective_site_archives(self):
+        import json
+        import sqlite3
+        import tarfile
+        from itertools import combinations
+        base = self.site.parent.parent / "www"
+        project = base / "shop"
+        (project / "public").mkdir(parents=True)
+        (project / "database").mkdir()
+        (project / "artisan").touch()
+        (project / "public/index.php").write_text("home")
+        (project / ".env").write_text("SECRET=private")
+        (project / "public/external").symlink_to(self.site)
+        (project / "public/local").symlink_to("index.php")
+        db = sqlite3.connect(project / "database/database.sqlite")
+        db.execute("create table working (v)")
+        db.close()
+        self.site.write_text("server { server_name shop.example.org; root " + str(project / "public") + "; }\n")
+        with patch.dict(worker, WWW=(base,), contains_mount=lambda *_args, **_kw: False):
+            request = dict(action="backupPlan", path=str(self.site), revision=self.report()["revision"])
+            run = worker["web_project"]
+            plan = run(request)
+            folder = Path(plan["archives"]["path"])
+            self.assertFalse(folder.exists())
+            self.assertEqual(plan["root"], str(project))
+            for i in [1, 2, 3]:
+                for parts in combinations(["files", "config", "database"], i):
+                    params = dict(request, action="backup", parts=list(parts), backupStamp=plan["stamp"])
+                    result = run(params)
+                    file = folder / result["name"]
+                    self.assertEqual(file.stat().st_mode & 0o777, 0o600)
+                    self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
+                    with tarfile.open(file) as archive:
+                        manifest = json.load(archive.extractfile("manifest.json"))
+                        self.assertEqual(manifest["components"], list(parts))
+                        names = archive.getnames()
+                        self.assertEqual("files/public/index.php" in names, "files" in parts)
+                        self.assertEqual("files/public/local" in names, "files" in parts)
+                        self.assertEqual(manifest["skipped"], int("files" in parts))
+                        self.assertNotIn("files/public/external", names)
+                        self.assertNotIn("files/database/database.sqlite", names)
+                        self.assertNotIn("files/.env", names)
+                        self.assertEqual("config" + str(project / ".env") in names, "config" in parts)
+                        self.assertEqual("config" + str(self.site) in names, "config" in parts)
+                        self.assertEqual("database/database.sqlite" in names, "database" in parts)
+                        if "database" in parts:
+                            self.assertTrue(archive.extractfile("database/database.sqlite").read().startswith(b"SQLite format 3"))
+            self.assertEqual(len(run(request)["archives"]["files"]), 7)
+            with self.assertRaises(SystemExit):
+                run(dict(params, parts=[]))
+            with patch.dict(worker, backup_sql=Mock(side_effect=OSError("database failure"))):
+                with self.assertRaisesRegex(SystemExit, "BACKUP_DB"):
+                    run(params)
+            with patch.dict(worker, contains_mount=lambda *_args, **_kw: True):
+                with self.assertRaisesRegex(SystemExit, "BACKUP_MOUNT"):
+                    run(params)
+            (project / ".env").write_text("changed")
+            with self.assertRaisesRegex(SystemExit, "SITE_CHANGED"):
+                run(params)
+            self.assertEqual(len(list(folder.iterdir())), 7)
+
+    def test_archive_uses_linked_database_and_detected_fpm_configuration(self):
+        import tarfile
+        pool = worker["PHP_ROOT"] / "8.3/fpm/pool.d/shop.conf"
+        pool.parent.mkdir(parents=True)
+        pool.write_text("[shop]\nlisten = /run/php/php8.3.sock\n")
+        domains = ["shop.example.org"]
+        previous = None
+        for engine, client, suffix in (("mysql", "mysqldump", "sql"), ("postgres", "pg_dump", "dump")):
+            worker["save_link"](self.site, domains, dict(engine=engine, name="store"), previous)
+            previous = worker["linked_database"](self.site, domains)["revision"]
+            req = dict(action="backupPlan", path=str(self.site), revision=self.report()["revision"])
+            run = worker["web_project"]
+            plan = run(req)
+            self.assertEqual(plan["database"], engine + " · store")
+            self.assertIn(str(pool), plan["configs"])
+
+            def export(args, **kw):
+                self.assertEqual(args[0], client)
+                self.assertEqual(args[-1], "store")
+                kw["stdout"].write(b"dump")
+                return Mock(returncode=0)
+
+            with patch.object(worker["subprocess"], "run", side_effect=export) as call, \
+                 patch.object(worker["shutil"], "which", return_value=None):
+                out = run(dict(req, action="backup", parts=["config"], backupStamp=plan["stamp"]))
+                call.assert_not_called()
+                with tarfile.open(Path(plan["archives"]["path"]) / out["name"]) as file:
+                    self.assertIn("config" + str(pool), file.getnames())
+                    self.assertFalse(any(i.startswith("database/") for i in file.getnames()))
+                out = run(dict(req, action="backup", parts=["database"], backupStamp=plan["stamp"]))
+                call.assert_called_once()
+            with tarfile.open(Path(plan["archives"]["path"]) / out["name"]) as file:
+                self.assertEqual(file.extractfile("database/store." + suffix).read(), b"dump")
+                self.assertFalse(any(i.startswith("config/") for i in file.getnames()))
+
+    def test_archive_uses_the_discovered_document_root_outside_wizard_folders(self):
+        import json
+        import tarfile
+        base = self.site.parent.parent
+        homes = base / "home"
+        run = worker["web_project"]
+        with patch.dict(worker, HOMES=homes, contains_mount=lambda *_args, **_kw: False):
+            for root in (homes / "dev/web/shop.dev.example.org", homes / "dev/custom-project",
+                         base / "volume/sites/Мой проект"):
+                with self.subTest(root=root):
+                    root.mkdir(parents=True)
+                    (root / "index.php").write_text("home")
+                    (root / ".env").write_text("SECRET=private")
+                    (root.parent / "other-project").touch()
+                    self.site.write_text(f'server {{ server_name shop.example.org; set $base "{root}"; '
+                                         'root $base; location /assets/ { root /srv/assets; } }')
+                    report = self.report()
+                    self.assertEqual(report["summary"]["root"], str(root))
+                    self.assertFalse(worker["web_directory"](root))
+                    self.assertEqual(worker["folder_restriction"](root), "folder")
+                    req = dict(action="backupPlan", path=str(self.site), revision=report["revision"])
+                    plan = run(req)
+                    self.assertEqual(plan["root"], report["summary"]["root"])
+                    self.assertIsNone(plan["rootIssue"])
+                    result = run(dict(req, action="backup", parts=["files"], backupStamp=plan["stamp"],
+                                      root=str(root.parent)))
+                    with tarfile.open(Path(plan["archives"]["path"]) / result["name"]) as archive:
+                        self.assertEqual(archive.getnames(), ["files/index.php", "manifest.json"])
+                        self.assertEqual(json.load(archive.extractfile("manifest.json"))["root"], str(root))
+
+    def test_archive_checks_the_active_release_for_a_custom_document_root(self):
+        base = self.site.parent.parent / "apps/shop"
+        for name in ("v1", "v2"):
+            (base / "releases" / name / "public").mkdir(parents=True)
+        current = base / "current"
+        current.symlink_to("releases/v1")
+        self.site.write_text(f"server {{ server_name shop.example.org; root {current}/public; }}")
+        report = self.report()
+        run = worker["web_project"]
+        req = dict(action="backupPlan", path=str(self.site), revision=report["revision"])
+        plan = run(req)
+        self.assertEqual(plan["root"], str(base / "releases/v1"))
+        self.assertIsNone(worker["release_inventory"](worker["site_layout"](self.site.read_text())))
+        current.unlink()
+        current.symlink_to("releases/v2")
+        with self.assertRaisesRegex(SystemExit, "SITE_CHANGED"):
+            run(dict(req, action="backup", parts=["files"], backupStamp=plan["stamp"]))
+
+    def test_backup_rejects_broad_or_aliased_root(self):
+        base = self.site.parent.parent / "www"
+        base.mkdir()
+        (base / "link").symlink_to(self.site.parent)
+        homes = self.site.parent.parent / "home"
+        (homes / "dev/.ssh").mkdir(parents=True)
+        with patch.dict(worker, WWW=(base,), HOMES=homes):
+            for folder, issue in ((base, "protected"), (base / "link", "linkedRoot"), (Path("/"), "protected"),
+                                  (homes / "dev", "protected"), (homes / "dev/.ssh", "protected"),
+                                  (Path("/etc"), "protected"), (base / "missing", "missingRoot"),
+                                  (base / "../www", "protected"), (worker["VERSION_HOME"].parent, "protected")):
+                self.site.write_text("server { server_name shop.example.org; root " + str(folder) + "; }\n")
+                req = dict(action="backupPlan", path=str(self.site), revision=self.report()["revision"])
+                plan = worker["web_project"](req)
+                self.assertIsNone(plan["root"])
+                self.assertEqual(plan["rootIssue"], issue)
+                self.assertIn(str(self.site), plan["configs"])
+                with self.assertRaises(SystemExit):
+                    worker["web_project"](dict(req, action="backup", backupStamp=plan["stamp"], parts=["files"]))
+
+    def test_backup_explains_unresolved_and_unreadable_roots(self):
+        def plan(text):
+            self.site.write_text("server { server_name shop.example.org; " + text + " }")
+            return worker["web_project"](dict(action="backupPlan", path=str(self.site), revision=self.report()["revision"]))
+
+        for text in ("root /apps/$host;", "root /first; root /other;"):
+            self.assertEqual(plan(text)["rootIssue"], "noRoot")
+        project = self.site.parent.parent / "custom"
+        project.mkdir()
+        with patch.object(os, "access", return_value=False):
+            result = plan(f"root {project};")
+            self.assertIsNone(result["root"])
+            self.assertEqual(result["rootIssue"], "access")
+            self.assertEqual(result["configs"], [str(self.site)])
 
     def test_scoped_off_does_not_count_as_a_log(self):
         self.log.write_text('127.0.0.1 - - [10/Jun/2026:08:00:00 +0000] "GET / HTTP/1.1" 200 88 "-" "agent"\n')

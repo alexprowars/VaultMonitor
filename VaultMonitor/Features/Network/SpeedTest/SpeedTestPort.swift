@@ -25,7 +25,7 @@ enum SpeedTestPort: Equatable, Sendable {
         printf 'VM_IPERF_BIND %s\n' "$3"
         exec ss -H -ltnp 'sport = :\#(port)'
         """#
-        guard let output = try? await session.execute(command, timeout: 5) else { return .unavailable }
+        guard let output = try? await session.inspect(command, timeout: 5) else { return .unavailable }
         return parse(output, port: port)
     }
 

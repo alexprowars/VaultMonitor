@@ -11,7 +11,7 @@ struct PaletteView: View {
 
     var body: some View {
         @Bindable var vm = vm
-        let items = vm.entries(servers: servers, keys: keys, connected: model.session != nil)
+        let items = vm.entries(servers: servers, keys: keys, connected: model.session != nil, readOnly: model.session?.profile.readOnly == true)
         VStack(spacing: Spacing.control) {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(Palette.muted)

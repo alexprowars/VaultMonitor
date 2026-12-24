@@ -20,6 +20,9 @@ type hostPoint struct {
 	Devices                                    map[string]counters
 	Guests                                     []guestPoint
 	Metrics                                    []metric
+	Sensors                                    map[string]float64
+	Energy                                     map[string]energyCounter
+	Network                                    traffic
 }
 
 func readHost(proc string, now time.Time) (hostPoint, error) {
@@ -120,6 +123,8 @@ func openStore(path string, days int) (*store, error) {
             PRIMARY KEY (series,stamp)
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS metric_time ON metrics(stamp);
+        CREATE TABLE IF NOT EXISTS traffic (stamp INTEGER PRIMARY KEY, rx INTEGER NOT NULL, tx INTEGER NOT NULL, observed INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS sensors (stamp INTEGER NOT NULL, segment INTEGER NOT NULL, name TEXT NOT NULL, total REAL NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(stamp,name)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS legacy (id INTEGER PRIMARY KEY, until_ms INTEGER NOT NULL);
         INSERT OR IGNORE INTO legacy SELECT 1,COALESCE(MAX(sampled_ms),0) FROM host_samples;`)
 	if err == nil && schema == 0 {
@@ -147,6 +152,7 @@ func (s *store) append(p hostPoint) {
 	defer s.mu.Unlock()
 	p.Metrics = compute(&p, &s.previous, s.interval)
 	s.previous = p
+	p.Energy = nil
 	p.Devices = nil
 	p.Guests = nil
 	if len(s.pending) == capacity {
@@ -184,11 +190,19 @@ func (s *store) flush(now time.Time) error {
 	if err = saveMetrics(tx, s.pending); err != nil {
 		return err
 	}
+	if err = saveTelemetry(tx, s.pending); err != nil {
+		return err
+	}
 	cleanup := !now.Before(s.nextCleanup)
 	if cleanup {
 		cutoff := now.Add(-time.Duration(s.keepDays) * 24 * time.Hour).UnixMilli()
 		if _, err = tx.Exec("DELETE FROM host_samples WHERE sampled_ms < ?", cutoff); err != nil {
 			return err
+		}
+		for _, query := range []string{"DELETE FROM traffic WHERE stamp < ?", "DELETE FROM sensors WHERE stamp < ?"} {
+			if _, err = tx.Exec(query, cutoff); err != nil {
+				return err
+			}
 		}
 		if _, err = tx.Exec("DELETE FROM metrics WHERE stamp < ?", cutoff); err != nil {
 			return err

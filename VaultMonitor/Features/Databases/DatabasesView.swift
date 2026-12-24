@@ -9,6 +9,7 @@ struct DatabasesView: View {
     // while this form is visible, and ask before leaving it with unsent text.
     @State private var redisValue = ""
     @State private var sqlPassword = ""
+    @State private var settings = false
 
     var body: some View {
         let engine = Binding(get: { vm.engine }, set: { next in
@@ -27,6 +28,10 @@ struct DatabasesView: View {
                 if model.changing {
                     ProgressView().controlSize(.small)
                     Text(tr("Operation in progress…")).foregroundStyle(Palette.muted)
+                } else if vm.engine == 0 {
+                    Button { settings = true } label: {
+                        Label(tr("Server settings"), systemImage: "slider.horizontal.3")
+                    }.buttonStyle(ActionStyle()).disabled(vm.mysql.waitingForService)
                 }
             }
             RequiresSoftware(vm.engine == 2 ? .redis : vm.engine == 1 ? .postgres : .mysql) {
@@ -35,5 +40,8 @@ struct DatabasesView: View {
             }.id(vm.engine)
         }
         .confirmDiscard(navigation)
+        .sheet(isPresented: $settings) {
+            MySQLSettingsSheet(connection: connection)
+        }
     }
 }

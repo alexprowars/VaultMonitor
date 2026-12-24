@@ -131,6 +131,7 @@ func serve(ctx context.Context, cfg config, stateDir, runDir string) error {
 		if err != nil {
 			return err
 		}
+		point.readSensors("/sys")
 		point.Guests, info.VMStatus = collector.sample(ctx)
 		info.VMCount = len(point.Guests)
 		store.append(point)

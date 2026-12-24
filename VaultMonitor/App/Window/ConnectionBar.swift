@@ -56,7 +56,7 @@ struct ConnectionBar: View {
             if model.changing { ProgressView().controlSize(.small).help(tr("Operation in progress…")) }
             HStack(spacing: 0) {
                 inspectorToggle(compact: compact)
-                terminalToggle(compact: compact)
+                terminalToggle(compact: compact).disabled(model.session?.profile.readOnly == true)
             }
             .fixedSize().padding(LayoutMetrics.toolbarInset).toolbarSurface()
             connectionAction
@@ -79,6 +79,8 @@ struct ConnectionBar: View {
             if model.connector.connecting != nil {
                 ProgressView().controlSize(.small)
                 Text(tr("Connecting…"))
+            } else if model.session?.profile.readOnly == true {
+                Label(tr("Read only"), systemImage: "lock.fill").foregroundStyle(Palette.amber)
             } else {
                 StatusDot(color: model.session != nil ? Palette.green : Palette.muted)
                 Text(model.session == nil ? tr("Disconnected") : tr("Connected"))

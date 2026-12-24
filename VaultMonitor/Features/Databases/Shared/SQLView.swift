@@ -13,6 +13,7 @@ struct SQLView: View {
     @State private var navigation = DraftNavigation()
     private var dirty: Bool { vm.hasDraft || !password.isEmpty }
     private var users: Bool { vm.users }
+    private var offline: Bool { vm.rows.error != nil }
 
     var body: some View {
         VStack(spacing: Spacing.row) {
@@ -21,11 +22,12 @@ struct SQLView: View {
                           titles: [tr("Databases"), postgres ? tr("Roles") : tr("Users")])
             } trailing: {
                 SearchBox(query: $vm.query, hint: tr("Search")).frame(minWidth: 170, maxWidth: 225)
+                    .disabled(offline)
                 if vm.selected.isEmpty {
                     if vm.adding {
                         DraftCancel(dirty: dirty, onCancel: reset).fixedSize()
                     } else {
-                        CreateButton(tr("Create")) { vm.adding = true }
+                        CreateButton(tr("Create")) { vm.adding = true }.disabled(offline)
                     }
                 }
             }
@@ -38,18 +40,27 @@ struct SQLView: View {
                     Spacer()
                 }
             } else if vm.adding { form }
-            else {
-                Text(postgres ? tr("Uses psql and the PostgreSQL connection settings of the SSH user.") : tr("Uses the MySQL or MariaDB client and credentials configured for the SSH user."))
-                    .font(.detailText).foregroundStyle(Palette.muted).frame(maxWidth: .infinity, alignment: .leading)
+            else if !offline {
+                HStack(spacing: Spacing.control) {
+                    if vm.rows.value != nil {
+                        StateLabel(.init(tr("Connected"), .active)).font(.detailLabel)
+                    }
+                    Text(postgres ? tr("Uses psql and the PostgreSQL connection settings of the SSH user.") : tr("Uses the MySQL or MariaDB client and credentials configured for the SSH user."))
+                        .font(.detailText).foregroundStyle(Palette.muted)
+                }.frame(maxWidth: .infinity, alignment: .leading)
             }
-            let filtered = vm.filtered
-            let grid = recordGrid
-            RecordList(rows: filtered, error: vm.rows.error, loading: vm.rows.loading,
-                       filtered: !vm.query.isEmpty, header: { grid.header }) { row in
-                record(row, grid: grid)
-            }.task(id: "\(vm.section)·\(vm.selected)·\(model.refreshID)") {
-                await vm.load(on: connection, revision: model.refreshID)
+            if let message = vm.rows.error {
+                DatabaseFailureView(monitor: vm, connection: connection, message: message)
+            } else {
+                let grid = recordGrid
+                RecordList(rows: vm.filtered, error: vm.rows.error, loading: vm.rows.loading,
+                           filtered: !vm.query.isEmpty, header: { grid.header }) { row in
+                    record(row, grid: grid)
+                }
             }
+        }
+        .task(id: "\(vm.section)·\(vm.selected)·\(model.refreshID)·\(Localization.shared.selection.resolved.id)") {
+            await vm.monitorListing(on: connection, revision: model.refreshID)
         }
         .sheet(item: $dump) { DatabaseDumps(target: $0, connection: connection) }
         .sheet(item: $permissions) { SQLAccessSheet(connection: connection, postgres: postgres, account: $0) }
@@ -93,7 +104,7 @@ struct SQLView: View {
                         password = ""
                     } catch let invalid as SQLIssue { problem = invalid }
                     catch { model.error = error.localizedDescription }
-                }.fieldControl().disabled(model.changing || (vm.reenterPassword && password.isEmpty))
+                }.fieldControl().disabled(offline || model.changing || (vm.reenterPassword && password.isEmpty))
             }
             if vm.reenterPassword && password.isEmpty && pending == nil {
                 Text(tr("Re-enter the password to retry.")).font(.detailText).foregroundStyle(Palette.muted)

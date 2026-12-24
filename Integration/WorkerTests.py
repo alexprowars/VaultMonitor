@@ -215,13 +215,91 @@ class DockerToolTests(unittest.TestCase):
         self.assertEqual(self.worker['archive_view'](data,'/etc/example.conf',True),'abc')
 
 
+class MySQLSettingsTests(unittest.TestCase):
+    def setUp(self):
+        self.worker = {"__name__": "offline"}
+        for name in ("History/Scripts/ConfigStore", "History/Scripts/ConfigFiles",
+                     "Databases/Scripts/MySQLSettings", "History/Scripts/ConfigTool"):
+            exec(compile((ROOT / (name + ".py")).read_text(), name, "exec"), self.worker)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        self.file = root / "mysql.conf.d/custom.cnf"
+        self.file.parent.mkdir()
+        (root / "mysql.cnf").write_text(f"!includedir {root}/conf.d/\n!includedir {self.file.parent}/\n")
+        (root / "my.cnf").symlink_to("mysql.cnf")
+        self.old = (b"[mysqld]\r\ncharacter-set-server=utf8mb4\r\ncollation-server=utf8mb4_unicode_ci\r\n"
+                    b"sql-mode = \r\ninnodb_file_per_table\r\ntmp-table-size = 64M # limit\r\n"
+                    b"skip-log-bin\r\n[client]\r\npassword=private-value\r\nsocket=/run/mysql.sock")
+        self.file.write_bytes(self.old)
+        self.file.chmod(0o640)
+        self.live = dict(version="8.4", character_set_server="utf8mb4", collation_server="utf8mb4_bin",
+                         sql_mode="ONLY_FULL_GROUP_BY", innodb_file_per_table="OFF", slow_query_log="OFF",
+                         innodb_buffer_pool_size="134217728", tmp_table_size="1000000", max_connections="151",
+                         long_query_time="10.000000")
+        self.worker.update(MYSQL_ROOT=root, VERSION_HOME=root / "history", mysql_validate=Mock(),
+                           mysql_server=lambda: ("mysql", self.live, {"utf8mb4": ["utf8mb4_bin", "utf8mb4_unicode_ci"]}))
+        self.request = self.worker["configuration_request"]
+        self.info = self.request(dict(action="mysqlSettings"))
+
+    def save(self, **changes):
+        self.request(dict(action="mysqlSave", revision=self.info["revision"], changes=changes))
+
+    def test_selective_edit_and_history(self):
+        self.assertNotIn("private-value", json.dumps(self.info))
+        self.assertEqual(self.info["values"]["innodb_file_per_table"], "ON")
+        self.assertEqual(self.info["values"]["sql_mode"], "")
+        self.assertEqual(self.info["values"]["tmp_table_size"], "67108864")
+        self.assertEqual(self.info["values"]["max_connections"], "151")
+        self.save(sql_mode=None, tmp_table_size="134217728", max_connections="300")
+        expected = self.old.replace(b"sql-mode = \r\n", b"").replace(b"64M", b"128M")
+        self.assertEqual(self.file.read_bytes(), expected.replace(b"[mysqld]\r\n", b"[mysqld]\r\nmax_connections = 300\r\n"))
+        self.assertEqual(self.file.stat().st_mode & 0o777, 0o640)
+        version, = self.request(dict(action="list"))
+        preview = self.request(dict(action="preview", id=version["id"], path=str(self.file)))
+        self.assertEqual(preview["text"].encode(), self.old)
+
+    def test_reject_unsafe_stale_and_conflicting_settings(self):
+        for changes in ({"datadir": "/other"}, {"max_connections": "12\nskip-log-bin"},
+                        {"sql_mode": "STRICT_TRANS_TABLES';"}, {"slow_query_log": None},
+                        {"collation_server": "latin1_bin"}, {"character_set_server": "fake"},
+                        {"long_query_time": "-1"}, {"innodb_buffer_pool_size": "0"}):
+            with self.assertRaisesRegex(SystemExit, "MYSQL_VALUE"):
+                self.save(**changes)
+        self.assertEqual(self.file.read_bytes(), self.old)
+        self.live["max_connections"] = "212"
+        with self.assertRaisesRegex(SystemExit, "CHANGED"):
+            self.save(max_connections="333")
+        self.live["max_connections"] = "151"
+        self.file.write_bytes(self.old + b"\n# other edit")
+        with self.assertRaisesRegex(SystemExit, "CHANGED"):
+            self.save(max_connections="333")
+        self.file.write_bytes(self.old + b"\n[mysqld]\nsql_mode=ANSI\n")
+        with self.assertRaisesRegex(SystemExit, "MYSQL_CONFLICT"):
+            self.request(dict(action="mysqlSettings"))
+        self.worker["mysql_validate"].assert_not_called()
+
+    def test_reject_link_and_rollback_on_validation_failure(self):
+        self.worker["mysql_validate"].side_effect = SystemExit("VM_CONFIG_MYSQL_CHECK")
+        with self.assertRaisesRegex(SystemExit, "MYSQL_CHECK"):
+            self.save(innodb_file_per_table="OFF")
+        self.assertEqual(self.file.read_bytes(), self.old)
+        self.assertFalse(self.request(dict(action="list")))
+        self.file.rename(self.file.with_suffix(".original"))
+        self.file.symlink_to(self.file.with_suffix(".original"))
+        with self.assertRaises(SystemExit):
+            self.save(innodb_file_per_table="OFF")
+        self.assertEqual(self.file.read_bytes(), self.old)
+
+
 class DumpTests(unittest.TestCase):
     def setUp(self):
         self.worker = {'__name__':'offline'}
         exec(compile((ROOT/'Databases/Scripts/DatabaseTool.py').read_text(),'DatabaseTool.py','exec'),self.worker)
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
-        self.worker['location']=lambda:self.root
+        self.location = self.worker['location']
+        self.worker['location'] = lambda create=True: self.root
         self.actions = []
         self.original_umask = os.umask(0o077)
         def transfer(engine,target,stream,restore):
@@ -238,6 +316,13 @@ class DumpTests(unittest.TestCase):
 
     def run_action(self,action,**kw):
         return self.worker['main'](dict(action=action,engine='postgres',target='projects',**kw))
+
+    def test_list_does_not_create_dump_folder(self):
+        with patch.object(Path, 'home', return_value=self.root), patch.dict(self.worker, location=self.location):
+            listing = json.loads(self.run_action('list'))
+            self.assertEqual(listing['files'], [])
+            self.assertFalse(Path(listing['path']).exists())
+            self.assertFalse((self.root / '.local').exists())
 
     def test_backup_before_restore(self):
         file=Path(self.run_action('dump'))

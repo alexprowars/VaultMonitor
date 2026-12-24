@@ -68,14 +68,14 @@ private struct AgentPanel: View {
                 Hairline()
                 if status.installed {
                     details(status, release)
-                    controls(status).disabled(busy || !status.canManage)
+                    controls(status).disabled(session.profile.readOnly || busy || !status.canManage)
                 } else {
                     Text(tr("Keep CPU, memory, disk and network history for the host and VMs. Live SSH monitoring works without the agent."))
                         .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
                     SettingsRow {
                         Text(release.version + " · " + status.arch.uppercased()).foregroundStyle(Palette.muted)
                     } control: {
-                        button(.install, primary: true).disabled(busy || !status.canManage)
+                        button(.install, primary: true).disabled(session.profile.readOnly || busy || !status.canManage)
                     }
                 }
             } else {
@@ -94,9 +94,9 @@ private struct AgentPanel: View {
             SettingsLabel(title: "v" + status.version + " · " + status.arch.uppercased(),
                           detail: status.enabled ? tr("Autostart on") : tr("Autostart off"))
         } control: {
-            button(.configure).disabled(busy || !status.canManage)
+            button(.configure).disabled(session.profile.readOnly || busy || !status.canManage)
             if release.canUpdate(status) {
-                button(.update, primary: true).disabled(busy || !status.canManage)
+                button(.update, primary: true).disabled(session.profile.readOnly || busy || !status.canManage)
             }
         }
         if let health = status.health {

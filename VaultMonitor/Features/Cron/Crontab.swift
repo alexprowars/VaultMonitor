@@ -47,7 +47,7 @@ struct Crontab: Sendable {
     var jobs: [CronJob] { lines.enumerated().compactMap { CronJob.parse($0.element, index: $0.offset) } }
 
     static func read(on connection: SSHSession) async throws -> Self {
-        do { return Self(text: try await connection.execute("LC_ALL=C crontab -l")) }
+        do { return Self(text: try await connection.inspect("LC_ALL=C crontab -l")) }
         catch let failure as Failure where failure.message.hasPrefix("no crontab for ") { return Self(text: "") }
     }
 

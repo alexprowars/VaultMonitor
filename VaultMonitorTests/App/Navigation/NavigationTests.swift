@@ -65,5 +65,10 @@ final class NavigationTests: XCTestCase {
         let icon = try XCTUnwrap(MenuMetrics.icon(nil))
         XCTAssertTrue(icon.isTemplate)
         XCTAssertGreaterThan(icon.size.width, 0)
+        let data = "MemTotal 100\nSwapTotal 0\nSwapFree 0\ndisk 10 5\nnet 10 10\n"
+        let low = try Reading(data + "MemAvailable 91\nuptime 5\ncpu 100 50")
+        let high = try Reading(data + "MemAvailable 0\nuptime 6\ncpu 200 50", previous: low)
+        XCTAssertEqual(MenuMetrics.icon(low)?.size, icon.size)
+        XCTAssertEqual(MenuMetrics.icon(high)?.size, icon.size)
     }
 }

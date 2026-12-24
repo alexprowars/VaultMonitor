@@ -8,9 +8,12 @@ class Problem(Exception):
 
 formats = {'mysql':'.sql', 'postgres':'.dump', 'redis':'.vmredis'}
 
-def location():
+def location(create=True):
     folder = Path.home()/'.local'/'share'/'vaultmonitor'/'dumps'
-    folder.mkdir(mode=0o700,parents=True,exist_ok=True)
+    if create:
+        folder.mkdir(mode=0o700,parents=True,exist_ok=True)
+    elif not os.path.lexists(folder):
+        return folder
     st = folder.lstat()
     if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid() or st.st_mode & 0o077:
         raise Problem('The dump directory must be private and owned by the SSH user (0700)')
@@ -230,8 +233,10 @@ def main(req):
         return redis_metadata(req)
     if engine=='redis' and action in ('accounts','rule'):
         return redis_acl(req)
-    folder = location()
+    folder = location(create=action!='list')
     if action=='list':
+        if not folder.exists():
+            return json.dumps(dict(path=str(folder),files=[]))
         rows = [info(p,p.lstat()) for p in folder.iterdir() if p.name.endswith(formats[engine])]
         return json.dumps(dict(path=str(folder),files=sorted(filter(None,rows),key=lambda r:r['modified'],reverse=True)))
     if action=='dump':

@@ -41,7 +41,7 @@ final class DocumentDraft: Identifiable {
         }
     }
 
-    func save(on connection: SSHSession, onSaved: @escaping @MainActor () -> Void) {
+    func save(on connection: SSHSession, access: AppLock, onSaved: @escaping @MainActor () -> Void) {
         guard !saving else { return }
         let session = document.remote ? connection : nil
         let path = document.path, previous = document.isNew ? nil : document.original, current = text
@@ -50,6 +50,11 @@ final class DocumentDraft: Identifiable {
         Task {
             defer { saving = false }
             do {
+                if let session {
+                    try session.requireWrite()
+                    try await access.verifyChange(tr("Save") + " · " + path)
+                    guard text == current, session.connected else { throw CancellationError() }
+                }
                 if let check {
                     try await ConfigRequest.write(document, text: current, check: check, version: version).run(on: connection)
                 } else {

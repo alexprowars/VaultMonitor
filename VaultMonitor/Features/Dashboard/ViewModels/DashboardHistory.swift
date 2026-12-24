@@ -16,7 +16,7 @@ extension Feed where Value == [Reading] {
 
     func monitor(on connection: SSHSession, every interval: Int) async {
         await poll(every: interval) {
-            let text = try await connection.execute(Debian.snapshot)
+            let text = try await connection.inspect(Debian.snapshot)
             let sample = try Reading(text, previous: value?.last)
             try Task.checkCancellation()
             return Self.window(value ?? [], adding: sample)

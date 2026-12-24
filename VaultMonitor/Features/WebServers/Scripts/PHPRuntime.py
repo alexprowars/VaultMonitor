@@ -8,7 +8,7 @@ SOCKET_NAME = re.compile(r"/[a-zA-Z0-9_./-]+")
 POOL_NAME = re.compile(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*")
 
 
-def php_targets(version=None):
+def php_targets(version=None, *, with_path=False):
     targets = []
     directories = [PHP_ROOT / version] if version else sorted(PHP_ROOT.glob("*"), reverse=True)
     for install in directories:
@@ -40,6 +40,8 @@ def php_targets(version=None):
                 else:
                     continue
                 targets.append(dict(version=install.name, name=pool, endpoint=endpoint, live=live))
+                if with_path:
+                    targets[-1]["path"] = file
     # A pool with repeated listen directives is ambiguous. Never let a stale
     # or duplicated target appear as an independent selection in the UI.
     keys = [(row["version"], row["name"]) for row in targets]

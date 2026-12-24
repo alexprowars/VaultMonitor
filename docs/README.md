@@ -10,6 +10,7 @@ Start with [Servers](servers/README.md). Each guide links to its other language 
 | --- | --- |
 | [Servers and SSH keys](servers/README.md) — Installation, updates, first connection | [Серверы и SSH-ключи](servers/README.ru.md) — Установка, обновления, первое подключение |
 | [Overview](overview/README.md) — Host charts and historical metrics | [Обзор](overview/README.ru.md) — Графики хоста и история метрик |
+| [Hardware and Problem Center](hardware/README.md) — Sensors, devices and checks | [Оборудование и Центр проблем](hardware/README.ru.md) — Датчики, устройства и проверки |
 | [Processes](processes/README.md) — Process tree, CPU and memory | [Процессы](processes/README.ru.md) — Дерево процессов, CPU и память |
 | [Services](services/README.md) — systemd, Supervisor and startup | [Службы](services/README.ru.md) — systemd, Supervisor и автозапуск |
 | [Docker](docker/README.md) — Containers, Compose, images and volumes | [Docker](docker/README.ru.md) — Контейнеры, Compose, образы и тома |

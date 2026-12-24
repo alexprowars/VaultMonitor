@@ -71,6 +71,7 @@ struct ServerList: View {
                     VStack(alignment: .leading, spacing: Spacing.tight) {
                         HStack(spacing: Spacing.small) {
                             Text(server.name).font(.rowTitle).help(server.name)
+                            if server.readOnly { Image(systemName: "lock").help(tr("Read-only connection")) }
                             if live { StatusDot(color: Palette.green).accessibilityLabel(tr("Connected")) }
                         }
                         Text(server.address).font(.codeDetail).foregroundStyle(Palette.muted)

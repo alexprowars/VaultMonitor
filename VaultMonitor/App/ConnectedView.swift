@@ -3,6 +3,7 @@ import SwiftUI
 struct ConnectedView: View {
     let connection: SSHSession
     @Environment(Workspace.self) private var model
+    @AppStorage(WidgetPublisher.key) private var publishWidgets = false
     @AppStorage(Preferences.refreshKey) private var refreshSeconds = Preferences.defaultInterval
     private var needsStats: Bool {
         guard !model.sections.checkingSoftware, model.sections.inventory?.missing(.docker) != true else { return false }
@@ -18,9 +19,12 @@ struct ConnectedView: View {
             switch model.page {
             case .dashboard: DashboardView(connection: connection, vm: model.sections.dashboard)
             case .services: ServicesView(connection: connection, uptime: history.latest?.uptime, vm: model.sections.services)
+            case .hardware: HardwareView(connection: connection)
+            case .problems: ProblemCenter(connection: connection)
             case .servers: ServersView(vm: model.servers)
             case .processes: ProcessesView(connection: connection, vm: model.sections.processes)
-            case .terminal: EmptyView() // The shared terminal fills the workspace.
+            case .terminal:
+                if connection.profile.readOnly { Text(tr("This connection is read only.")) }
             case .packages: PackagesView(connection: connection, vm: model.sections.packages)
             case .docker: RequiresSoftware(.docker) { DockerView(connection: connection, docker: model.sections.docker) }
             case .vm: VMView(connection: connection, vm: model.sections.vm)
@@ -49,6 +53,12 @@ struct ConnectedView: View {
                 model.files.refresh()
                 if draft.check != nil { model.refreshID = UUID() }
             }
+        }
+        .onChange(of: publishWidgets ? history.latest?.date : nil, initial: true) {
+            guard model.session === connection else { return }
+            if publishWidgets, !model.access.locked, let reading = history.latest {
+                model.widgets.publish(ServerSnapshot(server: connection.server.name, sample: reading), readings: history.value ?? [])
+            } else { model.widgets.clear() }
         }
         .modifier(PackageExecutionSheet(connection: connection))
         .onChange(of: model.pendingChange?.isAvailable()) {

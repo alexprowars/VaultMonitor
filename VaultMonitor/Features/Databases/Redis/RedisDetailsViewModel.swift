@@ -14,7 +14,7 @@ final class RedisDetailsViewModel {
 
     func describe(_ key: RedisKey, db: Int, on connection: SSHSession) async {
         func request(_ command: String) async throws -> String {
-            try await connection.execute(Redis.client(db) + " --raw -x " + command, input: Data(key.name.utf8))
+            try await connection.inspect(Redis.client(db) + " --raw -x " + command, input: Data(key.name.utf8))
                 .trimmingCharacters(in: .whitespacesAndNewlines)
         }
         do {
@@ -31,7 +31,7 @@ final class RedisDetailsViewModel {
     func loadValue(_ key: RedisKey, db: Int, on connection: SSHSession) async {
         guard reveal else { return }
         do {
-            let data = try await connection.execute(Redis.client(db) + " --json -x GET", input: Data(key.name.utf8))
+            let data = try await connection.inspect(Redis.client(db) + " --json -x GET", input: Data(key.name.utf8))
             try Task.checkCancellation()
             value = try JSONDecoder().decode(String.self, from: Data(data.utf8))
         } catch { if !Task.isCancelled { self.error = error.localizedDescription } }

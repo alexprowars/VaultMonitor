@@ -137,7 +137,7 @@ struct VMView: View {
         }
     }
 
-    var blocked: Bool { model.changing || vm.diskBusy || vm.feed.value?.writable != true || vm.feed.error != nil }
+    var blocked: Bool { connection.profile.readOnly || model.changing || vm.diskBusy || vm.feed.value?.writable != true || vm.feed.error != nil }
 
     func submit(_ request: VMRequest) {
         model.propose { try vm.rowChange(request) }

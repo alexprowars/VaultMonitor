@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 
 struct DocumentEditor: View {
+    @Environment(Workspace.self) private var model
     @Bindable var edit: DocumentDraft
     let connection: SSHSession
     let onSaved: @MainActor () -> Void
@@ -18,7 +19,7 @@ struct DocumentEditor: View {
             Hairline()
             Group {
                 if let review = edit.review { difference(review) }
-                else { CodeText(text: $edit.text, nginx: document.path.contains("/nginx/")).disabled(edit.saving) }
+                else { CodeText(text: $edit.text, nginx: document.path.contains("/nginx/")).disabled(edit.saving || (document.remote && connection.profile.readOnly)) }
             }.panel(Palette.field, radius: 8).clipShape(RoundedRectangle(cornerRadius: 8))
             if let error = edit.error { Notice(text: error).lineLimit(4).textSelection(.enabled) }
             if let check = edit.check { Text(check.note).foregroundStyle(Palette.muted) }
@@ -27,7 +28,9 @@ struct DocumentEditor: View {
                 DraftCancel(dirty: edit.dirty && edit.version == nil)
                 Spacer()
                 if edit.saving { ProgressView().controlSize(.small) }
-                if edit.version != nil {
+                if document.remote && connection.profile.readOnly {
+                    Label(tr("Read only"), systemImage: "lock")
+                } else if edit.version != nil {
                     Button(tr("Restore version")) { restore = true }.buttonStyle(ActionStyle(primary: true))
                 } else {
                     if case .compose = edit.check {
@@ -37,7 +40,7 @@ struct DocumentEditor: View {
                     if edit.review != nil { Button(tr("Edit")) { edit.review = nil }.buttonStyle(ActionStyle()) }
                     Button(edit.review == nil ? tr("Review changes") : tr("Save")) {
                         if edit.review == nil { edit.reviewChanges() }
-                        else { edit.save(on: connection, onSaved: onSaved) }
+                        else { edit.save(on: connection, access: model.access, onSaved: onSaved) }
                     }.buttonStyle(ActionStyle(primary: true)).disabled(!edit.dirty).keyboardShortcut("s")
                 }
             }.disabled(edit.saving)
@@ -46,7 +49,7 @@ struct DocumentEditor: View {
         .interactiveDismissDisabled((edit.dirty && edit.version == nil) || edit.saving)
         .alert(tr("Restore this configuration?"), isPresented: $restore) {
             Button(tr("Cancel"), role: .cancel) {}
-            Button(tr("Restore version"), role: .destructive) { edit.save(on: connection, onSaved: onSaved) }
+            Button(tr("Restore version"), role: .destructive) { edit.save(on: connection, access: model.access, onSaved: onSaved) }
         } message: {
             Text(connection.server.name + " · " + document.path + "\n" + tr("VaultMonitor will save the current file, test the restored version and roll back on failure."))
         }

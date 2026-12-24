@@ -92,9 +92,12 @@ type chartPoint struct {
 	Values  [dimensions]*float64 `json:"values"`
 }
 type historyResult struct {
-	Now    int64        `json:"now"`
-	Step   int64        `json:"step"`
-	Points []chartPoint `json:"points"`
+	Traffic   *traffic      `json:"traffic,omitempty"`
+	Sensors   []sensorTrace `json:"sensors,omitempty"`
+	Truncated bool          `json:"truncated,omitempty"`
+	Now       int64         `json:"now"`
+	Step      int64         `json:"step"`
+	Points    []chartPoint  `json:"points"`
 }
 
 // Capture the WAL snapshot and the pending points under the same lock.
@@ -180,7 +183,10 @@ func (s *store) history(ctx context.Context, r historyRequest, now time.Time) (h
 			result.Points = append(result.Points, chartPoint{b.stamp, b.segment, b.mean()})
 		}
 	}
-	return result, nil
+	if r.Series == "host" {
+		err = result.telemetry(ctx, tx, start, points)
+	}
+	return result, err
 }
 
 // Version 1.0 stored only raw host CPU and RAM. Read those rows in place

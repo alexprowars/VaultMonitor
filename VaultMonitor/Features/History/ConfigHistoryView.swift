@@ -13,7 +13,7 @@ struct ConfigHistoryView: View {
                 if vm.opening { ProgressView().controlSize(.small) }
                 SearchBox(query: $vm.query, hint: tr("Search")).frame(maxWidth: 250)
             }
-            Text(tr("Previous versions of Nginx, PHP, Samba and Compose files are saved on this server for your SSH account. Separate .env files are excluded."))
+            Text(tr("Previous versions of Nginx, PHP, MySQL, MariaDB, Samba and Compose files are saved on this server for your SSH account. Separate .env files are excluded."))
                 .foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             let grid = RecordGrid.fileHistory(actionsWidth: LayoutMetrics.rowActionSize)
             RecordList(rows: vm.visible, error: vm.versions.error, loading: vm.versions.loading,

@@ -57,14 +57,14 @@ struct SQLPermissions {
             FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace, LATERAL aclexplode(c.relacl) p
             WHERE n.nspname='public' AND p.grantee=(SELECT oid FROM pg_roles WHERE rolname='\(account.name)') ORDER BY 1,2;
             """
-            return try await (session.execute(Postgres.client(database), input: Data(sql.utf8)), false)
+            return try await (session.inspect(Postgres.client(database), input: Data(sql.utf8)), false)
         }
         let sql = """
         SHOW GLOBAL VARIABLES LIKE 'partial_revokes';
         SELECT TABLE_SCHEMA, PRIVILEGE_TYPE FROM information_schema.SCHEMA_PRIVILEGES
         WHERE GRANTEE=CONCAT(QUOTE('\(account.name)'),'@',QUOTE('\(account.host)')) ORDER BY 1,2;
         """
-        let data = try await session.execute(Database.client, input: Data(sql.utf8))
+        let data = try await session.inspect(Database.client, input: Data(sql.utf8))
         let lines = data.components(separatedBy: "\n")
         let current = lines.filter { $0.replacingOccurrences(of: "\\_", with: "_").hasPrefix(database + "\t") }
         return (current.joined(separator: "\n"), lines.contains("partial_revokes\tON"))

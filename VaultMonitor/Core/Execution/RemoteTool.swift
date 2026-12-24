@@ -4,6 +4,7 @@ import Foundation
 enum RemoteTool {
     enum Script: String, CaseIterable, Sendable {
         case agent = "AgentTool"
+        case hardware = "HardwareTool"
         case vm = "VMTool"
         case vmImport = "VMImport"
         case iso = "VMISO"
@@ -22,16 +23,45 @@ enum RemoteTool {
         case sambaStatus = "SambaStatus"
         case supervisor = "SupervisorTool"
 
+        // Actions are scoped to a compiled-in worker. Unknown actions and all
+        // streaming jobs fail closed on a read-only connection.
+        func permitsRead(_ data: Data) -> Bool {
+            let header = self == .agent ? Data(data.prefix { $0 != 10 }) : data
+            guard let object = try? JSONSerialization.jsonObject(with: header) as? [String: Any] else { return false }
+            let key = [.vm, .iso, .vmImport].contains(self) ? "op" : "action"
+            guard let action = object[key] as? String else { return false }
+            let allowed: [String] = switch self {
+            case .hardware: ["inventory"]
+            case .agent: ["status", "history"]
+            case .vm: ["inventory", "addresses", "guestInfo", "agentInfo", "screen", "diskInfo", "sshInfo"]
+            case .vmImport: ["list"]
+            case .iso: ["catalog"]
+            case .config: ["list", "preview", "projects", "mysqlSettings"]
+            case .web: ["sites", "report", "targets", "catalog", "backupPlan"]
+            case .fpm: ["list"]
+            case .opcache: ["targets"]
+            case .docker: ["scan", "resources", "read", "list"]
+            case .database: ["metadata", "accounts", "list"]
+            case .repository: ["repositories"]
+            case .partition: ["units"]
+            case .samba: ["inventory", "usage", "backups", "bin", "acl", "check"]
+            case .sambaStatus: ["connections"]
+            case .supervisor: ["logs", "list"]
+            default: []
+            }
+            return allowed.contains(action)
+        }
+
         var resources: [String] {
             switch self {
             case .vm: ["VMCore", "VMStorage", "VMTuning", "VMDomains", "VMBackups", "VMTemplates", "VMDisk", "VMShares", "VMUSB", "VMPCI", rawValue]
             case .iso: ["VMCore", "VMStorage", rawValue]
             case .vmImport: ["VMCore", "VMStorage", "VMDomains", "VMDisk", "VMExport", "VMArchive", rawValue]
             case .certificate: ["Certbot", rawValue]
-            case .web: ["ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", rawValue]
+            case .web: ["ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", "SiteBackup", rawValue]
             case .opcache: ["PHPRuntime", rawValue]
             case .supervisor: ["ConfigStore", "SupervisorRuntime", rawValue]
-            case .config: ["ConfigStore", "ConfigFiles", rawValue]
+            case .config: ["ConfigStore", "ConfigFiles", "MySQLSettings", rawValue]
             case .fpm, .samba: ["ConfigStore", rawValue]
             case .container, .docker: ["DockerEngine", rawValue]
             default: [rawValue]
@@ -46,10 +76,12 @@ enum RemoteTool {
     /// Keep ControlMaster requests small. The program and its JSON request share
     /// stdin. Reading the exact UTF-8 byte count leaves JSON in the same buffer.
     struct Python: Sendable {
+        let script: Script
         let command: String
         let source: Data
 
         fileprivate init(_ script: Script, code: String) {
+            self.script = script
             source = Data(code.utf8)
             let loader = """
             import sys
@@ -80,7 +112,8 @@ enum RemoteTool {
 
 extension SSHSession {
     func execute(_ tool: RemoteTool.Python, timeout: TimeInterval = 20, input: Data) async throws -> String {
-        try await execute(tool.command, timeout: timeout, input: tool.input(input))
+        if profile.readOnly && !tool.script.permitsRead(input) { try requireWrite() }
+        return try await inspect(tool.command, timeout: timeout, input: tool.input(input))
     }
 }
 
@@ -94,6 +127,7 @@ extension RemoteTool.Script {
             let pump = Task {
                 do {
                     try Task.checkCancellation()
+                    try session.requireWrite()
                     let tool = try RemoteTool.python(self)
                     var body = try JSONEncoder().encode(request)
                     body.append(10)

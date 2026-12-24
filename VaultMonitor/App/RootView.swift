@@ -25,9 +25,8 @@ struct RootView: View {
             if !model.access.locked { item?.run(model) }
         }) { PaletteView() }
         .sheet(item: $model.utility) { action in
-            if let connection = model.session {
-                if action == .hardware { HardwareView(connection: connection) }
-                else { PowerView(connection: connection, action: action) }
+            if let connection = model.session, action.powerCommand != nil {
+                PowerView(connection: connection, action: action)
             }
         }
         .sheet(item: $model.editor) { ServerEditor(server: $0) }

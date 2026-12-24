@@ -11,6 +11,8 @@ struct ConfigVersion: Decodable, Identifiable, Sendable {
         case "cli": "PHP CLI"
         case "fpm": "PHP-FPM"
         case "compose": "Docker Compose"
+        case "mysql": "MySQL"
+        case "mariadb": "MariaDB"
         default: kind.capitalized
         }
     }
@@ -26,6 +28,11 @@ struct ConfigVersion: Decodable, Identifiable, Sendable {
         if let source = preview.project, kind == "compose" {
             _ = try source.project.prefix
             check = .compose(source.project)
+        } else if ["mysql", "mariadb"].contains(kind),
+                  ["/etc/mysql/\(kind).conf.d/", "/etc/mysql/conf.d/"].contains(where: {
+                      path == $0 + "custom.cnf" || path == $0 + "z-vaultmonitor.cnf"
+                  }) {
+            check = kind == "mysql" ? .mysql : .mariadb
         } else if let known = ConfigurationCheck.inferred(path) { check = known }
         else { throw Failure(tr("Invalid path.")) }
         guard preview.kind == kind, check.kind == kind else { throw Failure(tr("Invalid path.")) }
