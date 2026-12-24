@@ -28,7 +28,8 @@ Xcode включает локальный [noVNC](https://github.com/novnc/noVNC
 
 | Команда | Что проверяет |
 | --- | --- |
-| `make test` | Набор тестов macOS в Xcode |
+| `make test` или **⌘U** в Xcode | Фоновые тесты macOS. VaultMonitor не открывает главное окно и не перехватывает фокус |
+| `make test-ui` | Полный набор тестов macOS, включая проверки главного окна, системных меню и окон VNC. Эти проверки могут переключать фокус |
 | `(cd Agent && go test ./... && go vet ./...)` | Сборщик метрик и SQLite |
 | `python3 -I Integration/SiteReportTests.py` | Отчёты и выборочное резервное копирование сайтов |
 | `python3 -I Integration/HardwareTests.py` | Сведения об оборудовании и датчики Linux на тестовых данных |

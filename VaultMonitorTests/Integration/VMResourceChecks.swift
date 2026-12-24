@@ -11,17 +11,17 @@ extension ConnectionTests {
         defer { Localization.shared.select(previous) }
 
         func check<V: View>(_ view: V, _ name: String, _ width: CGFloat, _ height: CGFloat,
-                            ready: @escaping @MainActor () -> Bool) async throws {
+                            ready: (@MainActor () -> Bool)? = nil) async throws {
             let frame = NSRect(x: 0, y: 0, width: width, height: height)
             let content = view.environment(workspace).modifier(AppTheme())
             let controller = NSHostingController(rootView: content)
             let host = controller.view
-            let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+            let window = TestWindow(size: frame.size)
             window.contentView = host
-            defer { window.contentView = nil }
+            defer { window.detach() }
             host.layoutSubtreeIfNeeded()
-            try await waitUntil(name, ready)
-            try await Task.sleep(for: .milliseconds(150))
+            if let ready { try await waitUntil(name, ready) }
+            await Task.yield()
             host.layoutSubtreeIfNeeded()
             // Propose the real viewport so ViewThatFits can select compact controls.
             let size = controller.sizeThatFits(in: frame.size)
@@ -46,7 +46,7 @@ extension ConnectionTests {
             vm.selected = guest.id
             let account = VMSSHProfile(user: "alex", keyID: UUID(), encrypted: true)
             let confirm = VMGuestServiceSheet(connection: connection, guest: guest, service: .install, profile: account)
-            try await check(confirm, "agent-install", 520, 470) { true }
+            try await check(confirm, "agent-install", 520, 470)
             var cloud = VMRequest(.create)
             cloud.mode = "cloud"
             cloud.installGuestAgent = true
@@ -54,6 +54,7 @@ extension ConnectionTests {
             try await check(VMEditor(connection: connection, draft: cloud, inventory: wizard), "cloud-agent", 580, 565) {
                 wizard.value != nil || wizard.error != nil
             }
+            XCTAssertNil(wizard.error)
             return
         }
 
@@ -103,7 +104,7 @@ extension ConnectionTests {
                                      mounts: data.mounts, support: try XCTUnwrap(data.shareSupport))
             draft.request.path = "/mnt/Hole/Exchange"
             draft.request.readonly = false
-            try await check(VMShareEditor(connection: connection, draft: draft), "share-editor", 560, 510) { true }
+            try await check(VMShareEditor(connection: connection, draft: draft), "share-editor", 560, 510)
             return
         }
 
@@ -147,7 +148,7 @@ extension ConnectionTests {
             var refreshed = false
             let job = VMImportJob(request, count: 2, on: connection) { refreshed = true }
             try await waitUntil("VM import") { job.progress != nil || !job.running }
-            try await check(VMImportBar(job: job) {}, "import-bar", 690, 90) { true }
+            try await check(VMImportBar(job: job) {}, "import-bar", 690, 90)
             try await waitUntil("VM import complete") { !job.running }
             XCTAssertNil(job.error)
             XCTAssertTrue(refreshed)
@@ -200,7 +201,7 @@ extension ConnectionTests {
                     XCTAssertTrue(refreshed)
                     XCTAssertNil(job.error)
                     XCTAssertEqual(job.progress?.after, 900000000)
-                    try await check(VMDiskJobBar(job: job) {}, "disk-bar", 690, 90) { true }
+                    try await check(VMDiskJobBar(job: job) {}, "disk-bar", 690, 90)
                 }
             }
             vm.open(.captureTemplate, guest: guest)
@@ -234,7 +235,7 @@ extension ConnectionTests {
                     for tab in VMResourceTab.allCases where tab != .hardware {
                         let editor = VMTuningEditor(draft: .constant(draft), tab: .constant(tab),
                                                     report: report, targets: report.disks)
-                        try await check(editor.sheetBody(width: 580), String(describing: tab), 580, 465) { true }
+                        try await check(editor.sheetBody(width: 580), String(describing: tab), 580, 465)
                     }
                 }
             }
@@ -245,7 +246,7 @@ extension ConnectionTests {
         let chooser = ISOChooser(connection: connection, vm: vm, pool: pool, source: .ubuntu, catalog: catalog)
         try await check(chooser, "catalog", 600, 580) { catalog.value != nil || catalog.error != nil }
         XCTAssertEqual(catalog.value?.images.count, 4, catalog.error ?? "")
-        try await check(ISOChooser(connection: connection, vm: vm, pool: pool, source: .url), "link", 600, 500) { true }
+        try await check(ISOChooser(connection: connection, vm: vm, pool: pool, source: .url), "link", 600, 500)
 
         let image = try XCTUnwrap(catalog.value?.images.first)
         var finished = false

@@ -47,20 +47,21 @@ final class DesignSystemTests: XCTestCase {
         XCTAssertEqual(NSHostingView(rootView: sensor).fittingSize.height, 0)
     }
 
-    func testRowAndControlDimensions() {
-        XCTAssertEqual(LayoutMetrics.rowHeight, 36)
-        XCTAssertEqual(LayoutMetrics.detailRowHeight, 48)
-        XCTAssertGreaterThanOrEqual(LayoutMetrics.rowHeight, LayoutMetrics.rowActionSize)
-
+    func testControlsFitTheStandardFieldAndRowHeights() {
         let controls = VStack(spacing: 0) {
             Text("Header").listRowSurface(header: true, height: LayoutMetrics.rowHeight)
             TextField("Field", text: .constant("")).formField()
             Button("Action") {}.buttonStyle(ActionStyle())
         }.frame(width: 240)
-        XCTAssertEqual(NSHostingView(rootView: controls).fittingSize.height, 30 + 34 + 32, accuracy: 0.5)
-        let command = IconButton("play.fill", "Start", size: LayoutMetrics.rowActionSize) {}
-        XCTAssertEqual(NSHostingView(rootView: command).fittingSize, CGSize(width: 28, height: 28))
-        XCTAssertEqual(LayoutMetrics.rowActionSize, 28)
+        let height = LayoutMetrics.tableHeaderHeight + LayoutMetrics.fieldHeight + LayoutMetrics.buttonHeight
+        XCTAssertEqual(NSHostingView(rootView: controls).fittingSize.height, height, accuracy: 0.5)
+
+        let row = NSHostingView(rootView: HStack(spacing: Spacing.tight) {
+            IconButton("play.fill", tr("Start"), subject: "nginx") {}
+            MoreMenu(subject: "nginx") { Text(tr("Logs")) }
+        }.listRowSurface(header: false, height: LayoutMetrics.rowHeight))
+        XCTAssertEqual(row.fittingSize.width, LayoutMetrics.rowActionsWidth(2), accuracy: 0.5)
+        XCTAssertEqual(row.fittingSize.height, LayoutMetrics.rowHeight, accuracy: 0.5)
     }
 
     func testOverviewAndMonitoringUseTheSameSeriesColors() {

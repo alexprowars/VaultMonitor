@@ -9,7 +9,7 @@ struct ConnectionBar: View {
     @Query private var keys: [SSHKey]
     @AppStorage("appearance") private var theme: Appearance = .system
 
-    @Binding var sidebarVisible: Bool
+    @Binding var sidebarCollapsed: Bool
     let sidebarWidth: CGFloat
 
     var body: some View {
@@ -17,9 +17,10 @@ struct ConnectionBar: View {
             HStack(spacing: 0) {
                 sidebarToggle
                     .padding(.trailing, Spacing.control)
-                    .frame(width: sidebarVisible ? sidebarWidth : 138, height: LayoutMetrics.toolbarHeight, alignment: .trailing)
-                    .background(sidebarVisible ? Palette.sidebar : Palette.canvas)
-                if sidebarVisible { Divider().frame(width: pixel) }
+                    // Leave room for the native window controls above the icon column.
+                    .frame(width: sidebarCollapsed ? 138 : sidebarWidth, height: LayoutMetrics.toolbarHeight, alignment: .trailing)
+                    .background(sidebarCollapsed ? Palette.canvas : Palette.sidebar)
+                if !sidebarCollapsed { Divider().frame(width: pixel) }
                 ViewThatFits(in: .horizontal) {
                     controls(compact: false)
                     controls(compact: true)
@@ -35,14 +36,14 @@ struct ConnectionBar: View {
     }
 
     private var sidebarToggle: some View {
-        let title = sidebarVisible ? tr("Hide Sidebar") : tr("Show Sidebar")
-        return Button { sidebarVisible.toggle() } label: {
+        let title = sidebarCollapsed ? tr("Expand Sidebar") : tr("Collapse Sidebar")
+        return Button { sidebarCollapsed.toggle() } label: {
             Image(systemName: "sidebar.left").font(.panelSymbol).fixedSize()
                 .frame(width: LayoutMetrics.toolbarControlHeight, height: LayoutMetrics.toolbarControlHeight)
         }
         .buttonStyle(.plain).toolbarSurface(interactive: true)
         .keyboardShortcut("s", modifiers: [.control, .command])
-        .accessibilityLabel(title).help(title)
+        .accessibilityLabel(title).help(title + " (⌃⌘S)")
     }
 
     private func controls(compact: Bool) -> some View {

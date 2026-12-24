@@ -6,13 +6,17 @@ struct SiteWizard: View {
     @Environment(Workspace.self) private var model
     @State var vm = SiteWizardModel()
     @State private var packagePresenter = UUID()
+    @AppStorage(TemplateStore.preferenceKey) private var templatePath = ""
+    private var library: TemplateLibrary { vm.library }
+    @State private var navigation = DraftNavigation()
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         @Bindable var vm = vm
-        let titles = [tr("Project"), tr("Application"), tr("HTTPS and access"), tr("Preview")]
+        let titles = [tr("Project"), tr("Application")] + (vm.accessStep ? [tr("HTTPS and access")] : []) + [tr("Preview")]
         EditorSheet(title: tr("New website"), symbol: "globe", context: connection.server.name + " · " + vm.host,
                     page: vm.step, dirty: vm.dirty, message: vm.issue) {
-            WizardSteps(titles: titles, current: vm.step, invalid: vm.problem?.target.step)
+            WizardSteps(titles: titles, current: min(vm.step, titles.count - 1), invalid: vm.problem?.target.step)
             switch vm.step {
             case 0: site
             case 1: application
@@ -22,7 +26,7 @@ struct SiteWizard: View {
         } actions: {
             if vm.step > 0 {
                 Button(tr("Back")) {
-                    vm.step -= 1
+                    vm.step = vm.step == 3 && !vm.accessStep ? 1 : vm.step - 1
                     vm.issue = nil
                     vm.problem = nil
                     vm.preview.reset()
@@ -31,11 +35,21 @@ struct SiteWizard: View {
             Button(vm.step == 3 ? tr("Create site") : tr("Next")) { vm.next() }
                 .buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
                 .disabled(model.changing || model.packageJob != nil ||
+                    (vm.step == 0 && vm.custom && vm.template == nil) ||
                     (vm.step == 1 && (vm.catalog.loading || vm.missingDependencies)) ||
                     (vm.step == 2 && !vm.canReview) ||
                     (vm.step == 3 && (vm.preview.value == nil || vm.preview.error != nil || vm.preview.loading)))
         }
         .onDisappear { vm.clearSecrets() }
+        .confirmDiscard(navigation)
+        .task(id: vm.custom ? templatePath : nil) {
+            guard vm.custom else { return }
+            if vm.template != nil, library.store.root != TemplateStore.directory(templatePath) {
+                vm.selectTemplate(nil)
+                vm.step = 0
+            }
+            await library.load(path: templatePath)
+        }
         .task(id: model.refreshID) { await vm.load(on: connection) }
         // Keep requests attached to the wizard while its scrolling page is replaced.
         .task(id: vm.step == 2 ? vm.coverageKey : nil) {
@@ -62,7 +76,9 @@ struct SiteWizard: View {
                 Field(label: tr("Project type")) {
                     FieldMenu(label: tr("Project type"), selection: input($vm.kind), values: SiteKind.allCases) { $0.title }
                 }
-                if vm.kind == .laravel {
+                if vm.custom {
+                    templatePicker
+                } else if vm.kind == .laravel {
                     Field(label: "Laravel") {
                         FieldMenu(label: "Laravel", selection: input($vm.installLaravel), values: [false, true]) {
                             $0 ? tr("Install Laravel") : tr("Existing project")
@@ -71,7 +87,25 @@ struct SiteWizard: View {
                 }
                 if vm.catalog.loading { ProgressView().controlSize(.small) }
             }
-            if vm.installingLaravel {
+            if vm.custom {
+                if let error = library.error { Notice(text: error) }
+                if library.loading {
+                    ProgressView().controlSize(.small)
+                } else if library.items.isEmpty {
+                    HStack {
+                        hint(tr("Create or import an Nginx template on this Mac."))
+                        Spacer()
+                        Button(tr("Open templates")) {
+                            navigation.request(dirty: !vm.domain.isEmpty || !vm.folder.isEmpty || !vm.root.isEmpty) {
+                                dismiss()
+                                model.sections.web.section = .templates
+                            }
+                        }.buttonStyle(ActionStyle())
+                    }
+                } else {
+                    hint(vm.template.flatMap { $0.metadata.description.isEmpty ? nil : $0.metadata.description } ?? vm.kind.description)
+                }
+            } else if vm.installingLaravel {
                 hint(tr("Choose an empty or new folder. Composer installs Laravel after you confirm the preview."))
             } else {
                 hint(vm.kind.description)
@@ -83,17 +117,19 @@ struct SiteWizard: View {
                     SiteDirectoryPicker(folders: folders, selection: input($vm.folder))
                 }.frame(width: 220)
             }
-            HStack(alignment: .fieldCenter, spacing: Spacing.row) {
-                Field(label: tr("Domain aliases")) {
-                    TextField("shop.example.org, store.example.org", text: input($vm.aliases)).formField().formTarget(.aliases, vm.problem)
+            if vm.hasAliases {
+                HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                    Field(label: tr("Domain aliases")) {
+                        TextField("shop.example.org, store.example.org", text: input($vm.aliases)).formField().formTarget(.aliases, vm.problem)
+                    }
+                    Toggle(vm.host.hasPrefix("www.") ? tr("Add non-www alias") : tr("Add www alias"), isOn: input($vm.includeWWW))
                 }
-                Toggle(vm.host.hasPrefix("www.") ? tr("Add non-www alias") : tr("Add www alias"), isOn: input($vm.includeWWW))
             }
             if vm.canonical != "none" {
                 hint(tr("Removing this alias also turns off the www redirect."))
             }
-            if vm.kind.needsFiles {
-                Field(label: vm.kind.framework || vm.kind == .node ? tr("Project directory") : tr("Document root")) {
+            if vm.needsFiles {
+                Field(label: vm.custom || vm.kind.framework || vm.kind == .node ? tr("Project directory") : tr("Document root")) {
                     TextField("/var/www/" + (vm.host.isEmpty ? "example.org" : vm.host), text: input($vm.root)).formField().formTarget(.root, vm.problem)
                     if vm.kind.framework {
                         Text("→ " + vm.publicPath).font(.codeText).foregroundStyle(Palette.muted).textSelection(.enabled)
@@ -109,6 +145,17 @@ struct SiteWizard: View {
         }
     }
 
+    private var templatePicker: some View {
+        let selection = Binding<UUID?>(get: { vm.template?.id }, set: { id in
+            vm.selectTemplate(library.items.first { $0.id == id }?.template)
+        })
+        return Field(label: tr("Template"), required: true) {
+            FieldMenu(label: tr("Template"), selection: selection, values: library.items.map { Optional($0.id) }) { id in
+                library.items.first { $0.id == id }?.title ?? tr("Select an Nginx template.")
+            }.disabled(library.loading || library.items.isEmpty).formTarget(.template, vm.problem)
+        }
+    }
+
     private func hint(_ text: String) -> some View {
         Text(text).font(.detailText).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
     }
@@ -116,7 +163,7 @@ struct SiteWizard: View {
     private var application: some View {
         @Bindable var vm = vm
         return VStack(alignment: .leading, spacing: Spacing.panel) {
-            if vm.kind.usesPHP { phpSettings }
+            if vm.usesPHP { phpSettings }
             if vm.userAllowed {
                 HStack(alignment: .fieldCenter, spacing: Spacing.row) {
                     Toggle(tr("Create a system user"), isOn: input($vm.dedicatedUser))
@@ -172,9 +219,18 @@ struct SiteWizard: View {
                 hint(vm.kind.description)
             default: EmptyView()
             }
-            if vm.kind.needsFiles {
-                Divider()
+            if vm.custom || vm.needsFiles {
+                if !vm.custom || vm.usesPHP || vm.userAllowed { Divider() }
                 database
+            }
+            if let template = vm.template, !template.parameters.isEmpty {
+                Divider()
+                Text(tr("Template parameters")).font(.groupHeading)
+                ForEach(template.parameters) { field in
+                    TemplateValueField(parameter: field, value: input(Binding(
+                        get: { vm.parameterValues[field.key] ?? field.defaultValue },
+                        set: { vm.parameterValues[field.key] = $0 })), connection: connection, problem: vm.problem)
+                }
             }
         }
     }
@@ -309,18 +365,20 @@ struct SiteWizard: View {
         @Bindable var vm = vm
         return VStack(alignment: .leading, spacing: Spacing.panel) {
             HStack(alignment: .fieldCenter, spacing: Spacing.row) {
-                Toggle("HTTPS", isOn: input($vm.tls))
+                if !vm.custom { Toggle("HTTPS", isOn: input($vm.tls)) }
                 if vm.tls {
                     Field(label: tr("Certificate")) {
                         FieldMenu(label: tr("Certificate"), selection: input($vm.certificate),
                                   values: [""] + (vm.catalog.value?.certificates ?? [])) {
-                            $0.isEmpty ? tr("New Let’s Encrypt certificate") : $0
-                        }
+                            $0.isEmpty ? (vm.canIssue ? tr("New Let’s Encrypt certificate") : tr("Select a certificate")) : $0
+                        }.formTarget(.certificate, vm.problem)
                     }
                 }
             }
             if vm.tls {
-                if vm.certificate.isEmpty {
+                if vm.certificate.isEmpty && !vm.canIssue {
+                    hint(tr("Select an existing certificate or add acme_root to the template."))
+                } else if vm.certificate.isEmpty {
                     HStack(alignment: .fieldCenter, spacing: Spacing.row) {
                         Field(label: tr("Email"), required: true) {
                             TextField(tr("Email"), text: input($vm.email), prompt: Text(verbatim: "admin@example.org")).formField().formTarget(.email, vm.problem)
@@ -333,28 +391,33 @@ struct SiteWizard: View {
                 } else {
                     certificateDetails
                 }
-                HStack(spacing: Spacing.section) {
-                    Toggle("HTTP → HTTPS", isOn: input($vm.forceHTTPS))
-                    Toggle("HTTP/2", isOn: input($vm.http2)).disabled(vm.catalog.value?.http2 != true)
-                    Toggle("HTTP/3", isOn: input($vm.http3)).disabled(vm.catalog.value?.http3 != true)
+                if !vm.custom {
+                    HStack(spacing: Spacing.section) {
+                        Toggle("HTTP → HTTPS", isOn: input($vm.forceHTTPS))
+                        Toggle("HTTP/2", isOn: input($vm.http2)).disabled(vm.catalog.value?.http2 != true)
+                        Toggle("HTTP/3", isOn: input($vm.http3)).disabled(vm.catalog.value?.http3 != true)
+                    }
                 }
                 if vm.http3 { hint(tr("HTTP/3 needs UDP port 443.")) }
             }
-            Field(label: tr("Domain redirect")) {
-                FieldMenu(label: tr("Domain redirect"), selection: input($vm.canonical), values: ["none", "bare", "www"]) {
-                    switch $0 {
-                    case "bare": tr("Remove www")
-                    case "www": tr("Add www")
-                    default: tr("Off")
+            if !vm.custom {
+                Field(label: tr("Domain redirect")) {
+                    FieldMenu(label: tr("Domain redirect"), selection: input($vm.canonical), values: ["none", "bare", "www"]) {
+                        switch $0 {
+                        case "bare": tr("Remove www")
+                        case "www": tr("Add www")
+                        default: tr("Off")
+                        }
                     }
+                }
+                HStack(alignment: .fieldCenter, spacing: Spacing.row) {
+                    Field(label: tr("Maximum upload (MB)"), required: true) { TextField("64", text: input($vm.upload)).formField().formTarget(.upload, vm.problem) }
+                    Field(label: tr("Timeouts (seconds)"), required: true) { TextField("60", text: input($vm.timeout)).formField().formTarget(.timeout, vm.problem) }
                 }
             }
             HStack(alignment: .fieldCenter, spacing: Spacing.row) {
-                Field(label: tr("Maximum upload (MB)"), required: true) { TextField("64", text: input($vm.upload)).formField().formTarget(.upload, vm.problem) }
-                Field(label: tr("Timeouts (seconds)"), required: true) { TextField("60", text: input($vm.timeout)).formField().formTarget(.timeout, vm.problem) }
-            }
-            HStack(alignment: .fieldCenter, spacing: Spacing.row) {
-                Toggle("Basic Auth", isOn: input($vm.basic))
+                if !vm.custom { Toggle("Basic Auth", isOn: input($vm.basic)) }
+                else if vm.basic { Text("Basic Auth").font(.controlLabel) }
                 if vm.basic {
                     Field(label: tr("User"), required: true) {
                         TextField(tr("User"), text: input($vm.basicUser)).formField().formTarget(.basicUser, vm.problem)
@@ -364,12 +427,16 @@ struct SiteWizard: View {
                     }
                 }
             }
-            if vm.basic && (!vm.tls || !vm.forceHTTPS) {
+            if vm.basic && vm.custom {
+                hint(tr("Check that the template protects Basic Auth with HTTPS."))
+            } else if vm.basic && (!vm.tls || !vm.forceHTTPS) {
                 Notice(text: tr("Enable HTTPS and redirect HTTP before using Basic Auth over a public network."))
             }
-            Field(label: tr("Allowed IP addresses or CIDR networks")) {
-                TextField("192.0.2.10, 2001:db8::/32", text: input($vm.allowed)).formField()
-                hint(tr("Leave empty for unrestricted IP access. Otherwise all other addresses are denied."))
+            if !vm.custom {
+                Field(label: tr("Allowed IP addresses or CIDR networks")) {
+                    TextField("192.0.2.10, 2001:db8::/32", text: input($vm.allowed)).formField()
+                    hint(tr("Leave empty for unrestricted IP access. Otherwise all other addresses are denied."))
+                }
             }
         }
     }
@@ -420,11 +487,12 @@ struct SiteWizard: View {
                     hint(tr("If a later step fails, any issued certificate stays on the server."))
                 }
                 ForEach(preview.files, id: \.path) { file in
-                    Text(file.path).font(.controlLabel).textSelection(.enabled)
-                    ScrollView(.horizontal) {
-                        Text(verbatim: file.text).font(.codeText).textSelection(.enabled).fixedSize()
-                            .padding(Spacing.row)
-                    }.panel(Palette.field)
+                    if vm.custom {
+                        TemplatePreviewFile(title: file.path == vm.site.path ? "Nginx" : "PHP-FPM", file: file)
+                    } else {
+                        Text(file.path).font(.controlLabel).textSelection(.enabled)
+                        ConfigurationPreview(text: file.text)
+                    }
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity)
@@ -436,5 +504,20 @@ struct SiteWizard: View {
         await vm.preview.poll {
             try await vm.request(previewOnly: true).read(SitePreview.self, on: connection)
         }
+    }
+}
+
+private struct TemplatePreviewFile: View {
+    let title: String
+    let file: SitePreview.File
+    @State private var expanded = true
+
+    var body: some View {
+        FormSection(title: title, symbol: "doc.text", summary: file.path, expanded: $expanded) {
+            ConfigurationPreview(text: file.text)
+        }
+        .help(file.path)
+        // Keep the summary visible when multiple files open together.
+        .environment(\.editorReader, nil)
     }
 }

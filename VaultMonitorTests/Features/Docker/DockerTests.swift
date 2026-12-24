@@ -78,18 +78,20 @@ final class DockerTests: XCTestCase {
     }
 
     func testCleanupUsesReviewedObjectsOnly() throws {
+        struct Request: Decodable {
+            let action: String
+            let items: [DockerCandidate]
+        }
         let row = DockerCandidate(kind: "volume", key: "backup", name: "backup", stamp: "123", bytes: 1024)
+        let network = DockerCandidate(kind: "network", key: "net1", name: "backup", stamp: "456", bytes: 0)
         XCTAssertThrowsError(try DockerTools.cleanup([]))
         XCTAssertThrowsError(try DockerTools.cleanup([row,row]))
-        let action = try DockerTools.cleanup([row])
+        let action = try DockerTools.cleanup([row, network])
         XCTAssertTrue(action.destructive)
         XCTAssertTrue(action.detail.contains("backup"))
-        let script = String(decoding: try RemoteTool.python(.docker).source, as: UTF8.self)
-        XCTAssertTrue(script.contains("class Engine"))
-        XCTAssertFalse(script.contains("system prune"))
-        let data = String(decoding: try action.pythonRequest(.docker), as: UTF8.self)
-        XCTAssertTrue(data.contains("\"action\":\"cleanup\""))
-        XCTAssertTrue(data.contains("\"stamp\":\"123\""))
+        let request = try JSONDecoder().decode(Request.self, from: action.pythonRequest(.docker))
+        XCTAssertEqual(request.action, "cleanup")
+        XCTAssertEqual(request.items, [row, network])
     }
 
     func testPublishedPortLinkTargets() throws {

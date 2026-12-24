@@ -6,13 +6,13 @@ import XCTest
 final class DashboardLayoutTests: XCTestCase {
     func testLibraryCoversEveryKindOnceAndDefaultsUseHostMetricsOnly() {
         let catalog = WidgetLibrary.Category.allCases.flatMap(\.kinds)
-        XCTAssertEqual(catalog.count, 24)
+        XCTAssertEqual(catalog.count, DashboardKind.allCases.count)
         XCTAssertEqual(Set(catalog), Set(DashboardKind.allCases))
         let config = DashboardConfiguration.standard
-        XCTAssertEqual(config.widgets.map(\.kind),
-                       [.cpu, .memory, .disk, .network, .processor, .gpu, .cpuChart, .networkChart])
-        XCTAssertFalse(config.contains(.services))
-        XCTAssertFalse(config.contains(.docker))
+        XCTAssertTrue(config.valid)
+        XCTAssertTrue([DashboardKind.cpu, .memory, .disk, .network].allSatisfy(config.contains))
+        XCTAssertTrue(config.hasCharts)
+        XCTAssertFalse(config.widgets.contains { $0.kind.isTable })
         for kind in catalog {
             XCTAssertNotNil(NSImage(systemSymbolName: kind.symbol, accessibilityDescription: nil), kind.symbol)
             XCTAssertTrue(kind.sizes.contains(DashboardWidget(kind).size))
@@ -75,10 +75,17 @@ final class DashboardLayoutTests: XCTestCase {
     }
 
     func testWidgetOptionsAndExistingLayoutsRoundTrip() throws {
-        let previous = DashboardConfiguration.standard
-        let data = try JSONEncoder().encode(previous)
-        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("powerSensor"))
-        XCTAssertEqual(try JSONDecoder().decode(DashboardConfiguration.self, from: data), previous)
+        // A saved layout from before powerSensor was added must still load.
+        let data = """
+        {"version":1,"widgets":[{"id":"F0943FA7-138E-42D6-91BD-1E5670F00938","kind":"cpuChart",
+         "size":"M","period":5,"filter":{"mode":"all","favorites":[]},"showCores":false,
+         "showPercent":false,"showSwap":false}]}
+        """
+        let previous = try JSONDecoder().decode(DashboardConfiguration.self, from: Data(data.utf8))
+        XCTAssertTrue(previous.valid)
+        let chart = try XCTUnwrap(previous.widgets.first)
+        XCTAssertEqual(chart.period, .fiveMinutes)
+        XCTAssertNil(chart.powerSensor)
         var widgets = [DashboardKind.traffic, .power, .machines].map(DashboardWidget.init)
         widgets[0].period = .minute
         widgets[1].powerSensor = "W package-0"

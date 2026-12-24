@@ -15,18 +15,10 @@ final class RecordListTests: XCTestCase {
         func updateNSView(_ view: Cell, context: Context) { view.record = id }
     }
 
-    private func descendants<T: NSView>(_ type: T.Type, in view: NSView) -> [T] {
-        view.subviews.flatMap { child in
-            if let match = child as? T { return [match] }
-            return descendants(type, in: child)
-        }
-    }
-
-    private func window<Content: View>(_ root: Content, size: CGSize, store: UserDefaults) -> NSWindow {
+    private func window<Content: View>(_ root: Content, size: CGSize, store: UserDefaults) -> TestWindow {
         let host = NSHostingView(rootView: root.defaultAppStorage(store))
         host.sizingOptions = []
-        let window = NSWindow(contentRect: .init(origin: .zero, size: size),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = TestWindow(size: size)
         window.contentView = host
         host.layoutSubtreeIfNeeded()
         return window
@@ -41,19 +33,6 @@ final class RecordListTests: XCTestCase {
         XCTAssertEqual(state(loading: true, filtered: true), .loading)
         XCTAssertEqual(state(rows: true, loading: true), .rows)
         XCTAssertEqual(state(rows: true, error: "lost"), .failure("lost"))
-    }
-
-    func testAppearanceSearchFindsThemeAndGlassInBothLanguages() {
-        let previous = Localization.shared.selection.language
-        defer { Localization.shared.select(previous) }
-        let vm = SettingsViewModel()
-        for language in [AppLanguage.ru, .en] {
-            Localization.shared.select(language)
-            for query in [tr("Theme"), "Liquid Glass"] {
-                vm.query = query
-                XCTAssertEqual(vm.current, .appearance, query)
-            }
-        }
     }
 
     func testRowInsetsKeepTallContentAndControlsIntact() {
@@ -83,7 +62,7 @@ final class RecordListTests: XCTestCase {
             }
             let panel = window(records,
                                size: CGSize(width: width, height: 180), store: .standard)
-            defer { panel.contentView = nil }
+            defer { panel.detach() }
             let host = try XCTUnwrap(panel.contentView)
             let markers = descendants(Marker.Cell.self, in: host)
             func rect(_ id: Int) throws -> CGRect {
@@ -115,7 +94,7 @@ final class RecordListTests: XCTestCase {
                 }
             }.frame(width: stacked ? 560 : 940).fixedSize(horizontal: false, vertical: true)
             let panel = window(dashboard, size: CGSize(width: 940, height: height), store: .standard)
-            defer { panel.contentView = nil }
+            defer { panel.detach() }
             let host = try XCTUnwrap(panel.contentView)
             let cells = descendants(Marker.Cell.self, in: host)
             for summary in 0..<2 {
@@ -137,7 +116,7 @@ final class RecordListTests: XCTestCase {
                 Marker(id: services.visible.firstIndex(of: item) ?? -1)
             }
             let panel = window(rows, size: CGSize(width: 440, height: height), store: .standard)
-            defer { panel.contentView = nil }
+            defer { panel.detach() }
             let host = try XCTUnwrap(panel.contentView)
             let cells = descendants(Marker.Cell.self, in: host)
             XCTAssertEqual(cells.map(\.record).sorted(), Array(0..<count))
@@ -196,7 +175,7 @@ final class RecordListTests: XCTestCase {
             Text("Item \(row.id)").recordInsets(.detail).background(Marker(id: row.id))
         }
         let panel = window(list, size: CGSize(width: 600, height: 380), store: .standard)
-        defer { panel.contentView = nil }
+        defer { panel.detach() }
         let host = try XCTUnwrap(panel.contentView)
         XCTAssertEqual(descendants(NSScrollView.self, in: host).count, 1)
         let cells = descendants(Marker.Cell.self, in: host)
@@ -222,7 +201,7 @@ final class RecordListTests: XCTestCase {
             Text(String(item.id)).background(Marker(id: item.id))
         }
         let panel = window(records, size: CGSize(width: 440, height: 240), store: .standard)
-        defer { panel.contentView = nil }
+        defer { panel.detach() }
         let host = try XCTUnwrap(panel.contentView)
         let table = try XCTUnwrap(descendants(RecordTableView.self, in: host).first)
         XCTAssertFalse(table.usesAutomaticRowHeights)
@@ -250,7 +229,7 @@ final class RecordListTests: XCTestCase {
             Text("Item \(row.id)").recordInsets(.detail).background(Marker(id: row.id))
         }
         let panel = window(list, size: CGSize(width: 600, height: 290), store: .standard)
-        defer { panel.contentView = nil }
+        defer { panel.detach() }
         let host = try XCTUnwrap(panel.contentView)
         XCTAssertEqual(descendants(NSScrollView.self, in: host).count, 1)
         let cells = descendants(Marker.Cell.self, in: host)
@@ -282,7 +261,7 @@ final class RecordListTests: XCTestCase {
         }
         let size = CGSize(width: Page.vm.minimumContentWidth, height: 190)
         let panel = window(list, size: size, store: .standard)
-        defer { panel.contentView = nil }
+        defer { panel.detach() }
         let host = try XCTUnwrap(panel.contentView)
         let cells = descendants(Marker.Cell.self, in: host)
         func frame(_ id: Int) throws -> CGRect {
@@ -308,10 +287,9 @@ final class RecordListTests: XCTestCase {
         }
         let host = NSHostingView(rootView: AnyView(records(0)).frame(width: size.width, height: size.height))
         host.sizingOptions = []
-        let window = NSWindow(contentRect: .init(origin: .zero, size: size),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = TestWindow(size: size)
         window.contentView = host
-        defer { window.contentView = nil }
+        defer { window.detach() }
         host.layoutSubtreeIfNeeded()
         let scroll = try XCTUnwrap(descendants(NSScrollView.self, in: host).first)
         scroll.contentView.scroll(to: NSPoint(x: 0, y: LayoutMetrics.detailRowHeight * 42 + 5))
@@ -331,7 +309,7 @@ final class RecordListTests: XCTestCase {
         let store = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { store.removePersistentDomain(forName: suite) }
         let rows = (0..<180).map(Entry.init)
-        func list(detail: Bool, store: UserDefaults) -> NSWindow {
+        func list(detail: Bool, store: UserDefaults) -> TestWindow {
             let records = RecordList(rows: rows, error: nil, loading: false, selected: 55, header: {
                 Text("Name").frame(maxWidth: .infinity).background(Marker(id: -1))
             }) { row in
@@ -342,7 +320,7 @@ final class RecordListTests: XCTestCase {
         }
         let first = list(detail: false, store: store)
         let second = list(detail: true, store: store)
-        defer { first.contentView = nil; second.contentView = nil }
+        defer { first.detach(); second.detach() }
         func top(_ window: NSWindow, height: CGFloat) throws -> Int {
             let host = try XCTUnwrap(window.contentView)
             host.layoutSubtreeIfNeeded()
@@ -389,11 +367,10 @@ final class RecordListTests: XCTestCase {
         }
         let host = NSHostingView(rootView: list(rows))
         host.sizingOptions = []
-        let panel = NSWindow(contentRect: NSRect(x: -3000, y: -3000, width: 460, height: 245),
-                             styleMask: .borderless, backing: .buffered, defer: false)
+        let panel = TestWindow(size: .init(width: 460, height: 245))
         panel.contentView = host
         panel.orderFront(nil)
-        defer { panel.orderOut(nil); panel.contentView = nil }
+        defer { panel.detach() }
         host.layoutSubtreeIfNeeded()
         let table = try XCTUnwrap(descendants(RecordTableView.self, in: host).first)
         let scroll = try XCTUnwrap(table.enclosingScrollView)
@@ -469,9 +446,8 @@ final class RecordListTests: XCTestCase {
             }.recordInsets()
         }
         let panel = window(records, size: CGSize(width: 440, height: 240), store: .standard)
-        panel.setFrameOrigin(NSPoint(x: -3000, y: -3000))
         panel.orderFront(nil)
-        defer { panel.orderOut(nil); panel.contentView = nil }
+        defer { panel.detach() }
         let host = try XCTUnwrap(panel.contentView)
         let table = try XCTUnwrap(descendants(RecordTableView.self, in: host).first)
         XCTAssertTrue(table.usesAutomaticRowHeights)
@@ -497,10 +473,9 @@ final class RecordListTests: XCTestCase {
         table.dataSource = source
         table.allowsMultipleSelection = true
         let scroll = table.makeScrollView()
-        let panel = NSWindow(contentRect: .init(x: 0, y: 0, width: 402, height: 314),
-                             styleMask: .borderless, backing: .buffered, defer: false)
+        let panel = TestWindow(size: .init(width: 402, height: 314))
         panel.contentView = scroll
-        defer { panel.contentView = nil }
+        defer { panel.detach() }
         table.reloadData()
         scroll.layoutSubtreeIfNeeded()
         let selected: IndexSet = [52, 53, 56]
@@ -513,42 +488,5 @@ final class RecordListTests: XCTestCase {
         XCTAssertEqual(table.rows(in: table.visibleRect).location, first)
         XCTAssertEqual(table.selectedRowIndexes, selected)
         XCTAssertEqual(table.rect(ofRow: first).height, LayoutMetrics.rowHeight)
-    }
-
-    func testGlassSettingInAppearance() async throws {
-        let suite = "AppearanceTests." + UUID().uuidString
-        let store = try XCTUnwrap(UserDefaults(suiteName: suite))
-        let previous = Localization.shared.selection.language
-        defer {
-            Localization.shared.select(previous)
-            store.removePersistentDomain(forName: suite)
-        }
-        let workspace = Workspace(access: AppLock(defaults: store), preferences: store)
-        workspace.settings.section = .appearance
-        for language in [AppLanguage.ru, .en] {
-            Localization.shared.select(language)
-            let settings = SettingsView(vm: workspace.settings).environment(workspace)
-            let size = CGSize(width: 718, height: 440)
-            let panel = window(settings, size: size, store: store)
-            panel.appearance = NSAppearance(named: language == .ru ? .aqua : .darkAqua)
-            defer { panel.contentView = nil }
-            let host = try XCTUnwrap(panel.contentView)
-            for enabled in [false, true] {
-                try await Task.sleep(for: .milliseconds(80))
-                host.layoutSubtreeIfNeeded()
-                let controls = descendants(NSSwitch.self, in: host)
-                XCTAssertEqual(controls.count, 1)
-                let toggle = try XCTUnwrap(controls.first)
-                if toggle.state != (enabled ? .on : .off) { toggle.performClick(nil) }
-                try await Task.sleep(for: .milliseconds(100))
-                host.layoutSubtreeIfNeeded()
-                XCTAssertEqual(host.bounds.size, size)
-                XCTAssertEqual(workspace.settings.current, .appearance)
-                XCTAssertEqual(toggle.state, enabled ? .on : .off)
-                XCTAssertEqual(store.bool(forKey: Preferences.glassKey), enabled)
-                let rect = toggle.convert(toggle.bounds, to: host)
-                XCTAssertLessThanOrEqual(rect.maxY, size.height - 58)
-            }
-        }
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 
 enum SiteKind: String, CaseIterable, Encodable, Sendable {
-    case staticSite = "static", php, laravel, wordpress, symfony, node, docker, proxy, redirect
+    case staticSite = "static", php, laravel, wordpress, symfony, node, docker, proxy, redirect, customTemplate
 
     var title: String {
         switch self {
@@ -14,6 +14,7 @@ enum SiteKind: String, CaseIterable, Encodable, Sendable {
         case .docker: "Docker"
         case .proxy: "Reverse Proxy"
         case .redirect: tr("Redirect")
+        case .customTemplate: tr("Custom Template")
         }
     }
 
@@ -28,6 +29,7 @@ enum SiteKind: String, CaseIterable, Encodable, Sendable {
         case .docker: tr("Forward requests to a running container’s published TCP port on this server.")
         case .proxy: tr("Forward requests to an HTTP or HTTPS address.")
         case .redirect: tr("Send a permanent redirect to another domain, preserving the request path and query.")
+        case .customTemplate: tr("Choose a local Nginx template. Only its explicit variables will be replaced.")
         }
     }
 
@@ -83,4 +85,5 @@ struct SiteOptions: Encodable, Sendable {
     var entry, container, destination: String?
     var port: Int?
     var wpAdmin, wpEmail: String?
+    var template: NginxTemplate.Selection?
 }

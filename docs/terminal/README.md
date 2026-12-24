@@ -19,7 +19,7 @@ Press **⌘K** to open the command palette. On a server running Nginx, try `logs
 
 | Shortcut | Action |
 | --- | --- |
-| ⌃⌘S | Show or hide the sidebar |
+| ⌃⌘S | Collapse the sidebar to icons or expand it |
 | ⌘I | Toggle the inspector |
 | ⌘J | Show or hide the terminal below the current section |
 | ⌘T | Open an SSH tab |

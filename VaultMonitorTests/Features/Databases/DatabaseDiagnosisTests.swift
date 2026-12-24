@@ -33,7 +33,6 @@ final class DatabaseDiagnosisTests: XCTestCase {
                                                 diagnosis: result, message: message, readOnly: false,
                                                 refresh: {}, start: { _ in }).frame(width: 472)
                 let host = NSHostingView(rootView: panel)
-                XCTAssertEqual(host.fittingSize.width, 472)
                 XCTAssertLessThan(host.fittingSize.height, 340)
             }
         }

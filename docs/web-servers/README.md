@@ -4,7 +4,7 @@
 
 Start in **Sites** to see how Nginx configurations relate to domains, application runtimes and certificates. For an individual configuration, use **Nginx**, **PHP-FPM** or **SSL**.
 
-[Health and traffic](#health-and-traffic) · [Publishing](#publish-a-site) · [Runtimes](#application-processes) · [PHP](#php-fpm) · [SSL](#ssl) · [Removal](#delete-a-site)
+[Health and traffic](#health-and-traffic) · [Publishing](#publish-a-site) · [Templates](#nginx-templates) · [Runtimes](#application-processes) · [PHP](#php-fpm) · [SSL](#ssl) · [Removal](#delete-a-site)
 
 ![Sites with domains, status, runtime, certificate expiry, response time and request counts](../screenshots/web-servers.png)
 
@@ -12,7 +12,7 @@ Start in **Sites** to see how Nginx configurations relate to domains, applicatio
 
 **Web Servers → Sites** lists one row per Nginx configuration under `/etc/nginx/sites-available`, including subdirectories. Search by domain, alias, path, pool or container. **Needs attention** highlights HTTP failures, certificates with 30 days or less remaining, stopped pools and configuration issues. Select a row to open the project. Discovery requires Python 3 and creates no files.
 
-The panel recognizes literal paths and PHP sockets assigned with `set` in the same `server` block. It shows the server’s default document root even when individual locations have their own roots. Repeated `fastcgi_pass` directives can identify a single pool when they agree. If all proxy routes use the same port on `127.0.0.1`, VaultMonitor can match that port to a running Docker container. Includes, conditional values and ambiguous mappings can leave fields blank. Inferred values are for display only. New sites use a dedicated `combined` access log.
+The panel recognizes literal paths and PHP sockets assigned with `set` in the same `server` block. It shows the server’s default document root even when individual locations have their own roots. Repeated `fastcgi_pass` directives can identify a single pool when they agree. If all proxy routes use the same port on `127.0.0.1`, VaultMonitor can match that port to a running Docker container. Includes, conditional values and ambiguous mappings can leave fields blank. Inferred values are for display only. Built-in project types use a dedicated `combined` access log. Set it explicitly in a custom template.
 
 **Enabled** indicates a link in `sites-enabled`. Turn on **HTTP checks** for the current SSH session to see status codes and response times. While a sites panel is visible, it refreshes every 30 seconds. VaultMonitor sends `HEAD /` to the server's own IPv4 loopback on port 80 or 443, using the first literal domain for Host and TLS. It verifies HTTPS certificates and shows redirects without following them. These checks do not test public DNS, a CDN or external access. They can appear in the access log. The dashboard excludes its own probes from request totals.
 
@@ -51,6 +51,43 @@ Open **New site** in **Sites** or **Nginx** to publish a site. Choose **New draf
 | Docker | Proxies to a unique TCP port published on `127.0.0.1` or `0.0.0.0` by a running local container. |
 | Reverse Proxy | Forwards to an HTTP or HTTPS address. |
 | Redirect | Redirects permanently to another domain, preserving the path and query. |
+| [Custom Template](#nginx-templates) | Fills explicit variables in your configuration. You can also provision a PHP pool, certificate and database. |
+
+## Nginx templates
+
+1. Choose **Web Servers → Templates → New template**. Name the template and paste a trusted configuration. Use **Insert variable** at the cursor. Keep secrets out of the text and defaults.
+2. Define custom variables under **Parameters**. For this example add `backend_port`, label it “Application port”, choose Port and set the default to `3000`.
+3. In **Preview**, compare **Template** and **Result**, then save the template. Sample values stay on the Mac. Nginx tests the actual configuration during publication.
+4. Choose **New website → Project type → Custom Template**. Select the template and domain. Set the port on **Application**. You can create a MySQL, MariaDB or PostgreSQL database and login here even for a proxy with no project folder. Review the rendered file and resources before confirming.
+
+```nginx
+server {
+    listen 80;
+    server_name {{server_names}};
+    access_log /var/log/nginx/{{domain}}.access.log combined;
+    location / {
+        proxy_pass http://127.0.0.1:{{backend_port}};
+        proxy_set_header Host $host;
+    }
+}
+```
+
+Use `{{name}}` with ASCII letters, digits and underscores, starting with a letter or underscore. Repeated variables share one value. Nginx variables such as `$host` stay intact. A custom value is a single argument without spaces or configuration delimiters. Leaving an optional value blank inserts an empty string and keeps the directive.
+
+| System variables | Wizard selection |
+| --- | --- |
+| `{{domain}}`, `{{server_names}}` | Primary domain and full list of names, respectively. The second enables aliases. The names in `server_name` must match the project. |
+| `{{root}}` | Project directory. Use `{{root}}/public` for a public subdirectory. |
+| `{{php_endpoint}}`, `{{php_version}}` | Select an existing PHP-FPM pool or create a dedicated one. |
+| `{{ssl_certificate}}`, `{{ssl_certificate_key}}` | Include both to select a Certbot certificate. To issue a new one, add `location ^~ /.well-known/acme-challenge/ { root {{acme_root}}; try_files $uri =404; }` on port 80. Keep the route open for renewals. |
+| `{{ssl_trusted_certificate}}` | Path to the selected Certbot certificate’s `chain.pem`. Use with the certificate and key variables. |
+| `{{auth_file}}` | Supply a username and password. Include `auth_basic "Restricted";` and `auth_basic_user_file {{auth_file}};` in the configuration. |
+
+The final file contains only the directives you wrote. Set logging, redirects, protocols and path restrictions in the template. If a template changes after you select it, the wizard asks you to select it again and review the result. Editing or deleting a template leaves published sites intact.
+
+In **Web Servers → Templates**, select **Change folder…** above the list to switch libraries. Existing files stay in place. All servers on this Mac share the same library. **Default** switches back to `~/Library/Application Support/VaultMonitor/Templates/Nginx/`.
+
+Each template lives in a subfolder named with its UUID. To transfer templates, use **⋯ → Export…** and **Import…**. Import the folder containing `template.json` and `nginx.conf.tpl`, review the content and save a copy.
 
 ## Application processes
 

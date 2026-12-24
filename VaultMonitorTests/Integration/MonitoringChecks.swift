@@ -34,10 +34,9 @@ extension ConnectionTests {
         defaults.set(false, forKey: WidgetPublisher.key)
         let container = try ModelContainer(for: SavedServer.self, SSHKey.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let host = NSHostingView(rootView: AccessView().environment(model).modelContainer(container).defaultAppStorage(defaults))
-        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 1280, height: 790), styleMask: .borderless,
-                              backing: .buffered, defer: false)
+        let window = TestWindow(size: .init(width: 1280, height: 790))
         window.contentView = host
-        defer { window.contentView = nil }
+        defer { window.detach() }
         host.layoutSubtreeIfNeeded()
         try await waitUntil("initial dashboard requests") { model.history.latest != nil && !model.sections.checkingSoftware }
         let foreground = try XCTUnwrap(model.history.latest)
@@ -184,10 +183,9 @@ extension ConnectionTests {
         vm.history.value = [try Reading(baseline)]
         let dashboard = DashboardView(connection: connection, vm: vm).environment(workspace)
         let host = NSHostingView(rootView: dashboard)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 680),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = TestWindow(size: .init(width: 900, height: 680))
         window.contentView = host
-        defer { window.contentView = nil }
+        defer { window.detach() }
         host.layoutSubtreeIfNeeded()
         await Task.yield()
         vm.layouts.begin(.server)
@@ -266,10 +264,9 @@ extension ConnectionTests {
                 .environment(\.colorScheme, scheme)
                 .environment(\.useLiquidGlass, size.width > LayoutMetrics.minimumWindowSize.width)
             let host = NSHostingView(rootView: dashboard)
-            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless,
-                                  backing: .buffered, defer: false)
+            let window = TestWindow(size: size)
             window.contentView = host
-            defer { window.contentView = nil }
+            defer { window.detach() }
             host.wantsLayer = true
             host.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
             host.frame = NSRect(origin: .zero, size: size)

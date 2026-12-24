@@ -53,6 +53,13 @@ final class LocalizationTests: XCTestCase {
     }
 
     func testNavigationUnitsAndSettingsSearch() {
+        func checkAppearanceSearch() {
+            let settings = SettingsViewModel()
+            for query in [tr("Theme"), "Liquid Glass"] {
+                settings.query = query
+                XCTAssertEqual(settings.current, .appearance, query)
+            }
+        }
         let localization = Localization.shared
         let previous = localization.selection.language
         defer { localization.select(previous) }
@@ -65,6 +72,7 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(Format.cores(21), "21 ядро")
         XCTAssertEqual(Format.uptime(90_120), "1 день, 1 час, 2 минуты")
         XCTAssertEqual(Format.rate(1536), "1,5 КБ/с")
+        checkAppearanceSearch()
         XCTAssertTrue(SettingsSection.general.matches("english"))
         XCTAssertTrue(SettingsSection.terminal.matches("Размер шрифта"))
         XCTAssertTrue(SettingsSection.monitoring.matches("закрытии окна"))
@@ -90,7 +98,7 @@ final class LocalizationTests: XCTestCase {
         XCTAssertTrue(SettingsSection.general.matches("Русский"))
         XCTAssertTrue(SettingsSection.monitoring.matches("refresh"))
         XCTAssertTrue(SettingsSection.monitoring.matches("Dock"))
-        XCTAssertTrue(SettingsSection.appearance.matches("Liquid Glass"))
+        checkAppearanceSearch()
         XCTAssertFalse(SettingsSection.sidebar.matches("SSH Keys"))
         XCTAssertEqual(Preferences.interval(-1), 3)
         XCTAssertEqual(Preferences.fontSize(0), 13)

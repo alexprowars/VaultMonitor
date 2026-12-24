@@ -32,14 +32,18 @@ final class VMNavigationTests: XCTestCase {
         return edit
     }
 
-    func testHierarchyCoversAllOldDestinationsAndUsesServerSections() {
-        XCTAssertEqual(VMSection.hostTabs, [.machines, .storage, .networks, .templates, .backups])
-        XCTAssertEqual(VMSection.storageTabs, [.storage, .images])
-        XCTAssertEqual(VMGuestTab.allCases, [.overview, .console, .snapshots, .backups, .settings])
+    func testNavigationReachesEachSectionAndUsesTheCorrectInventory() {
+        let vm = VMViewModel()
+        for tab in VMGuestTab.allCases {
+            vm.show(tab)
+            XCTAssertEqual(vm.section.guestTab, tab)
+        }
         let settings = VMSection.settingsGroups.flatMap(\.items)
-        XCTAssertEqual(settings, [.general, .processor, .disks, .adapter, .usb, .pci, .display, .shares, .agent, .ssh])
+        XCTAssertEqual(settings.count, Set(settings).count)
         XCTAssertEqual(Set(settings), Set(VMSection.allCases.filter { $0.guestTab == .settings }))
-        XCTAssertEqual(Set(VMSection.allCases.filter { $0.guestTab == nil }), Set(VMSection.hostTabs + [.images]))
+        let host = VMSection.hostTabs.flatMap { $0 == .storage ? VMSection.storageTabs : [$0] }
+        XCTAssertEqual(host.count, Set(host).count)
+        XCTAssertEqual(Set(host), Set(VMSection.allCases.filter { $0.guestTab == nil }))
         XCTAssertEqual(VMSection.guestBackups.inventorySection, "backups")
         for section in settings {
             let dedicated = [VMSection.usb, .pci, .shares, .agent].contains(section)

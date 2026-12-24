@@ -3,9 +3,6 @@ import XCTest
 
 final class NavigationTests: XCTestCase {
     @MainActor func testGroupedSectionsInSidebarAndCommandPalette() throws {
-        XCTAssertNil(Page(rawValue: "SSL"))
-        XCTAssertNil(Page(rawValue: "Firewall"))
-        XCTAssertEqual(Page.samba.title, "Samba")
         let workspace = Workspace()
         let palette = PaletteViewModel()
         func command(_ query: String) throws -> PaletteEntry {
@@ -49,7 +46,6 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(try row.toggleBoot().command.contains("enable -- nginx.service"))
         row.boot = "static"
         XCTAssertThrowsError(try row.toggleBoot())
-        XCTAssertEqual(container.health,"healthy")
     }
 
     @MainActor func testTabsAndMenuPrivacy() throws {

@@ -79,7 +79,8 @@ def validate_options(req):
     config_require(len(domain) <= 200 and HOST.fullmatch(domain), "SITE")
     opt = req.get("options", {})
     kind = opt.get("kind", "php" if req.get("target") else "static")
-    config_require(kind in (*PHP_KINDS, *REMOTE_KINDS, "static", "node"), "SITE")
+    config_require(kind in (*PHP_KINDS, *REMOTE_KINDS, "static", "node", "customTemplate"), "SITE")
+    keys = template_keys(req) if kind == "customTemplate" else set()
     if "installLaravel" in opt:
         config_require(kind == "laravel" and type(opt["installLaravel"]) is bool, "SITE")
     if "processManager" in opt:
@@ -124,7 +125,7 @@ def validate_options(req):
     config_require(not opt.get("certificate") or req["tls"], "CERT_MATCH")
     if opt.get("certificate"):
         check_certificate(opt["certificate"], names)
-    if kind in PHP_KINDS:
+    if kind in PHP_KINDS or keys.intersection({"php_endpoint", "php_version"}):
         config_require(bool(opt.get("poolVersion")) != bool(req.get("target")), "POOL")
         config_require(not opt.get("systemUser") or opt.get("poolVersion"), "POOL")
     else:
@@ -138,6 +139,8 @@ def validate_options(req):
 
 def render_site(plan, challenge_only=False):
     opt, names, kind = plan.opt, plan.names, plan.kind
+    if kind == "customTemplate" and not challenge_only:
+        return render_custom_template(plan)
     domain, tls = names[0], plan.tls
     name = "    server_name " + " ".join(names) + ";"
     ipv6 = Path("/proc/net/if_inet6").exists()

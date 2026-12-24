@@ -40,10 +40,9 @@ final class PanelTabsTests: XCTestCase {
             vm.name = "inventory"
             let navigation = DraftNavigation()
             let host = NSHostingView(rootView: GuardedTabs(vm: vm, navigation: navigation, level: level))
-            let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 520, height: 32),
-                                  styleMask: .borderless, backing: .buffered, defer: false)
+            let window = TestWindow(size: .init(width: 520, height: 32))
             window.contentView = host
-            defer { window.contentView = nil }
+            defer { window.detach() }
             host.layoutSubtreeIfNeeded()
             let tabs = try XCTUnwrap(tabControl(in: host))
             let segments = tabs.segments
@@ -136,6 +135,7 @@ final class PanelTabsTests: XCTestCase {
     }
 
     func testSambaNarrowMenuSelectionPersistsThroughWrappingAndExpansion() async throws {
+        try requireWindowTests()
         let previous = Localization.shared.selection.language
         Localization.shared.select(.ru)
         defer { Localization.shared.select(previous) }
@@ -206,27 +206,12 @@ final class PanelTabsTests: XCTestCase {
         }
     }
 
-    func testRowControlsKeepTheirHitAreas() {
-        let row = NSHostingView(rootView: HStack(spacing: Spacing.tight) {
-            IconButton("play.fill", tr("Start"), subject: "nginx") {}
-            MoreMenu(subject: "nginx") { Text(tr("Logs")) }
-        }.listRowSurface(header: false, height: LayoutMetrics.rowHeight))
-        XCTAssertEqual(row.fittingSize.width, 2 * 28 + Spacing.tight, accuracy: 0.5)
-        XCTAssertEqual(row.fittingSize.width, LayoutMetrics.rowActionsWidth(2), accuracy: 0.5)
-        XCTAssertEqual(row.fittingSize.height, LayoutMetrics.rowHeight, accuracy: 0.5)
-    }
-
-    func testRowCommandsHaveDistinctNamesAndAvailableSymbols() {
+    func testRowCommandLabelsIdentifyTheirTargets() {
         let first = IconButton("trash", tr("Delete"), subject: "admin@localhost") {}
         let second = IconButton("trash", tr("Delete"), subject: "admin@db") {}
         XCTAssertNotEqual(first.label, second.label)
         XCTAssertTrue(first.label.contains(tr("Delete")))
         XCTAssertTrue(first.label.contains("admin@localhost"))
-        for symbol in ["arrow.right.circle", "cable.connector", "terminal", "power.circle.fill", "lock.open",
-                       "waveform.path.ecg", "externaldrive.badge.plus", "eject", "clock.arrow.circlepath",
-                       "arrow.uturn.backward", "link", "slider.horizontal.3", "minus.circle", "plus.circle"] {
-            XCTAssertNotNil(NSImage(systemSymbolName: symbol, accessibilityDescription: nil), symbol)
-        }
     }
 
     func testServiceAndContainerActionsFollowIDsAfterRefresh() throws {

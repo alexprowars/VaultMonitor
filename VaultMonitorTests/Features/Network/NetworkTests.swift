@@ -23,9 +23,9 @@ final class NetworkTests: XCTestCase {
                 let bar = NetworkToolbar(vm: vm).frame(width: width).environment(workspace).environment(\.useLiquidGlass, false)
                 let host = NSHostingView(rootView: bar)
                 let frame = NSRect(x: 0, y: 0, width: width, height: LayoutMetrics.buttonHeight)
-                let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+                let window = TestWindow(size: frame.size)
                 window.contentView = host
-                defer { window.contentView = nil }
+                defer { window.detach() }
                 var previousFrame: NSRect?
                 for tab in NetworkTab.allCases {
                     vm.section = tab

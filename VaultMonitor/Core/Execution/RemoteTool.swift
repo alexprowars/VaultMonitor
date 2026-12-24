@@ -58,7 +58,7 @@ enum RemoteTool {
             case .iso: ["VMCore", "VMStorage", rawValue]
             case .vmImport: ["VMCore", "VMStorage", "VMDomains", "VMDisk", "VMExport", "VMArchive", rawValue]
             case .certificate: ["Certbot", rawValue]
-            case .web: ["ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", "SiteBackup", rawValue]
+            case .web: ["ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "TemplateRenderer", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", "SiteBackup", rawValue]
             case .opcache: ["PHPRuntime", rawValue]
             case .supervisor: ["ConfigStore", "SupervisorRuntime", rawValue]
             case .config: ["ConfigStore", "ConfigFiles", "MySQLSettings", rawValue]

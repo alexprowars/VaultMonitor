@@ -84,13 +84,13 @@ class SitePlan:
             config_require(not any(row.pw_name == self.user for row in pwd.getpwall())
                            and not any(row.gr_name == self.user for row in grp.getgrall()), "SITE_USER")
         self.root = self.public = None
-        if self.kind not in REMOTE_KINDS:
+        if self.kind not in REMOTE_KINDS and (self.kind != "customTemplate" or req.get("root")):
             self.root = clean_path(req["root"])
             config_require(web_directory(self.root) and re.fullmatch(r"/[a-zA-Z0-9_./-]+", str(self.root))
                            and all(not p.startswith(".") for p in self.root.parts), "ROOT")
             self.public = self.root / "public" if self.kind in ("laravel", "symfony") else self.root
             config_require(self.public.resolve() == self.public, "ROOT")
-        self.challenge = self.public if self.kind not in (*REMOTE_KINDS, "node") else Path("/var/www") / ("vm-acme-" + self.domain)
+        self.challenge = self.public if self.kind not in (*REMOTE_KINDS, "node", "customTemplate") else Path("/var/www") / ("vm-acme-" + self.domain)
         self.endpoint = self.pool = self.pool_identity = None
         self.version = opt.get("poolVersion")
         if self.version:
@@ -143,6 +143,8 @@ class SitePlan:
         # Include choices that don't appear in an Nginx file, without binding or storing passwords.
         choices = {k: self.req.get(k) for k in ("options", "root", "database", "dbName", "linkDatabase", "email", "terms")}
         choices["dbUser"] = (self.req.get("dbLogin") or {}).get("name")
+        if self.kind == "customTemplate":
+            choices["target"] = self.req.get("target")
         choices["poolIdentity"] = self.pool_identity
         if self.laravel:
             choices["laravelVersion"] = self.laravel.major

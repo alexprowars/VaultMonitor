@@ -11,10 +11,9 @@ extension ConnectionTests {
             if software != nil { workspace.sections.software.value = missing }
             let host = NSHostingView(rootView: screen.padding(14).frame(width: 742, height: 555)
                 .environment(workspace).modifier(AppTheme()))
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 742, height: 555),
-                                  styleMask: .borderless, backing: .buffered, defer: false)
+            let window = TestWindow(size: .init(width: 742, height: 555))
             window.contentView = host
-            defer { window.contentView = nil }
+            defer { window.detach() }
             host.layoutSubtreeIfNeeded()
             if let software {
                 // A missing component must suppress the request until the inventory changes.
@@ -93,21 +92,11 @@ extension ConnectionTests {
             if [.machines, .console, .images, .templates, .shares, .usb, .pci, .agent].contains(section) {
                 try await checkVMResources(workspace, connection, vm)
             }
-            if section == .console {
-                let tunnel = VMConsole()
-                let guest = try XCTUnwrap(vm.current)
-                await tunnel.open(guest, on: connection)
-                defer { tunnel.stop() }
-                try await waitUntil("VM console") { tunnel.endpoint != nil || tunnel.error != nil }
-                XCTAssertEqual(tunnel.endpoint?.host, "127.0.0.1", tunnel.error ?? "")
-                XCTAssertEqual(tunnel.endpoint?.scheme, "vnc")
-                XCTAssertNotNil(tunnel.endpoint?.port)
-                tunnel.stop()
-                XCTAssertNil(tunnel.endpoint)
+            if section == .machines {
+                vm.open(.create)
+                XCTAssertEqual(vm.editor?.network, "net")
+                XCTAssertEqual(vm.editor?.poolPath, "/mnt/Hole/VirtualMachines/images")
             }
-            vm.open(.create)
-            XCTAssertEqual(vm.editor?.network, "net")
-            XCTAssertEqual(vm.editor?.poolPath, "/mnt/Hole/VirtualMachines/images")
         }
         let services = ServicesViewModel()
         services.section = 1
@@ -270,6 +259,49 @@ extension ConnectionTests {
             XCTAssertEqual(options["certificate"] as? String, "example.org")
         }
         XCTAssertTrue(wizard.password.isEmpty && wizard.confirmation.isEmpty)
+
+        // Use a private preferences suite so a running app's library is never touched.
+        let suite = UUID().uuidString
+        let preferences = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let library = FileManager.default.temporaryDirectory.appending(path: suite)
+        let empty = library.appending(path: "empty")
+        try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        defer {
+            preferences.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: library)
+        }
+        preferences.set(library.path, forKey: TemplateStore.preferenceKey)
+        var port = TemplateParameter()
+        port.key = "app_port"
+        port.label = "Application port"
+        port.type = .port
+        let template = NginxTemplate(metadata: .init(name: "Proxy", parameters: [port]),
+                                     source: "server { server_name {{domain}}; location / { proxy_pass http://127.0.0.1:{{app_port}}; } }")
+        try await TemplateStore(path: library.path).save(template)
+        let custom = SiteWizardModel()
+        custom.kind = .customTemplate
+        custom.domain = "shop.example.org"
+        let customScreen = SiteWizard(connection: connection, folders: nginx.folders, vm: custom).defaultAppStorage(preferences)
+        try await panel(customScreen, loading: custom.catalog) {
+            try await waitUntil("local Nginx library") { custom.library.items.first?.id == template.id }
+            custom.selectTemplate(try XCTUnwrap(custom.library.items.first?.template))
+            custom.next()
+            XCTAssertEqual(custom.step, 1)
+            custom.next()
+            XCTAssertEqual(custom.problem?.target, .parameter(port.key))
+            custom.parameterValues[port.key] = "8080"
+            custom.database = "postgres"
+            custom.dbName = "shop"
+            custom.next()
+            XCTAssertEqual(custom.step, 3)
+            try await waitUntil("custom preview") { custom.preview.value != nil || custom.preview.error != nil }
+            XCTAssertEqual(custom.preview.value?.revision, "preview-v1", custom.preview.error ?? "")
+            preferences.set(empty.path, forKey: TemplateStore.preferenceKey)
+            try await waitUntil("library switch") { custom.step == 0 && custom.library.items.isEmpty }
+            XCTAssertNil(custom.preview.value)
+            XCTAssertNil(custom.template)
+            XCTAssertTrue(custom.parameterValues.isEmpty)
+        }
 
         php.section = 2
         try await panel(PHPView(connection: connection, vm: php), loading: php.opcache.snapshot)

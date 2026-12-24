@@ -23,6 +23,8 @@ struct WebServersView: View {
                 PHPView(connection: connection, vm: vm.php)
             case .ssl:
                 RequiresSoftware(.certbot) { CertificatesView(connection: connection, vm: vm.certificates) }
+            case .templates:
+                NginxTemplatesView()
             }
         }
         .sheet(item: $vm.deletingSite) { SiteDeletionSheet(connection: connection, site: $0) }

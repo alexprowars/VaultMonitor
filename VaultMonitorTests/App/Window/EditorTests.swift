@@ -16,6 +16,7 @@ final class EditorTests: XCTestCase {
     }
 
     private func checkFieldMenu(label: String, titles: [String], unavailable: Set<Int> = []) async throws {
+        try requireWindowTests()
         var current = 1
         let field = FieldMenu(label: label, selection: Binding(get: { current }, set: { current = $0 }),
                               values: Array(titles.indices), unavailable: unavailable) { titles[$0] }
@@ -299,9 +300,9 @@ final class EditorTests: XCTestCase {
         let size = controller.sizeThatFits(in: LayoutMetrics.minimumWindowSize)
         XCTAssertEqual(size.width, LayoutMetrics.editorWidth, accuracy: 1)
         XCTAssertLessThanOrEqual(size.height, LayoutMetrics.editorHeight)
-        let panel = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        let panel = TestWindow(size: size)
         panel.contentView = controller.view
-        defer { panel.contentView = nil }
+        defer { panel.detach() }
         controller.view.layoutSubtreeIfNeeded()
         func scroll(in node: NSView) -> NSScrollView? {
             if let scroll = node as? NSScrollView, scroll.documentView?.bounds.height ?? 0 > size.height { return scroll }

@@ -41,6 +41,8 @@ extension ConnectionTests {
         }
         try await waitUntil("long process list") { processList(in: host) != nil }
         let tableScroll = try XCTUnwrap(processList(in: host))
+        let pageScroll = try XCTUnwrap(tableScroll.enclosingScrollView)
+        let pageStart = pageScroll.convert(pageScroll.bounds, to: host).minX
         processes.selection = 9060
         try await waitUntil("process inspector") { workspace.inspectorVisible && workspace.inspection?.id == "pid-9060" }
         host.layoutSubtreeIfNeeded()
@@ -65,7 +67,9 @@ extension ConnectionTests {
             XCTAssertEqual(workspace.inspection?.id, "pid-9060")
             XCTAssertEqual(Int(tableScroll.documentVisibleRect.minY / LayoutMetrics.rowHeight), first)
             let frame = tableScroll.convert(tableScroll.bounds, to: host)
-            XCTAssertLessThanOrEqual(frame.maxX + Spacing.row + WorkspaceLayout.inspectorWidth, size.width - Spacing.workspace + 1)
+            let viewport = pageScroll.convert(pageScroll.bounds, to: host)
+            XCTAssertEqual(viewport.minX, pageStart, accuracy: 1)
+            XCTAssertEqual(viewport.maxX + Spacing.row + WorkspaceLayout.inspectorWidth, size.width - Spacing.workspace, accuracy: 1)
             XCTAssertGreaterThanOrEqual(frame.width, Page.processes.minimumContentWidth - 1)
             XCTAssertGreaterThan(frame.height, 180)
             XCTAssertEqual(workspace.terminal.active.id, tab)

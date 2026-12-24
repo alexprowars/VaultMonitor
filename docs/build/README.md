@@ -30,7 +30,9 @@ The app embeds VaultMonitorWidget.appex. The sandboxed extension uses a [read-on
 
 Run `(cd Agent && go test ./... && go vet ./...)` for the collector and SQLite storage. With Docker running, `bash Integration/agent.sh amd64` and `bash Integration/agent.sh arm64` each boot an isolated Debian 13 systemd guest in QEMU. The tests cover installation, monitoring, sudo, updates, rollback, shutdown and both removal options. The guest has no network adapter or access to host folders.
 
-Run `make test` for the macOS suite and `python3 -I Integration/SiteReportTests.py`, `python3 -I Integration/HardwareTests.py` and `python3 -I Integration/WorkerTests.py` for offline server-side tests. With Docker running, `bash Integration/projects.sh` exercises Nginx, PHP-FPM, MariaDB and PostgreSQL in a disposable Debian container. It uses a local test certificate and publishes no ports.
+Run `make test` or press **⌘U** in Xcode to run the macOS tests in the background. VaultMonitor keeps its main window closed and skips tests that need visible windows or menus. Run `make test-ui` for the full suite. It opens the main window, native menus and VNC windows and can take focus.
+
+Run `python3 -I Integration/SiteReportTests.py`, `python3 -I Integration/HardwareTests.py` and `python3 -I Integration/WorkerTests.py` for offline server-side tests. With Docker running, `bash Integration/projects.sh` exercises Nginx, PHP-FPM, MariaDB and PostgreSQL in a disposable Debian container. It uses a local test certificate and publishes no ports.
 
 Run `bash Integration/guest-agent.sh` to test the guest service script with systemd, a VirtIO serial port and an offline package repository in an isolated Debian VM. This covers the UUID check, sudo installation, diagnostics, stop, start, restart and removal.
 

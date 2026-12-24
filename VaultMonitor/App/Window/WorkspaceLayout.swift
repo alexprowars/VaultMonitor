@@ -21,8 +21,7 @@ extension Page {
     }
 }
 
-/// The window and the inner split use the same budget, even with a fractional
-/// divider on a Retina display. The terminal spans the page and inspector together.
+/// The terminal spans the page and inspector together.
 struct WorkspaceLayout {
     static let inspectorWidth: CGFloat = 286
     let page: Page
@@ -33,14 +32,8 @@ struct WorkspaceLayout {
         showsInspector = inspectorVisible && page != .terminal
     }
 
-    static func sidebarWidth(in window: CGFloat) -> CGFloat {
-        min(236, max(LayoutMetrics.minimumSidebarWidth, window * 0.155))
-    }
-
-    func shouldCollapseSidebar(windowWidth: CGFloat, divider: CGFloat) -> Bool {
-        guard showsInspector else { return false }
-        let available = windowWidth - Self.sidebarWidth(in: windowWidth) - divider - 2 * Spacing.workspace
-        return pageViewport(in: available) < page.minimumContentWidth
+    static func sidebarWidth(in window: CGFloat, collapsed: Bool) -> CGFloat {
+        collapsed ? 56 : min(236, max(LayoutMetrics.minimumSidebarWidth, window * 0.155))
     }
 
     func pageViewport(in workspace: CGFloat) -> CGFloat {

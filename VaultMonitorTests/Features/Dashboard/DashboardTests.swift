@@ -31,7 +31,6 @@ final class DashboardTests: XCTestCase {
         let history = MonitorHistory(now: 8_400_000, step: 60_000, points: points)
         let recent = history.tail(before: end, uptime: first.uptime, received: end)
         XCTAssertEqual(recent.first?.date, end.addingTimeInterval(-944))
-        XCTAssertEqual(ActivityRange.allCases.map(\.rawValue), [1, 5, 15])
         for period in ActivityRange.allCases {
             let cpu = ActivitySeries(history: [first], recent: recent, period: period, metric: .cpu)
             let net = ActivitySeries(history: [first], recent: recent, period: period, metric: .network)

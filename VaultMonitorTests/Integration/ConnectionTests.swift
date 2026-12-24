@@ -332,15 +332,23 @@ final class ConnectionTests: XCTestCase {
         workspace.files.local.current.navigate(work + "/local")
         let shell = workspace.terminal.active.shell
         defer { workspace.shutdown() }
+
+        // Check the expected error before mounting RootView, which presents errors as native alerts.
+        let stale = try Crontab(text: "# outdated\n").change(CronJob(id: -1, schedule: "@hourly", command: "true", enabled: true))
+        workspace.apply(stale, on: connection)
+        try await waitUntil("stale schedule rejection") { !workspace.changing }
+        XCTAssertEqual(workspace.error, tr("The schedule changed on the server. Refresh the list and try editing again."))
+        workspace.error = nil
+
         let container = try ModelContainer(for: SavedServer.self, SSHKey.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let app = AccessView().environment(workspace).modelContainer(container)
             .defaultAppStorage(.standard).modifier(AppTheme()).defaultAppStorage(defaults)
         let host = NSHostingView(rootView: app)
         host.sizingOptions = []
         host.frame = NSRect(x: 0, y: 0, width: 1280, height: 790)
-        let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        let window = TestWindow(size: host.frame.size)
         window.contentView = host
-        defer { window.contentView = nil }
+        defer { window.detach() }
         func layout() async {
             host.layoutSubtreeIfNeeded()
             await Task.yield()
@@ -413,11 +421,6 @@ final class ConnectionTests: XCTestCase {
         XCTAssertFalse(workspace.access.locked)
         XCTAssertTrue(view.isDescendant(of: host))
         XCTAssertTrue(workspace.terminal.active.shell.view === view)
-        let stale = try Crontab(text: "# outdated\n").change(CronJob(id: -1, schedule: "@hourly", command: "true", enabled: true))
-        workspace.apply(stale, on: connection)
-        try await waitUntil("stale schedule rejection") { !workspace.changing }
-        XCTAssertEqual(workspace.error, tr("The schedule changed on the server. Refresh the list and try editing again."))
-        workspace.error = nil
         for page in [Page.processes, .hardware, .problems, .services, .docker, .users, .cron, .storage, .samba, .logs, .packages, .servers, .files, .network, .databases, .web, .security, .dashboard] {
             workspace.page = page
             await layout()

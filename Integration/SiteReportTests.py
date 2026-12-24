@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 scripts = Path(__file__).resolve().parents[1] / "VaultMonitor/Features"
 worker = {"__name__": "offline"}
-for name in ("ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", "SiteBackup", "WebTool"):
+for name in ("ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "TemplateRenderer", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", "SiteBackup", "WebTool"):
     source = next(scripts.glob("*/Scripts/" + name + ".py"))
     exec(compile(source.read_text(), str(source), "exec"), worker)
 
@@ -759,6 +759,93 @@ server { server_name shop.example.org; set $php_sock unix:/run/php/other.sock; r
         report = self.report()
         self.assertTrue(report["metadataError"])
         self.assertEqual(report["domains"], ["shop.example.org"])
+
+    def test_custom_template_resource_selection_and_preview_revision(self):
+        root = self.site.parent.parent
+        directory = root / "demo"
+        (worker["PHP_ROOT"] / "8.4/fpm/pool.d").mkdir(parents=True)
+        config = self.site.with_name("demo.example.org.conf")
+        text = """# {{domain}} {{php_version}}
+server {
+    server_name {{server_names}};
+    root {{root}}/public;
+    ssl_certificate {{ssl_certificate}};
+    ssl_certificate_key {{ssl_certificate_key}};
+    ssl_trusted_certificate {{ssl_trusted_certificate}};
+    auth_basic_user_file {{auth_file}};
+    location ^~ /.well-known/acme-challenge/ { root {{acme_root}}; }
+    location / { try_files $uri $uri/ /index.php?$query_string; }
+    location = /index.php { fastcgi_pass {{php_endpoint}}; fastcgi_read_timeout {{seconds}}s; }
+}
+"""
+        metadata = dict(schemaVersion=1, parameters=[dict(key="seconds", type="integer", min=1, max=900)])
+        template = dict(metadata=metadata, source=text, values=dict(seconds="90"))
+        opts = dict(kind="customTemplate", template=template, basicUser="demo", poolVersion="8.4",
+                    poolName="demo", aliases=["www.demo.example.org"])
+        req = dict(action="preview", domain="demo.example.org", path=str(config), root=str(directory),
+                   options=opts, tls=True, terms=True, email="dev@example.org")
+        with patch.dict(worker, WWW=(root,), AUTH_DIR=root/"auth", CERTS=root/"certs"), patch("shutil.which", return_value="certbot"):
+            review = worker["web_project"](req)
+            self.assertEqual(len(review["files"]), 2)
+            result = review["files"][0]["text"]
+            for value in ["# demo.example.org 8.4", "server_name demo.example.org www.demo.example.org;",
+                          f"root {directory}/public;", "fastcgi_pass unix:/run/php/vm-8.4-demo.sock;",
+                          f"ssl_certificate {root}/certs/demo.example.org/fullchain.pem;",
+                          f"ssl_trusted_certificate {root}/certs/demo.example.org/chain.pem;",
+                          f"auth_basic_user_file {root}/auth/demo.example.org;", "fastcgi_read_timeout 90s;",
+                          "try_files $uri $uri/ /index.php?$query_string;", "root /var/www/vm-acme-demo.example.org;"]:
+                self.assertIn(value, result)
+            self.assertNotIn("{{", result)
+            self.assertNotIn("listen", result)
+            self.assertFalse(directory.exists() or config.exists())
+            temporary = worker["render_site"](worker["SitePlan"](req, config), challenge_only=True)
+            self.assertIn("location ^~ /.well-known/acme-challenge/", temporary)
+            self.assertNotIn("fastcgi", temporary)
+            metadata["parameters"][0]["min"] = 2
+            with self.assertRaisesRegex(SystemExit, "SITE_CHANGED"):
+                worker["web_project"](dict(req, action="create", previewRevision=review["revision"]))
+            template["source"] = text.replace("{{acme_root}}", "/srv/acme")
+            with self.assertRaisesRegex(SystemExit, "TEMPLATE"):
+                worker["web_project"](req)
+            opts["certificate"] = "production"
+            with patch.dict(worker, check_certificate=Mock()):
+                selected = worker["web_project"](req)["files"][0]["text"]
+                self.assertIn("production/privkey.pem", selected)
+                self.assertIn("production/chain.pem", selected)
+
+    def test_custom_template_rejects_bad_inputs_and_unrequested_resources(self):
+        source = "server { server_name {{domain}}; # {{option}}\n}"
+        field = dict(key="option", type="string")
+        template = dict(metadata=dict(schemaVersion=1, parameters=[field]), source=source, values=dict(option="ok"))
+        opts = dict(kind="customTemplate", template=template)
+        req = dict(action="preview", domain="demo.example.org", path=str(self.site.with_name("demo.example.org.conf")),
+                   options=opts, tls=False)
+        run = worker["web_project"]
+        for kind, good, bad in [("port", "1", "65536"), ("string", "ok", "a;return"),
+                                ("list", "on", "other"), ("integer", "-42", "1.2"), ("ip", "::1", "127.1"),
+                                ("path", "/srv/demo", "/srv/../etc"), ("domain", "foo.local", "foo"),
+                                ("url", "http://localhost:3000/api", "https://a:b@host")]:
+            field.update(type=kind, choices=["on", "off"])
+            template["values"]["option"] = good
+            self.assertIn("# " + good, run(req)["files"][0]["text"])
+            for invalid in [bad, "", "a\nb", "{{domain}}", "$host", "a b", None]:
+                template["values"]["option"] = invalid
+                with self.subTest(kind=kind, invalid=invalid), self.assertRaises(SystemExit):
+                    run(req)
+        field.update(type="string")
+        template["values"]["option"] = "ok"
+        for extra in [dict(aliases=["alias.local"]), dict(basicUser="demo"), dict(poolVersion="8.4"),
+                      dict(systemUser="demo")]:
+            with self.assertRaises(SystemExit):
+                run(dict(req, options=dict(opts, **extra)))
+        for suffix in ["{{undeclared}}", "{{bad key}}", "{{incomplete", "{{{domain}}}", "{{root}}",
+                       "{{ssl_certificate_key}}", "{{ssl_trusted_certificate}}"]:
+            template["source"] = source + suffix
+            with self.assertRaisesRegex(SystemExit, "TEMPLATE"):
+                run(req)
+        template["source"] = source.replace("{{domain}}", "another.example.org")
+        with self.assertRaisesRegex(SystemExit, "TEMPLATE_NAMES"):
+            run(req)
 
     def test_service_previews_and_docker_binding_are_read_only(self):
         root = self.site.parent.parent

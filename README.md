@@ -22,7 +22,7 @@ VaultMonitor is a native macOS app for monitoring and managing Debian and Ubuntu
 - **Investigate a spike.** Compare CPU, memory, disk I/O and network traffic. Find the busiest process, inspect a systemd service and follow its logs.
 - **[Customize the dashboard](docs/overview/README.md#customize-the-dashboard).** Arrange 24 types of widgets in a shared layout or adjust the view for a specific server.
 - **Manage Docker and KVM.** Check container health, validate Compose changes before deployment, open a VM console over VNC or schedule disk backups.
-- **Maintain a website.** Check HTTP responses and certificate expiry, edit Nginx or PHP-FPM settings and compare saved configurations with the live files.
+- **Publish and maintain websites.** Reuse [Nginx templates](docs/web-servers/README.md#nginx-templates), preview each site's configuration and check HTTP responses and certificate expiry.
 - **Work with files.** Transfer folders over SFTP, preview files with Quick Look and review changes before saving to the server.
 
 Live monitoring works over SSH. The optional [VaultMonitor Agent](docs/settings/README.md#install-the-optional-monitoring-agent) keeps collecting host and VM metrics while your Mac is disconnected. It stores 30 days of history by default.
@@ -54,7 +54,7 @@ VaultMonitor — приложение для macOS, которое помога�
 - **Найти причину скачка нагрузки.** Сопоставьте загрузку CPU, расход памяти, активность дисков и сетевой трафик. Найдите самый загруженный процесс, проверьте службу systemd и откройте её журнал.
 - **[Настроить обзор](docs/overview/README.ru.md#как-настроить-обзор).** Выберите виджеты из 24 доступных типов и сохраните раскладку для одного сервера или для всех профилей без индивидуальных настроек.
 - **Управлять Docker и KVM.** Следите за состоянием контейнеров, проверяйте конфигурацию Compose перед развёртыванием, открывайте консоль VM по VNC и настраивайте резервное копирование дисков по расписанию.
-- **Обслуживать сайт.** Проверьте ответы HTTP и сроки действия сертификатов, измените настройки Nginx или PHP-FPM и сравните сохранённые версии конфигураций с действующими.
+- **Публиковать и обслуживать сайты.** Используйте [шаблоны Nginx](docs/web-servers/README.ru.md#шаблоны-nginx), просматривайте конфигурацию перед публикацией и проверяйте ответы HTTP и сроки действия сертификатов.
 - **Работать с файлами.** Передавайте папки по SFTP, просматривайте файлы через Quick Look и проверяйте изменения перед сохранением на сервере.
 
 Для текущих показателей достаточно SSH. Дополнительный [VaultMonitor Agent](docs/settings/README.ru.md#установка-vaultmonitor-agent) продолжает собирать метрики хоста и виртуальных машин, пока Mac отключён. По умолчанию агент хранит историю за 30 дней.

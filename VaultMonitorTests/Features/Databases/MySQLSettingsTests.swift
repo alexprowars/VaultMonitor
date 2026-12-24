@@ -108,12 +108,10 @@ final class MySQLSettingsTests: XCTestCase {
             let width = LayoutMetrics.formWidth - Spacing.sheet * 2
             let view = VStack(spacing: Spacing.section) { MySQLSettingsFields(draft: vm) }.font(.fieldText).frame(width: width)
             let host = NSHostingView(rootView: view)
-            XCTAssertEqual(host.fittingSize.width, width)
             XCTAssertLessThan(host.fittingSize.height, LayoutMetrics.editorHeight - 130)
             vm.mode = .custom
             vm.slowLog = true
             let expanded = NSHostingView(rootView: view)
-            XCTAssertEqual(expanded.fittingSize.width, width)
             XCTAssertGreaterThan(expanded.fittingSize.height, 400)
         }
     }

@@ -21,8 +21,7 @@ struct WorkspacePanels<Content: View, Inspector: View>: View {
             let viewport = layout.pageViewport(in: area.size.width)
             let width = max(viewport, layout.page.minimumContentWidth)
             HStack(spacing: Spacing.row) {
-                // Keep one hierarchy through resizes. When the user explicitly
-                // reopens the sidebar, only the page needs to scroll sideways.
+                // Only the page scrolls horizontally. Both side panels stay in place.
                 ScrollView(.horizontal) {
                     PageContent(content: content).frame(width: width)
                 }
@@ -38,35 +37,21 @@ struct WorkspacePanels<Content: View, Inspector: View>: View {
 
 struct WindowLayout<Content: View>: View {
     @ViewBuilder let content: () -> Content
-    @Environment(Workspace.self) private var model
     @Environment(\.pixelLength) private var pixel
-    @State private var sidebarVisible = true
-    @State private var showWhileNarrow = false
+    @AppStorage(Preferences.sidebarCollapsedKey) private var sidebarCollapsed = false
 
     var body: some View {
         GeometryReader { frame in
-            let width = WorkspaceLayout.sidebarWidth(in: frame.size.width)
-            let layout = WorkspaceLayout(page: model.page, inspectorVisible: model.session != nil && model.inspectorVisible)
-            let narrow = layout.shouldCollapseSidebar(windowWidth: frame.size.width, divider: pixel)
-            let sidebar = Binding(
-                get: { sidebarVisible && (!narrow || showWhileNarrow) },
-                set: { visible in
-                    sidebarVisible = visible
-                    showWhileNarrow = narrow && visible
-                }
-            )
+            let width = WorkspaceLayout.sidebarWidth(in: frame.size.width, collapsed: sidebarCollapsed)
             VStack(spacing: 0) {
-                ConnectionBar(sidebarVisible: sidebar, sidebarWidth: width)
+                ConnectionBar(sidebarCollapsed: $sidebarCollapsed, sidebarWidth: width)
                 Divider()
                 HStack(spacing: 0) {
-                    if sidebar.wrappedValue {
-                        Sidebar().frame(width: width)
-                        Divider().frame(width: pixel)
-                    }
+                    Sidebar(collapsed: sidebarCollapsed).frame(width: width)
+                    Divider().frame(width: pixel)
                     content().padding(.horizontal, Spacing.workspace).padding(.vertical, Spacing.section)
                 }
             }
-            .onChange(of: narrow) { if !narrow { showWhileNarrow = false } }
         }
         .font(.panelText)
         .background(Palette.canvas).foregroundStyle(Palette.text).ignoresSafeArea()

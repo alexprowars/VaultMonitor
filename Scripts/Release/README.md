@@ -4,7 +4,8 @@ Run these commands from the repository root on an Apple silicon Mac with Xcode 2
 
 | Command | Result |
 | --- | --- |
-| `make test` | Runs the VaultMonitor test suite on macOS |
+| `make test` | Runs macOS tests in the background, skipping checks that need visible windows or menus |
+| `make test-ui` | Runs the full macOS suite, including tests that open windows and may take focus |
 | `make app` | Builds the local app in `.build/Xcode/Build/Products/Release/` without Sparkle |
 | `make dmg` | Builds the app with Sparkle, verifies the mounted image and writes the DMG and its SHA-256 file to `dist/` |
 | `make release` | Builds the image, signs and verifies the update, then stages all three files in `dist/releases/v<version>/` |
@@ -22,9 +23,9 @@ Reuse the same identity for subsequent releases. For a new fork, change the bund
 ## Publishing a stable release
 
 1. Increase `MARKETING_VERSION` and the integer `CURRENT_PROJECT_VERSION` for the app and widget in both configurations of the [Xcode project](../../VaultMonitor.xcodeproj/project.pbxproj). Sparkle compares the integer build number.
-2. Run `make test` and `make release` from the revision you intend to tag. The scripts verify the architecture, minimum macOS version, resources and signatures. They also check the feed against the bundle identifier, build, download URL and exact DMG size.
+2. Run `make test-ui` and `make release` from the revision you intend to tag. The scripts verify the architecture, minimum macOS version, resources and signatures. They also check the feed against the bundle identifier, build, download URL and exact DMG size.
 3. In `dist/releases/v<version>/`, run `shasum -a 256 -c VaultMonitor-*.dmg.sha256`. Copy the app out of the image, eject it and test first launch. For subsequent versions, also test an upgrade from the previous release.
-4. Push the commit and its matching tag, for example `v0.6.0`. Open [GitHub Releases](https://github.com/alexprowars/VaultMonitor/releases), select that tag, and attach the three files from the same version directory. For version 0.6.0 these are `VaultMonitor-0.6.0-arm64.dmg`, `VaultMonitor-0.6.0-arm64.dmg.sha256` and `appcast.xml`. Keep the filenames and signed bytes unchanged.
+4. Push the commit and its matching tag, for example `v0.7.0`. Open [GitHub Releases](https://github.com/alexprowars/VaultMonitor/releases), select that tag, and attach the three files from the same version directory. For version 0.7.0 these are `VaultMonitor-0.7.0-arm64.dmg`, `VaultMonitor-0.7.0-arm64.dmg.sha256` and `appcast.xml`. Keep the filenames and signed bytes unchanged.
 5. Review the notes and attachments, then publish as the latest stable release. Verify that the [latest feed](https://github.com/alexprowars/VaultMonitor/releases/latest/download/appcast.xml) and its download match the staged files. Check **VaultMonitor → Check for Updates…** from the installed app.
 
 ## GitHub Actions

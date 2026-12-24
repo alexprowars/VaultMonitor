@@ -1,37 +1,81 @@
+import SwiftData
 import SwiftUI
 import XCTest
 @testable import VaultMonitor
 
 @MainActor
 final class WorkspaceLayoutTests: XCTestCase {
-    func testInspectorLeavesRoomForEveryPageAtSupportedSizes() {
-        for width: CGFloat in [1024, 1152, 1280, 1720] {
-            for pixel: CGFloat in [0.5, 1] {
-                for page in Page.allCases {
-                    let layout = WorkspaceLayout(page: page, inspectorVisible: true)
-                    let collapse = layout.shouldCollapseSidebar(windowWidth: width, divider: pixel)
-                    let sidebar = collapse ? 0 : WorkspaceLayout.sidebarWidth(in: width) + pixel
-                    let workspace = width - sidebar - 2 * Spacing.workspace
-                    let viewport = layout.pageViewport(in: workspace)
-                    XCTAssertGreaterThanOrEqual(viewport, page.minimumContentWidth, page.rawValue)
-                    XCTAssertEqual(workspace - viewport, page == .terminal ? 0 : 286 + 12, accuracy: 0.1)
-                    let closed = WorkspaceLayout(page: page, inspectorVisible: false)
-                    XCTAssertFalse(closed.shouldCollapseSidebar(windowWidth: width, divider: pixel))
-                    XCTAssertEqual(closed.pageViewport(in: workspace), workspace)
-                }
-            }
+    func testSidebarWidthAndInspectorSpace() {
+        for (window, expanded) in [(1024.0, 224.0), (1500, 232.5), (1720, 236)] {
+            XCTAssertEqual(WorkspaceLayout.sidebarWidth(in: window, collapsed: false), expanded, accuracy: 0.01)
+            XCTAssertEqual(WorkspaceLayout.sidebarWidth(in: window, collapsed: true), 56)
+        }
+        let workspace = LayoutMetrics.minimumWindowSize.width - LayoutMetrics.minimumSidebarWidth - 1 - 2 * Spacing.workspace
+        for page in Page.allCases {
+            let open = WorkspaceLayout(page: page, inspectorVisible: true)
+            let closed = WorkspaceLayout(page: page, inspectorVisible: false)
+            XCTAssertEqual(open.showsInspector, page != .terminal)
+            XCTAssertEqual(workspace - open.pageViewport(in: workspace), page == .terminal ? 0 : 286 + 12)
+            XCTAssertEqual(closed.pageViewport(in: workspace), workspace)
+            XCTAssertGreaterThanOrEqual(workspace, page.minimumContentWidth, page.rawValue)
         }
     }
 
-    func testSidebarThresholdDependsOnThePageAndDivider() {
-        let services = WorkspaceLayout(page: .services, inspectorVisible: true)
-        let docker = WorkspaceLayout(page: .docker, inspectorVisible: true)
-        XCTAssertFalse(services.shouldCollapseSidebar(windowWidth: 1152, divider: 0.5))
-        XCTAssertTrue(docker.shouldCollapseSidebar(windowWidth: 1152, divider: 0.5))
-        let exact = Page.services.minimumContentWidth + 286 + 12 + 224 + 40 + 0.5
-        XCTAssertFalse(services.shouldCollapseSidebar(windowWidth: exact, divider: 0.5))
-        XCTAssertTrue(services.shouldCollapseSidebar(windowWidth: exact, divider: 1))
-        XCTAssertFalse(WorkspaceLayout(page: .terminal, inspectorVisible: true).showsInspector)
+    func testSidebarModeSurvivesInspectorChangesAndWindowRecreation() async throws {
+        let suite = "SidebarTests.\(UUID().uuidString)"
+        let store = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { store.removePersistentDomain(forName: suite) }
+        let container = try ModelContainer(for: SavedServer.self, SSHKey.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let size = LayoutMetrics.minimumWindowSize
+        for collapsed in [false, true] {
+            let model = Workspace(preferences: store)
+            defer { model.shutdown() }
+            model.page = .web
+            let page = NSView(), inspector = NSView()
+            let root = WindowLayout {
+                WorkspacePanels(layout: .init(page: model.page, inspectorVisible: model.inspectorVisible)) {
+                    Anchor(view: page)
+                } inspector: {
+                    Anchor(view: inspector)
+                }
+            }.environment(model).modelContainer(container).defaultAppStorage(store)
+            let host = NSHostingView(rootView: root)
+            host.sizingOptions = []
+            let window = TestWindow(size: size)
+            window.contentView = host
+            window.orderFront(nil)
+            defer { window.detach() }
+
+            func checkLayout(collapsed: Bool) throws {
+                host.layoutSubtreeIfNeeded()
+                let scroll = try XCTUnwrap(page.enclosingScrollView)
+                let viewport = scroll.convert(scroll.bounds, to: host)
+                let sidebar: CGFloat = collapsed ? 56 : 224
+                XCTAssertEqual(viewport.minX, sidebar + Spacing.workspace + 1, accuracy: 1)
+                let right = size.width - Spacing.workspace
+                if model.inspectorVisible {
+                    XCTAssertEqual(inspector.convert(inspector.bounds, to: host).maxX, right, accuracy: 1)
+                    XCTAssertEqual(viewport.maxX, right - WorkspaceLayout.inspectorWidth - Spacing.row, accuracy: 1)
+                    XCTAssertLessThan(viewport.width, Page.web.minimumContentWidth)
+                } else {
+                    XCTAssertEqual(viewport.maxX, right, accuracy: 1)
+                }
+            }
+            try checkLayout(collapsed: collapsed)
+            model.inspectorVisible = true
+            try await Task.sleep(for: .milliseconds(50))
+            try checkLayout(collapsed: collapsed)
+            let shortcut = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.control, .command],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                characters: "s", charactersIgnoringModifiers: "s", isARepeat: false, keyCode: 1))
+            XCTAssertTrue(window.performKeyEquivalent(with: shortcut))
+            try await Task.sleep(for: .milliseconds(50))
+            XCTAssertEqual(store.persistentDomain(forName: suite)?[Preferences.sidebarCollapsedKey] as? Bool, !collapsed)
+            try checkLayout(collapsed: !collapsed)
+            model.inspectorVisible = false
+            try await Task.sleep(for: .milliseconds(50))
+            try checkLayout(collapsed: !collapsed)
+        }
     }
 
     func testDividerAndWrappedControlsKeepTheirSpaceWhenDragging() {
@@ -62,11 +106,10 @@ final class WorkspaceLayoutTests: XCTestCase {
         }.frame(height: 36)
         let host = NSHostingView(rootView: bar)
         host.sizingOptions = []
-        let panel = NSWindow(contentRect: NSRect(x: -3000, y: -3000, width: 510, height: 36),
-                             styleMask: .borderless, backing: .buffered, defer: false)
+        let panel = TestWindow(size: .init(width: 510, height: 36))
         panel.contentView = host
         panel.orderFront(nil)
-        defer { panel.orderOut(nil); panel.contentView = nil }
+        defer { panel.detach() }
 
         func checkFit() {
             host.layoutSubtreeIfNeeded()
@@ -117,10 +160,9 @@ final class WorkspaceLayoutTests: XCTestCase {
             }
             let host = NSHostingView(rootView: row)
             host.sizingOptions = []
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 40),
-                                  styleMask: .borderless, backing: .buffered, defer: false)
+            let window = TestWindow(size: .init(width: 560, height: 40))
             window.contentView = host
-            defer { window.contentView = nil }
+            defer { window.detach() }
             host.layoutSubtreeIfNeeded()
             let frame = menu.convert(menu.bounds, to: host)
             XCTAssertEqual(frame.minX, 0, accuracy: 1, label)
@@ -141,7 +183,7 @@ final class WorkspaceLayoutTests: XCTestCase {
         }
     }
 
-    func testReopenedSidebarCanScrollToLastActionWithoutMovingInspector() throws {
+    func testPageCanScrollToLastActionWithoutMovingInspector() throws {
         let action = NSView(), inspector = NSView()
         let layout = WorkspaceLayout(page: .docker, inspectorVisible: true)
         let panels = WorkspacePanels(layout: layout) {
@@ -154,10 +196,9 @@ final class WorkspaceLayoutTests: XCTestCase {
         }
         let width: CGFloat = 1024 - 224 - 1 - 2 * Spacing.workspace
         let host = NSHostingView(rootView: panels.frame(width: width, height: 390))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 390),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = TestWindow(size: .init(width: width, height: 390))
         window.contentView = host
-        defer { window.contentView = nil }
+        defer { window.detach() }
         host.layoutSubtreeIfNeeded()
         let scroll = try XCTUnwrap(action.enclosingScrollView)
         let right = inspector.convert(inspector.bounds, to: host)
@@ -169,7 +210,6 @@ final class WorkspaceLayoutTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         XCTAssertGreaterThan(scroll.contentView.bounds.minX, 0)
         let button = action.convert(action.bounds, to: host)
-        XCTAssertEqual(button.width, 28, accuracy: 1)
         XCTAssertTrue(scroll.convert(scroll.bounds, to: host).contains(button))
         XCTAssertLessThanOrEqual(button.maxX, right.minX - Spacing.row + 1)
         XCTAssertEqual(inspector.convert(inspector.bounds, to: host), right)

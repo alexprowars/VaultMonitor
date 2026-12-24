@@ -149,7 +149,7 @@
 		AC1000000000000000000025 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -157,7 +157,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_FILE = "VaultMonitor-Info.plist";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to local servers over SSH and discover Time Machine shares via Bonjour.";
-				MARKETING_VERSION = 0.6.0;
+				MARKETING_VERSION = 0.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.vaultmonitor.mac;
 				PRODUCT_NAME = VaultMonitor;
 			};
@@ -177,7 +177,7 @@
 		AC1000000000000000000026 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -185,7 +185,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_FILE = "VaultMonitor-Info.plist";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to local servers over SSH and discover Time Machine shares via Bonjour.";
-				MARKETING_VERSION = 0.6.0;
+				MARKETING_VERSION = 0.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.vaultmonitor.mac;
 				PRODUCT_NAME = VaultMonitor;
 			};
@@ -227,12 +227,12 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = VaultMonitorWidget.entitlements;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "VaultMonitorWidget-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = VaultMonitor;
-				MARKETING_VERSION = 0.6.0;
+				MARKETING_VERSION = 0.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.vaultmonitor.mac.widget;
 				PRODUCT_NAME = VaultMonitorWidget;
 				SKIP_INSTALL = YES;
@@ -244,12 +244,12 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = VaultMonitorWidget.entitlements;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "VaultMonitorWidget-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = VaultMonitor;
-				MARKETING_VERSION = 0.6.0;
+				MARKETING_VERSION = 0.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.vaultmonitor.mac.widget;
 				PRODUCT_NAME = VaultMonitorWidget;
 				SKIP_INSTALL = YES;

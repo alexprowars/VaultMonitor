@@ -39,6 +39,8 @@ struct CommandResult: Sendable {
             case "VM_CONFIG_BACKUP_DB": tr("Database export failed. Check the client, permissions and available space.")
             case "VM_CONFIG_BACKUP_MOUNT": tr("The project contains another mounted device. Back it up separately.")
             case "VM_CONFIG_INVALID": tr("Check the file path, permissions, size and UTF-8 encoding. Links are not supported.")
+            case "VM_CONFIG_TEMPLATE": tr("Check template variables, values and required resources.")
+            case "VM_CONFIG_TEMPLATE_NAMES": tr("The server_name directives must match the site domain and aliases.")
             case "VM_CONFIG_CHANGED": tr("The file changed or already exists. Reopen it before saving.")
             case "VM_CONFIG_PRIVATE": tr("The version directory must belong to this SSH user and be private (0700).")
             case "VM_CONFIG_NGINX": tr("Nginx rejected the configuration. Check this site and the main configuration.")

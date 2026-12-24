@@ -4,7 +4,25 @@ import XCTest
 
 final class WindowChromeTests: XCTestCase {
     @MainActor
+    func testBackgroundHostKeepsAppAndLayoutWindowsOffScreen() {
+        XCTAssertTrue(TestHost.running)
+        let panel = TestWindow(size: .init(width: 1280, height: 790))
+        defer { panel.detach() }
+        panel.orderFront(nil)
+        if TestHost.background {
+            XCTAssertEqual(NSApp.activationPolicy(), .accessory)
+            XCTAssertFalse(NSApp.isActive)
+            XCTAssertFalse(NSApp.windows.contains { $0.title == "VaultMonitor" && $0.isVisible })
+        }
+        XCTAssertEqual(panel.alphaValue, 0)
+        XCTAssertTrue(panel.ignoresMouseEvents)
+        XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
+        XCTAssertFalse(NSScreen.screens.contains { $0.frame.intersects(panel.frame) })
+    }
+
+    @MainActor
     func testMenuBarModeHidesAndRestoresTheSameWindow() async throws {
+        try requireWindowTests()
         let window = try XCTUnwrap(NSApp.windows.first { $0.title == "VaultMonitor" })
         let anchor = try XCTUnwrap(find(MainWindowLink.Anchor.self, in: XCTUnwrap(window.contentView)))
         let app = try XCTUnwrap(anchor.link?.app)
@@ -61,6 +79,7 @@ final class WindowChromeTests: XCTestCase {
 
     @MainActor
     func testNativeControlsAlignWithConnectionBarAfterResize() throws {
+        try requireWindowTests()
         let window = try XCTUnwrap(NSApp.windows.first { $0.title == "VaultMonitor" })
         let original = window.frame
         defer { window.setFrame(original, display: false) }

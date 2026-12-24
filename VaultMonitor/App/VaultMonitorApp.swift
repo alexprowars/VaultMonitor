@@ -1,11 +1,21 @@
 import SwiftUI
 import SwiftData
 
+enum TestHost {
+    static let running = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil ||
+        NSClassFromString("XCTestCase") != nil
+    static let background = running && ProcessInfo.processInfo.environment["VAULTMONITOR_WINDOW_TESTS"] != "1"
+}
+
 @main
 struct VaultMonitorApp: App {
     @NSApplicationDelegateAdaptor(VaultMonitorDelegate.self) private var app
     private var model: Workspace { app.model }
     @AppStorage(Preferences.menuKey) private var keepInMenuBar = false
+
+    init() {
+        if TestHost.background { NSApplication.shared.setActivationPolicy(.accessory) }
+    }
 
     var body: some Scene {
         // Commands are part of the scene and don't inherit the content's locale.
@@ -28,6 +38,8 @@ struct VaultMonitorApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1280, height: 790)
+        .defaultLaunchBehavior(TestHost.background ? .suppressed : .automatic)
+        .restorationBehavior(TestHost.background ? .disabled : .automatic)
         .commands {
             #if VAULTMONITOR_UPDATES
             CommandGroup(after: .appInfo) {
@@ -73,7 +85,7 @@ struct VaultMonitorApp: App {
             }
         }
 
-        MenuBarExtra(isInserted: $keepInMenuBar) {
+        MenuBarExtra(isInserted: TestHost.background ? .constant(false) : $keepInMenuBar) {
             Button(tr("Open VaultMonitor")) { app.showWindow() }
             Divider()
             Button(tr("Quit VaultMonitor")) { NSApp.terminate(nil) }.keyboardShortcut("q")

@@ -17,6 +17,8 @@ struct RemoteChange: Identifiable {
 
     // A row can disappear or become ineligible while the confirmation is open.
     var isAvailable: @MainActor () -> Bool = { true }
+    // Validate local inputs once after confirmation and authentication, off the view update path.
+    var validateBeforeExecution: (@MainActor () async throws -> Void)?
 
     func requiring(_ check: @escaping @MainActor () -> Bool) -> Self {
         var change = self

@@ -2,12 +2,13 @@ import Foundation
 import Observation
 
 enum WebServerTab: String, CaseIterable {
-    case sites, nginx = "Nginx", php = "PHP-FPM", ssl = "SSL", statistics
+    case sites, nginx = "Nginx", php = "PHP-FPM", ssl = "SSL", statistics, templates
 
     var title: String {
         switch self {
         case .sites: tr("Sites")
         case .statistics: tr("Statistics")
+        case .templates: tr("Templates")
         default: rawValue
         }
     }

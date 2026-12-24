@@ -4,6 +4,7 @@ enum Preferences {
     static let startupServerKey = "startupServerID"
     static let glassKey = "useLiquidGlass"
     static let sidebarKey = "hiddenSidebarItems"
+    static let sidebarCollapsedKey = "sidebarCollapsed"
     static let menuKey = "showMenuMetrics"
     static let refreshKey = "overviewRefreshSeconds"
     static let fontKey = "terminalFontSize"

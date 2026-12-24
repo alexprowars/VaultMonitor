@@ -13,7 +13,7 @@ import time
 if not (Path("/.dockerenv").is_file() and os.environ.get("VM_DISPOSABLE_WEB") == "1"):
     sys.exit("Run this only inside the disposable project test container.")
 
-tools = {"web": ["ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", "SiteBackup", "WebTool"],
+tools = {"web": ["ConfigStore", "ConfigFiles", "PHPRuntime", "SiteReport", "SiteDashboard", "SiteReleases", "SiteMetadata", "SiteDatabase", "TemplateRenderer", "SiteTemplate", "SiteLaravel", "SupervisorRuntime", "SiteServices", "SiteProvision", "Certbot", "SiteResources", "SiteLogin", "SiteRemoval", "SiteBackup", "WebTool"],
          "cache": ["PHPRuntime", "OPcacheTool"], "config": ["ConfigStore", "ConfigFiles", "MySQLSettings", "ConfigTool"],
          "supervisor": ["ConfigStore", "SupervisorRuntime", "SupervisorTool"],
          "pool": ["ConfigStore", "FPMTool"]}
@@ -346,6 +346,77 @@ assert subprocess.run(["getent", "passwd", "vm_conflict"]).returncode == 2
 assert query(admin + ["shopdb"], "SELECT 1;") == "1"
 print("PASS stale database choice blocked and failed creation removed pool, Nginx site and Linux user", flush=True)
 
+# A custom proxy has no document root or PHP pool. Database creation is independent.
+spec = dict(domain="tpl.example.org", path=str(site.with_name("tpl.example.org.conf")), tls=False,
+            database="postgres", dbName="tpl_db", linkDatabase=True, dbLogin=dict(name="tpl_user"),
+            options=dict(kind="customTemplate", template=dict(
+                metadata=dict(schemaVersion=1, parameters=[dict(key="port", type="port", required=True)]),
+                values=dict(port="8123"), source="""# {{domain}}
+server {
+    listen 80;
+    server_name {{server_names}};
+    location / {
+        proxy_set_header Host $host;
+        proxy_pass http://127.0.0.1:{{port}};
+    }
+}
+""")))
+review = request("web", "preview", **spec)
+assert not Path(spec["path"]).exists() and len(review["files"]) == 1
+spec["dbLogin"]["password"] = secret
+spec["previewRevision"] = review["revision"]
+spec["options"]["template"]["values"]["port"] = "8124"
+request("web", "create", "VM_CONFIG_SITE_CHANGED", **spec)
+spec["options"]["template"]["values"]["port"] = "8123"
+request("web", "create", **spec)
+assert Path(spec["path"]).read_text() == review["files"][0]["text"]
+assert request("web", "report", path=spec["path"])["database"]["name"] == "tpl_db"
+assert query(psql + ["-h", "127.0.0.1", "-U", "tpl_user", "-d", "tpl_db"],
+             "CREATE TABLE public.custom(i int); SELECT current_user;", login) == "tpl_user"
+print("PASS custom Nginx proxy without a root, exact preview, PostgreSQL login and binding", flush=True)
+
+broken, files = advanced("tpl-broken", "customTemplate", template=dict(
+    metadata=dict(schemaVersion=1, parameters=[]), values={},
+    source="server { server_name {{domain}}; root {{root}}; bad_directive; }"))
+request("web", "create", "VM_CONFIG_NGINX", **broken)
+assert not Path(broken["path"]).exists() and not Path(broken["root"]).exists()
+assert not os.path.lexists(link.parent / "dev-tpl-broken.example.org.conf")
+print("PASS custom configuration validation rolled back the site, link and directory", flush=True)
+
+custom_php, files = advanced("tpl.home", "customTemplate", https=True, poolVersion="8.4", poolName="tpl_site",
+                             certificate="two.example.org", basicUser="operator", template=dict(
+                                 metadata=dict(schemaVersion=1, parameters=[]), values={}, source=r"""server {
+    listen 443 ssl;
+    server_name {{domain}};
+    ssl_certificate {{ssl_certificate}};
+    ssl_certificate_key {{ssl_certificate_key}};
+    root {{root}};
+    auth_basic "Private";
+    auth_basic_user_file {{auth_file}};
+    location = /index.php {
+        include fastcgi.conf;
+        fastcgi_pass {{php_endpoint}};
+    }
+}
+"""))
+assert len(files) == 2 and credential not in str(files)
+request("web", "create", **custom_php, basicPassword=credential)
+for file in files:
+    assert Path(file["path"]).read_text() == file["text"]
+(Path(custom_php["root"]) / "index.php").write_text("<?php echo 'custom php';")
+time.sleep(0.5)
+tls_context = ssl.create_default_context(cafile="/etc/letsencrypt/live/two.example.org/fullchain.pem")
+for auth, code in [({}, 401), (headers, 200)]:
+    with socket.create_connection(("127.0.0.1", 443), timeout=3) as sock:
+        with tls_context.wrap_socket(sock, server_hostname=custom_php["domain"]) as client:
+            conn = http.client.HTTPConnection(custom_php["domain"])
+            conn.sock = client
+            conn.request("GET", "/index.php", headers=auth)
+            reply = conn.getresponse()
+            assert reply.status == code and (code != 200 or reply.read() == b"custom php"), reply.status
+            conn.close()
+print("PASS custom TLS virtual host with Basic Auth and dedicated PHP-FPM pool", flush=True)
+
 for spec, files in [
         advanced("routed", "proxy", destination="http://127.0.0.1:8123"),
         advanced("moved", "redirect", destination="https://target.example.org"),
@@ -369,6 +440,7 @@ httpd = subprocess.Popen([sys.executable, "-I", "-m", "http.server", "8123", "--
 try:
     time.sleep(0.3)
     assert get("routed")[:2] == (200, b"not public")
+    assert get("tpl")[:2] == (200, b"not public")
 finally:
     httpd.terminate()
     httpd.wait()

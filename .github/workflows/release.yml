@@ -36,8 +36,8 @@ jobs:
           cd Agent
           go test -mod=readonly ./...
           go vet -mod=readonly ./...
-      - name: Run tests
-        run: make test
+      - name: Run all tests including native windows
+        run: make test-ui
       - name: Build and verify the disk image
         run: make dmg
       - name: Sign updates for a tagged release when a key is available

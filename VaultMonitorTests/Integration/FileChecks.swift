@@ -17,10 +17,9 @@ extension ConnectionTests {
         let draft = DocumentDraft(data, check: .nginx)
         workspace.files.editor = draft
         let host = NSHostingView(rootView: DocumentEditor(edit: draft, connection: connection) {}.environment(workspace))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 825, height: 558),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = TestWindow(size: .init(width: 825, height: 558))
         window.contentView = host
-        defer { window.contentView = nil; workspace.files.editor = nil }
+        defer { window.detach(); workspace.files.editor = nil }
         host.layoutSubtreeIfNeeded()
         func findEditor(_ view: NSView) -> NSTextView? {
             if let editor = view as? NSTextView { return editor }

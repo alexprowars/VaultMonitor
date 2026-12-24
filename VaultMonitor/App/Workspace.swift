@@ -180,6 +180,7 @@ final class Workspace {
                         throw Failure(tr("The schedule changed on the server. Refresh the list and try editing again."))
                     }
                 }
+                try await change.validateBeforeExecution?()
                 guard session === connection, !access.locked else { return }
                 guard change.isAvailable() else { throw Failure(tr("Unavailable")) }
                 let output = try await connection.execute(change.command, timeout: change.timeout, input: change.input)

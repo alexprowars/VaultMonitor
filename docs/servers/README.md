@@ -10,7 +10,7 @@ Save one profile per destination. You can keep several profiles on this Mac and 
 
 Use an Apple silicon Mac with macOS Tahoe 26 or later and a Debian or Ubuntu server.
 
-Download the **VaultMonitor** disk image and its matching `.sha256` file from [GitHub Releases](https://github.com/alexprowars/VaultMonitor/releases/latest). To check the download, run `shasum -a 256 -c VaultMonitor-0.6.0-arm64.dmg.sha256` in the folder containing both files, replacing `0.6.0` with the version you downloaded.
+Download the **VaultMonitor** disk image and its matching `.sha256` file from [GitHub Releases](https://github.com/alexprowars/VaultMonitor/releases/latest). To check the download, run `shasum -a 256 -c VaultMonitor-0.7.0-arm64.dmg.sha256` in the folder containing both files, replacing `0.7.0` with the version you downloaded.
 
 Open the DMG, drag VaultMonitor to **Applications**, eject the disk image, and open the installed copy.
 

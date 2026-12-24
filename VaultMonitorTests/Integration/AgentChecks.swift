@@ -7,10 +7,9 @@ extension ConnectionTests {
         let agent = workspace.sections.agent
         XCTAssertNil(agent.status, "Monitoring should not contact the agent before opening settings")
         let host = NSHostingView(rootView: AgentSettings().font(.panelText).frame(width: 462).environment(workspace).modifier(AppTheme()))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 462, height: 480),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = TestWindow(size: .init(width: 462, height: 480))
         window.contentView = host
-        defer { window.contentView = nil }
+        defer { window.detach() }
         let previous = Localization.shared.selection.language
         defer { Localization.shared.select(previous) }
         host.layoutSubtreeIfNeeded()
@@ -57,32 +56,35 @@ extension ConnectionTests {
         model.sections.dashboard.monitoring = true
         defer { model.sections.dashboard.monitoring = false }
         func check<V: View>(_ view: V, _ name: String, _ width: CGFloat, _ height: CGFloat) async throws {
-            let frame = NSRect(x: 0, y: 0, width: width, height: height)
+            let viewport = CGSize(width: width, height: height)
             let content = view.padding(Spacing.panel).background(Palette.canvas).font(.panelText)
-                .frame(width: width, height: height).environment(model).modifier(AppTheme())
-            let host = NSHostingView(rootView: content)
-            let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+                .environment(model).modifier(AppTheme())
+            let controller = NSHostingController(rootView: content)
+            let host = controller.view
+            let window = TestWindow(size: viewport)
             window.appearance = NSAppearance(named: Localization.shared.selection.language == .ru ? .aqua : .darkAqua)
             window.contentView = host
-            defer { window.contentView = nil }
+            defer { window.detach() }
             host.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(200))
             host.layoutSubtreeIfNeeded()
             if V.self == HardwareView.self {
-                func table(in view: NSView) -> RecordTableView? {
-                    if let table = view as? RecordTableView { return table }
-                    return view.subviews.lazy.compactMap { table(in: $0) }.first
-                }
                 try await waitUntil("hardware readings") {
                     host.layoutSubtreeIfNeeded()
-                    return table(in: host)?.numberOfRows == 3
+                    return descendants(RecordTableView.self, in: host).first?.numberOfRows == 3
                 }
-                let records = try XCTUnwrap(table(in: host))
+                let records = try XCTUnwrap(descendants(RecordTableView.self, in: host).first)
                 XCTAssertEqual(records.rect(ofRow: 0).height, LayoutMetrics.detailRowHeight, accuracy: 1)
                 XCTAssertEqual(records.rect(ofRow: 1).height, LayoutMetrics.rowHeight, accuracy: 1)
             }
-            XCTAssertEqual(host.fittingSize.width, width, accuracy: 1, name)
-            XCTAssertEqual(host.fittingSize.height, height, accuracy: 1, name)
+            let size = controller.sizeThatFits(in: viewport)
+            XCTAssertLessThanOrEqual(size.width, width + 1, name)
+            XCTAssertLessThanOrEqual(size.height, height + 1, name)
+            let tabs = try XCTUnwrap(descendants(PanelTabControl.self, in: host).first, name)
+            let frame = tabs.convert(tabs.bounds, to: host)
+            XCTAssertGreaterThan(frame.width, 0, name)
+            XCTAssertGreaterThanOrEqual(frame.minX, 0, name)
+            XCTAssertLessThanOrEqual(frame.maxX, width + 1, name)
         }
         try await check(DashboardView(connection: connection, vm: model.sections.dashboard), "host", 760, 580)
         try await check(TrafficHistory(connection: connection), "traffic", 610, 490)

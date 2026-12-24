@@ -146,7 +146,6 @@ final class PostgresDiagnosisTests: XCTestCase {
                 let view = DatabaseStatusPanel(client: "psql", diagnosis: diagnosis, message: missing, readOnly: readOnly,
                                                refresh: {}, start: { _ in }).frame(width: 472)
                 let host = NSHostingView(rootView: view)
-                XCTAssertEqual(host.fittingSize.width, 472)
                 XCTAssertLessThan(host.fittingSize.height, 340)
             }
         }

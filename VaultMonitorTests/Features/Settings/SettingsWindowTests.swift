@@ -5,13 +5,6 @@ import XCTest
 
 @MainActor
 final class SettingsWindowTests: XCTestCase {
-    private func descendants<T: NSView>(_ type: T.Type, in view: NSView) -> [T] {
-        view.subviews.flatMap { child in
-            if let match = child as? T { return [match] }
-            return descendants(type, in: child)
-        }
-    }
-
     func testEscapeRestoresSectionBeforeClosingAndRespectsAuthentication() {
         let vm = SettingsViewModel()
         vm.section = .terminal
@@ -42,11 +35,10 @@ final class SettingsWindowTests: XCTestCase {
         vm.query = "Liquid Glass"
         let host = NSHostingView(rootView: SettingsView(vm: vm).environment(workspace).defaultAppStorage(store))
         host.sizingOptions = []
-        let window = NSWindow(contentRect: .init(origin: .zero, size: LayoutMetrics.settingsWindow),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = TestWindow(size: LayoutMetrics.settingsWindow)
         window.appearance = NSAppearance(named: .accessibilityHighContrastDarkAqua)
         window.contentView = host
-        defer { window.contentView = nil }
+        defer { window.detach() }
         host.layoutSubtreeIfNeeded()
         let search = try XCTUnwrap(descendants(NSTextField.self, in: host).first)
         XCTAssertTrue(window.makeFirstResponder(search))
@@ -82,21 +74,18 @@ final class SettingsWindowTests: XCTestCase {
         store.set(profile.id.uuidString, forKey: Preferences.startupServerKey)
         store.set(Preferences.sizes.upperBound, forKey: Preferences.fontKey)
         store.set("/Applications/Example long name for a code editor.app", forKey: EditorApplication.key)
-        let size = CGSize(width: 718, height: 440)
+        let size = LayoutMetrics.settingsWindow
         let vm = workspace.settings
-        XCTAssertEqual(LayoutMetrics.settingsWindow, size)
-        XCTAssertEqual(SettingsSection.allCases.count, 6)
         for language in [AppLanguage.ru, .en] {
             Localization.shared.select(language)
             store.set(language == .ru ? "dark" : "light", forKey: "appearance")
             let host = NSHostingView(rootView: SettingsView(vm: vm).environment(workspace)
                 .modelContainer(box).defaultAppStorage(store))
             host.sizingOptions = []
-            let window = NSWindow(contentRect: .init(origin: .zero, size: size),
-                                  styleMask: .borderless, backing: .buffered, defer: false)
+            let window = TestWindow(size: size)
             window.appearance = NSAppearance(named: language == .ru ? .darkAqua : .aqua)
             window.contentView = host
-            defer { window.contentView = nil }
+            defer { window.detach() }
             for section in SettingsSection.allCases {
                 vm.section = section
                 try await Task.sleep(for: .milliseconds(90))
@@ -105,8 +94,8 @@ final class SettingsWindowTests: XCTestCase {
                 let scroll = try XCTUnwrap(descendants(NSScrollView.self, in: host).first { $0.bounds.width > 330 })
                 let document = try XCTUnwrap(scroll.documentView)
                 let viewport = scroll.convert(scroll.bounds, to: host)
-                XCTAssertEqual(viewport.minX, 207, accuracy: 1)
-                XCTAssertEqual(viewport.maxY, 440 - 58, accuracy: 1)
+                XCTAssertEqual(viewport.minX, LayoutMetrics.settingsSidebarWidth, accuracy: 1)
+                XCTAssertEqual(viewport.maxY, size.height - LayoutMetrics.settingsFooterHeight, accuracy: 1)
                 XCTAssertLessThanOrEqual(document.bounds.width, viewport.width + 1)
                 let switches = descendants(NSSwitch.self, in: document)
                 let expected: Int = switch section {
@@ -121,6 +110,18 @@ final class SettingsWindowTests: XCTestCase {
                 for frame in positions {
                     XCTAssertGreaterThanOrEqual(frame.minX, 0)
                     XCTAssertLessThanOrEqual(frame.maxX, document.bounds.width)
+                }
+                if section == .appearance {
+                    let glass = try XCTUnwrap(switches.first)
+                    for enabled in [false, true] {
+                        glass.performClick(nil)
+                        await Task.yield()
+                        host.layoutSubtreeIfNeeded()
+                        XCTAssertEqual(glass.state, enabled ? .on : .off)
+                        XCTAssertEqual(store.object(forKey: Preferences.glassKey) as? Bool, enabled)
+                        XCTAssertEqual(vm.current, .appearance)
+                        XCTAssertLessThanOrEqual(glass.convert(glass.bounds, to: host).maxY, viewport.maxY)
+                    }
                 }
                 if section == .monitoring {
                     let keepInMenuBar = try XCTUnwrap(switches.first { $0.state == .off })

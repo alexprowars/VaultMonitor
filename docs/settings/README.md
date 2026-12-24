@@ -19,6 +19,12 @@ Open **Settings** with **⌘,**. Search by a section name or by a term such as `
 
 With App Lock enabled, launching, minimizing the window, hiding the app or putting the Mac to sleep locks the interface. Use Touch ID or your Mac password to unlock it. SSH sessions stay open.
 
+## Sidebar
+
+Click the sidebar button at the top left of the window or press **⌃⌘S** to show only icons. Hover over an icon to see the section name. Click the button or use the shortcut again to restore the labels.
+
+VaultMonitor remembers your choice across launches. Opening the inspector leaves the sidebar as you set it. In a narrow window, you can scroll the main content horizontally.
+
 ## Closing the window
 
 Click the red close button or press **⌘W** to close the window. VaultMonitor stays running and keeps the SSH session open. Polling for the dashboard and the current section stops. Click the Dock icon to return and unlock VaultMonitor if App Lock is enabled. Press **⌘Q** to quit.

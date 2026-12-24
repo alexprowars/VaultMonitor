@@ -138,6 +138,7 @@ private final class TestVMDisplay {
 
 extension ConnectionTests {
     @MainActor func testVNCResumesAfterWorkspaceSSHRecovery() async throws {
+        try requireWindowTests()
         let display = try TestVMDisplay()
         defer { display.close() }
         try await waitUntil("test display") { (display.listener.port?.rawValue ?? 0) >= 5900 }
@@ -211,6 +212,19 @@ extension ConnectionTests {
     }
 
     @MainActor func testVMDisplayThroughSSH() async throws {
+        try await withDisplay { guest, session, display, _ in
+            try await self.checkEmbeddedDisplay(guest, session: session, display: display)
+        }
+    }
+
+    @MainActor func testVNCViewerWindowAndFileSheets() async throws {
+        try requireWindowTests()
+        try await withDisplay(checkViewerWindow)
+    }
+
+    @MainActor private func withDisplay(
+        _ check: @MainActor (VMGuest, SSHSession, TestVMDisplay, [Substring]) async throws -> Void
+    ) async throws {
         let display = try TestVMDisplay()
         defer { display.close() }
         try await waitUntil("test display") { (display.listener.port?.rawValue ?? 0) >= 5900 }
@@ -232,11 +246,20 @@ extension ConnectionTests {
         let data = try await VMRequest(.inventory).send(session, as: VMInventory.self)
         let guest = try XCTUnwrap(data.machines.first)
         XCTAssertEqual(guest.display?.port, Int(port))
+        try await check(guest, session, display, target)
+        session.close()
+        try await finishFixture(fixture)
+        try await finishFixture(guestFixture)
+    }
+
+    @MainActor private func checkEmbeddedDisplay(_ guest: VMGuest, session: SSHSession, display: TestVMDisplay) async throws {
         let tunnel = VMConsole()
         defer { tunnel.stop() }
         await tunnel.open(guest, on: session)
         try await waitUntil("tunnel listener") { tunnel.endpoint != nil || tunnel.error != nil }
         let endpoint = try XCTUnwrap(tunnel.endpoint, tunnel.error ?? "")
+        XCTAssertEqual(endpoint.host, "127.0.0.1")
+        XCTAssertEqual(endpoint.scheme, "vnc")
         let local = try XCTUnwrap(endpoint.port)
         let viewer = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: UInt16(local))!, using: .tcp)
         defer { viewer.cancel() }
@@ -316,12 +339,6 @@ extension ConnectionTests {
         XCTAssertNil(embedded.webView)
         embedded.stop()
         try await waitUntil("closed display") { display.server == nil }
-        display.requirePassword = false
-        display.denyPassword = false
-        try await checkViewerWindow(guest, session: session, display: display, target: target)
-        session.close()
-        try await finishFixture(fixture)
-        try await finishFixture(guestFixture)
     }
 
     @MainActor private func checkKeyboard(_ viewer: VNCViewer, display: TestVMDisplay) async throws {

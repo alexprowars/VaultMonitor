@@ -25,8 +25,7 @@ struct AccessView: View {
             } else {
                 RootView().onAppear {
                     // A hosted test run must never open the user's saved connection.
-                    if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
-                       NSClassFromString("XCTestCase") == nil {
+                    if !TestHost.running {
                         model.connectAtLaunch(in: context)
                     }
                 }

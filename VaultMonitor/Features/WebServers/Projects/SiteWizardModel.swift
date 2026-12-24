@@ -3,14 +3,15 @@ import Observation
 
 @MainActor @Observable
 final class SiteWizardModel {
-    enum Input: Sendable {
+    enum Input: Hashable, Sendable {
+        case template, parameter(String), certificate
         case domain, aliases, root, systemUser, pool, poolVersion, poolName, destination, dockerPort, port, entry
         case wpAdmin, wpEmail, wpPassword, dbName, username, password, confirmation, email, terms, basicUser, basicPassword, upload, timeout
 
         var step: Int {
             switch self {
-            case .domain, .aliases, .root: 0
-            case .email, .terms, .basicUser, .basicPassword, .upload, .timeout: 2
+            case .domain, .aliases, .root, .template: 0
+            case .email, .terms, .basicUser, .basicPassword, .upload, .timeout, .certificate: 2
             default: 1
             }
         }
@@ -30,12 +31,54 @@ final class SiteWizardModel {
     }
 
     let catalog = Feed<SiteCatalog>()
+    let library = TemplateLibrary()
     let preview = Feed<SitePreview>()
     let coverage = Feed<CertificateCoverage>()
     private var checkedNames: [String] = []
+    private(set) var template: NginxTemplate?
+    private(set) var templateKeys: Set<String> = []
+    var parameterValues: [String: String] = [:]
+    var custom: Bool { kind == .customTemplate }
+    var needsFiles: Bool { custom ? templateKeys.contains("root") : kind.needsFiles }
+    var usesPHP: Bool { custom ? !templateKeys.isDisjoint(with: ["php_endpoint", "php_version"]) : kind.usesPHP }
+    var hasAliases: Bool { !custom || templateKeys.contains("server_names") }
+    var accessStep: Bool { !custom || tls || basic }
+    var canIssue: Bool { !custom || templateKeys.contains("acme_root") }
+
+    func selectTemplate(_ value: NginxTemplate?) {
+        template = value
+        templateKeys = value?.keys ?? []
+        parameterValues = value?.defaults ?? [:]
+        pool = ""
+        poolName = ""
+        poolVersion = catalog.value?.versions.first ?? ""
+        dedicatedUser = false
+        systemUser = ""
+        basic = templateKeys.contains("auth_file")
+        basicUser = ""
+        basicPassword = ""
+        tls = templateKeys.contains("ssl_certificate")
+        certificate = ""
+        terms = false
+        canonical = "none"
+        http2 = false
+        http3 = false
+        forceHTTPS = !custom
+        allowed = ""
+        upload = "64"
+        timeout = "60"
+        checkedNames = []
+        coverage.reset()
+        preview.reset()
+        pending = nil
+        problem = nil
+        issue = nil
+    }
+
     var kind = SiteKind.staticSite {
         didSet {
             guard kind != oldValue else { return }
+            if custom || oldValue == .customTemplate { selectTemplate(nil) }
             if !kind.usesPHP { pool = "" }
             if kind != .laravel { installLaravel = false }
             if kind == .wordpress {
@@ -128,9 +171,9 @@ final class SiteWizardModel {
     var site: NginxSite {
         NginxSite(id: (folder.isEmpty ? "" : folder + "/") + host + ".conf", state: .disabled)
     }
-    var selected: PHPDestination? { catalog.value?.targets.first { $0.id == pool } }
-    var newPool: Bool { kind.usesPHP && pool.isEmpty }
-    var userAllowed: Bool { kind.needsFiles && (!kind.usesPHP || newPool) }
+    var selected: PHPDestination? { usesPHP ? catalog.value?.targets.first { $0.id == pool } : nil }
+    var newPool: Bool { usesPHP && pool.isEmpty }
+    var userAllowed: Bool { needsFiles && (!usesPHP || newPool) }
     var publicPath: String { directory + (kind.framework ? "/public" : "") }
     var suggestedName: String {
         let suffix = host.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }
@@ -151,6 +194,7 @@ final class SiteWizardModel {
     }
     var domains: [String] {
         var names = [host]
+        guard hasAliases else { return names }
         if includeWWW { names.append(pairedAlias) }
         for item in aliasList.map({ $0.lowercased() }) {
             if !names.contains(item) { names.append(item) }
@@ -181,6 +225,7 @@ final class SiteWizardModel {
     }
 
     func validateSite() throws {
+        if custom && template == nil { throw Issue(.template, tr("Select an Nginx template.")) }
         for (index, domain) in domains.enumerated() {
             try Issue.check(index == 0 ? .domain : .aliases) { try SiteName.domain(domain) }
         }
@@ -188,7 +233,7 @@ final class SiteWizardModel {
         guard domains.count <= 32, NginxSite.validPath(site.id), site.link.utf8.count <= 255 else {
             throw Issue(.aliases, tr("Check the domain list and site directory. Use up to 32 names."))
         }
-        guard kind.needsFiles else { return }
+        guard needsFiles else { return }
         let path = directory
         let shared = path.prefixMatch(of: #//(?:var/www|srv)/[a-zA-Z0-9_]/#) != nil
         let home = path.prefixMatch(of: #//home/[a-zA-Z0-9_][a-zA-Z0-9_.-]*/www(?:/|$)/#) != nil
@@ -235,13 +280,20 @@ final class SiteWizardModel {
     }
 
     func validateServices() throws {
+        if let template {
+            for parameter in template.parameters {
+                try Issue.check(.parameter(parameter.key)) {
+                    try parameter.validate(parameterValues[parameter.key] ?? parameter.defaultValue)
+                }
+            }
+        }
         if needsSupervisor { throw Failure(tr("Install Supervisor on the server or select systemd.")) }
         if supervisorUnavailable { throw Failure(tr("Check that Supervisor is running and accessible to this SSH user.")) }
         if installingLaravel {
             guard !needsComposer else { throw Failure(tr("Install Composer 2 on the server to create a Laravel project.")) }
             guard database.isEmpty || withLogin else { throw Failure(tr("Create a database user for the new Laravel project.")) }
         }
-        if kind.usesPHP {
+        if usesPHP {
             if newPool {
                 guard !poolVersion.isEmpty else { throw Issue(.poolVersion, tr("Select an installed PHP-FPM version.")) }
                 if !poolName.isEmpty && (poolName.lowercased() == "global" ||
@@ -298,6 +350,7 @@ final class SiteWizardModel {
         try validateSite()
         try validateServices()
         if tls && certificate.isEmpty {
+            guard canIssue else { throw Issue(.certificate, tr("Select an existing certificate or add acme_root to the template.")) }
             do {
                 _ = try Certificate.issue(domains.joined(separator: ","), email: email, accepted: terms)
             } catch let invalid as Certificate.Issue {
@@ -333,6 +386,8 @@ final class SiteWizardModel {
         }
         if managesProcesses { opt.processManager = processManager }
         switch kind {
+        case .customTemplate:
+            opt.template = try template?.selection(values: parameterValues)
         case .laravel:
             opt.scheduler = scheduler
             opt.queue = queue
@@ -351,7 +406,8 @@ final class SiteWizardModel {
     var summary: String {
         let version = preview.value?.laravelVersion.map { " " + String($0) } ?? ""
         var lines = [kind.title + version + " · " + domains.joined(separator: ", "), site.path, "→ " + site.linkPath]
-        if kind.needsFiles { lines.append(publicPath) }
+        if let template { lines.insert(tr("Template") + " · " + template.name, at: 0) }
+        if needsFiles { lines.append(publicPath) }
         if installingLaravel {
             lines.append(tr("Install Laravel with Composer and run migrations."))
             if database.isEmpty { lines.append("SQLite · " + directory + "/database/database.sqlite") }
@@ -376,7 +432,7 @@ final class SiteWizardModel {
         let opt = try options()
         let issue = tls && certificate.isEmpty
         var req = WebRequest(action: previewOnly ? "preview" : "create", path: site.path, target: selected, domain: host,
-                             root: kind.needsFiles ? directory : nil, tls: tls, terms: issue && terms,
+                             root: needsFiles ? directory : nil, tls: tls, terms: issue && terms,
                              email: issue ? email : nil, database: database.isEmpty ? nil : database,
                              dbName: database.isEmpty ? nil : dbName, linkDatabase: !database.isEmpty, options: opt)
         if withLogin { req.dbLogin = .init(name: username, password: previewOnly ? nil : password) }
@@ -392,8 +448,24 @@ final class SiteWizardModel {
         let req = try request(previewOnly: false)
         let note = tr("Publish the reviewed configuration and reload Nginx?")
         let metadata = database.isEmpty ? "" : "\n" + tr("The database link is saved under ~/.local/share/vaultmonitor/sites without a password.")
-        return try req.change(title: tr("Create and enable this site?"), detail: summary + "\n\n" + note + metadata,
-                              success: tr("Site enabled and Nginx reloaded.") + "\n" + summary)
+        var change = try req.change(title: tr("Create and enable this site?"), detail: summary + "\n\n" + note + metadata,
+                                    success: tr("Site enabled and Nginx reloaded.") + "\n" + summary)
+        if let template {
+            let store = library.store
+            let revision = req.previewRevision
+            change.validateBeforeExecution = { [weak self] in
+                let current = await store.isCurrent(template)
+                guard let self, self.library.store.root == store.root, self.template?.id == template.id,
+                      let revision, self.preview.value?.revision == revision else { throw Failure(tr("Unavailable")) }
+                guard current else {
+                    self.selectTemplate(nil)
+                    self.step = 0
+                    await self.library.load(path: store.root.path)
+                    throw Failure(tr("The template changed or is unavailable. Select it again and review the new configuration."))
+                }
+            }
+        }
+        return change
     }
 
     func revalidate() {
@@ -420,7 +492,15 @@ final class SiteWizardModel {
                     if username.isEmpty { username = suggestedName }
                 }
                 step = 1
-            case 1: try validateServices(); step = 2
+            case 1:
+                try validateServices()
+                if accessStep {
+                    step = 2
+                } else {
+                    _ = try options()
+                    preview.reset()
+                    step = 3
+                }
             case 2:
                 guard canReview else { return }
                 _ = try options()
