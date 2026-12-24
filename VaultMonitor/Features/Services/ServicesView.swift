@@ -5,6 +5,7 @@ struct ServicesView: View {
     var uptime: Double? = nil
     @Environment(Workspace.self) private var model
     @Bindable var vm: ServicesViewModel
+    var filter = DashboardFilter()
     @State private var target: ServiceRow?
     @State private var action: Debian.ServiceAction = .start
 
@@ -43,7 +44,7 @@ struct ServicesView: View {
     }
 
     private var systemd: some View {
-        let rows = vm.visible
+        let rows = vm.summary ? vm.visible.filter(filter.matches) : vm.visible
         let selected = model.inspectorVisible ? model.inspection?.id : nil
         let grid = RecordGrid(columns: [
             .init(tr("Service"), weight: 40, minimum: vm.summary ? 80 : 0),
@@ -53,7 +54,7 @@ struct ServicesView: View {
         return Group {
             if vm.summary {
                 VStack(spacing: 0) {
-                    PanelHeading(title: tr("Services")) { model.page = .services }
+                    PanelHeading(title: filter.title(tr("Services"))) { model.page = .services }
                     grid.header.font(.detailLabel).foregroundStyle(Palette.muted)
                         .padding(.horizontal, Spacing.compact)
                         .listRowSurface(header: true, height: LayoutMetrics.tableHeaderHeight)
@@ -76,7 +77,8 @@ struct ServicesView: View {
             }
         }
         .task(id: model.refreshID) {
-            await vm.load(on: connection, revision: model.refreshID)
+            // Summary widgets share the dashboard's single session feed.
+            if !vm.summary { await vm.load(on: connection, revision: model.refreshID) }
         }
         .alert("\(action.label) \(target?.id ?? "")?", isPresented: .init(get: { target != nil },
                                                                           set: { if !$0 { target = nil } }), presenting: target) { service in

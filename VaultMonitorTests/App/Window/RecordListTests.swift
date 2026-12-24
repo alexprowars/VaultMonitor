@@ -99,24 +99,21 @@ final class RecordListTests: XCTestCase {
     }
 
     func testDashboardFitsFourOrMoreWholeRowsInBothSummaries() throws {
-        for (height, stacked, expected) in [(569.0, false, 4), (685, false, 4),
-                                             (846, false, 8), (570, true, 4)] {
+        for (height, stacked, expected) in [(108.5, false, 4), (224.5, false, 4),
+                                             (385.5, false, 8), (385.5, true, 4)] {
             let gap = 11.5
-            let layout = stacked ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
-            let dashboard = DashboardLayout(viewport: height, gap: gap, stacked: stacked) {
-                Color.clear.frame(height: 449)
-                layout {
-                    ForEach(0..<2, id: \.self) { panel in
-                        VStack(spacing: 0) {
-                            Color.clear.frame(height: LayoutMetrics.summaryHeadingHeight)
-                            Color.clear.frame(height: LayoutMetrics.tableHeaderHeight)
-                            SummaryRows(rows: (0..<12).map(Entry.init), selected: nil) { item in
-                                Marker(id: panel * 100 + item.id)
-                            }
-                        }.padding(Spacing.compact)
-                    }
+            let widgets = [DashboardWidget(.services), DashboardWidget(.docker)]
+            let dashboard = DashboardLayout(widgets: widgets, viewport: height, gap: gap) {
+                ForEach(0..<2, id: \.self) { panel in
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: LayoutMetrics.summaryHeadingHeight)
+                        Color.clear.frame(height: LayoutMetrics.tableHeaderHeight)
+                        SummaryRows(rows: (0..<12).map(Entry.init), selected: nil) { item in
+                            Marker(id: panel * 100 + item.id)
+                        }
+                    }.padding(Spacing.compact)
                 }
-            }.frame(width: 940).fixedSize(horizontal: false, vertical: true)
+            }.frame(width: stacked ? 560 : 940).fixedSize(horizontal: false, vertical: true)
             let panel = window(dashboard, size: CGSize(width: 940, height: height), store: .standard)
             defer { panel.contentView = nil }
             let host = try XCTUnwrap(panel.contentView)

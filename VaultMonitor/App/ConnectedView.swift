@@ -55,7 +55,7 @@ struct ConnectedView: View {
             }
         }
         .onChange(of: publishWidgets ? history.latest?.date : nil, initial: true) {
-            guard model.session === connection else { return }
+            guard !model.windowClosed, model.session === connection else { return }
             if publishWidgets, !model.access.locked, let reading = history.latest {
                 model.widgets.publish(ServerSnapshot(server: connection.server.name, sample: reading), readings: history.value ?? [])
             } else { model.widgets.clear() }

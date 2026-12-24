@@ -82,6 +82,21 @@ final class VMTests: XCTestCase {
         return try JSONDecoder().decode(VMInventory.self, from: Data(json.utf8))
     }
 
+    func testDashboardGuestUsageAndFiltering() throws {
+        let first = DashboardMachines(try inventory(1), previous: nil)
+        let next = DashboardMachines(try inventory(11), previous: first)
+        XCTAssertNil(first.usage[id]?.cpu)
+        XCTAssertEqual(next.usage[id]?.cpu, 50)
+        XCTAssertEqual(next.usage[id]?.memory, 524288)
+        XCTAssertEqual(next.usage[id]?.net, 32)
+        XCTAssertNil(DashboardMachines(try inventory(21, boot: 2), previous: next).usage[id]?.cpu)
+        XCTAssertNil(DashboardMachines(try inventory(80), previous: next).usage[id]?.net)
+        let guest = try XCTUnwrap(first.guests.first)
+        XCTAssertTrue(DashboardFilter(mode: .running).matches(guest))
+        XCTAssertFalse(DashboardFilter(mode: .problems).matches(guest))
+        XCTAssertTrue(DashboardFilter(mode: .favorites, favorites: ["build"]).matches(guest))
+    }
+
     @MainActor func testMetricsAreScopedToOneBootAndBounded() throws {
         let vm = VMViewModel()
         vm.record(try inventory(1))

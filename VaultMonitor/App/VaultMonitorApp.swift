@@ -19,7 +19,7 @@ struct VaultMonitorApp: App {
                 // In full screen, the toolbar that aligns the window buttons would cover ConnectionBar.
                 .windowToolbarFullScreenVisibility(.onHover)
                 .frame(minWidth: LayoutMetrics.minimumWindowSize.width, minHeight: LayoutMetrics.minimumWindowSize.height)
-                .onDisappear { if !app.isWindowHidden { model.shutdown() } }
+                .onAppear { model.windowDidOpen() }
                 .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
                     if Localization.shared.selection.language == .system { Localization.shared.select(.system) }
                 }
@@ -36,14 +36,20 @@ struct VaultMonitorApp: App {
             #endif
             CommandGroup(replacing: .newItem) {
                 if !model.access.locked {
-                    Button(tr("Add Server…")) { model.editor = Server() }.keyboardShortcut("n")
+                    Button(tr("Add Server…")) {
+                        if model.windowClosed { app.showWindow() }
+                        model.editor = Server()
+                    }.keyboardShortcut("n")
                 }
             }
             CommandGroup(replacing: .appSettings) {
-                Button(tr("Settings…")) { model.showSettings = true }.keyboardShortcut(",").disabled(model.access.locked)
+                Button(tr("Settings…")) {
+                    if model.windowClosed { app.showWindow() }
+                    model.showSettings = true
+                }.keyboardShortcut(",").disabled(model.access.locked)
             }
             CommandMenu(tr("Server")) {
-                if !model.access.locked {
+                if !model.windowClosed, !model.access.locked {
                     Button(tr("Command Palette…")) { model.palette = true }.keyboardShortcut("k")
                     Button(tr("Lock")) { model.lock() }.keyboardShortcut("l", modifiers: [.command, .shift])
                         .disabled(!model.access.enabled)
@@ -73,7 +79,7 @@ struct VaultMonitorApp: App {
             Button(tr("Quit VaultMonitor")) { NSApp.terminate(nil) }.keyboardShortcut("q")
         } label: {
             if metricsVisible {
-                MenuMetricsLabel(history: model.history)
+                MenuMetricsLabel(model: model)
             } else {
                 Image(systemName: "server.rack").accessibilityLabel("VaultMonitor")
             }

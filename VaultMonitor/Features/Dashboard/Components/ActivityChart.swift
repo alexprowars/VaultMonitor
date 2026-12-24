@@ -4,8 +4,9 @@ import SwiftUI
 struct ActivityChart: View {
     let history: [Reading]
     let recent: [MonitorSample]
-    @Binding var period: ActivityRange
-    let network: Bool
+    let title: String
+    let metric: ActivityMetric
+    let period: ActivityRange
 
     private var timeMarks: AxisMarkValues {
         switch period {
@@ -16,55 +17,54 @@ struct ActivityChart: View {
     }
 
     private func ceiling(for samples: [ActivitySeries.Sample]) -> Double {
-        guard network else { return 100 }
-        let peak = samples.map { max($0.primary, $0.secondary ?? 0) }.max() ?? 0
-        var limit = 1024.0
+        if metric == .cpu { return 100 }
+        let peak = samples.reduce(0.0) { max($0, $1.primary, $1.secondary ?? 0) }
+        if metric == .memory { return max(1, history.last?.memoryTotal ?? 0, peak) }
+        var limit = metric == .iops ? 4.0 : 1024.0
         while limit < peak * 1.07 { limit *= 2 }
         return limit
     }
 
     var body: some View {
-        let series = ActivitySeries(history: history, recent: recent, period: period, network: network)
+        let series = ActivitySeries(history: history, recent: recent, period: period, metric: metric)
         let upper = ceiling(for: series.samples)
-        let primaryColor = network ? Palette.Chart.received : Palette.Chart.cpu
+        let primary = metric.primary
         VStack(spacing: Spacing.compact) {
             HStack(spacing: Spacing.small) {
-                Text(network ? tr("Network Throughput") : tr("CPU Usage"))
-                    .font(.groupHeading)
+                Text(title).font(.groupHeading)
                 Spacer(minLength: 0)
-                if network {
-                    legend(tr("Download"), color: primaryColor)
-                    legend(tr("Upload"), color: Palette.Chart.sent).padding(.leading, Spacing.compact)
+                if let secondary = metric.secondary {
+                    legend(primary)
+                    legend(secondary).padding(.leading, Spacing.compact)
                 } else {
-                    Menu {
-                        Picker(tr("Chart time range"), selection: $period) {
-                            ForEach(ActivityRange.allCases, id: \.self) { range in
-                                Text(range.title).tag(range)
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 9) {
-                            Text(period.title)
-                            Image(systemName: "chevron.down").font(.system(size: 10, weight: .medium))
-                        }.font(.panelText).padding(.horizontal, Spacing.control).frame(height: 24).panel(Palette.chrome, radius: 7)
-                    }.barMenu().fixedSize().help(tr("Change the time range for both charts"))
+                    Text(primary.formatted(series.samples.last?.primary))
+                        .monospacedDigit().foregroundStyle(primary.tint)
                 }
             }.lineLimit(1).minimumScaleFactor(0.78).frame(height: 24)
 
             Chart(series.samples) { point in
-                AreaMark(x: .value(tr("Time"), point.date), y: .value(tr("Value"), point.primary))
-                    .foregroundStyle(LinearGradient(colors: [primaryColor.opacity(0.24), primaryColor.opacity(0.025)],
-                                                    startPoint: .top, endPoint: .bottom))
-                    .interpolationMethod(.monotone)
-                LineMark(x: .value(tr("Time"), point.date), y: .value(tr("Value"), point.primary),
-                         series: .value(tr("Metric"), network ? tr("Download") : "CPU"))
-                    .foregroundStyle(primaryColor).interpolationMethod(.monotone)
-                    .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round))
-                if let value = point.secondary {
-                    LineMark(x: .value(tr("Time"), point.date), y: .value(tr("Value"), value),
-                             series: .value(tr("Metric"), tr("Upload")))
-                        .foregroundStyle(Palette.Chart.sent).interpolationMethod(.monotone)
-                        .lineStyle(StrokeStyle(lineWidth: 1.45, lineCap: .round))
+                let time = PlottableValue.value(tr("Time"), point.date)
+                let value = PlottableValue.value(tr("Value"), point.primary)
+                let trace = PlottableValue.value(tr("Metric"), point.segment * 2)
+                if point.isolated {
+                    PointMark(x: time, y: value).foregroundStyle(primary.tint).symbolSize(16)
+                } else {
+                    AreaMark(x: time, y: value, series: trace, stacking: .unstacked)
+                        .foregroundStyle(LinearGradient(colors: [primary.tint.opacity(0.24), primary.tint.opacity(0.025)],
+                                                        startPoint: .top, endPoint: .bottom))
+                        .interpolationMethod(.monotone)
+                    LineMark(x: time, y: value, series: trace)
+                        .foregroundStyle(primary.tint).interpolationMethod(.monotone)
+                        .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                }
+                if let value = point.secondary, let secondary = metric.secondary {
+                    if point.isolated {
+                        PointMark(x: time, y: .value(tr("Value"), value)).foregroundStyle(secondary.tint).symbolSize(16)
+                    } else {
+                        LineMark(x: time, y: .value(tr("Value"), value), series: .value(tr("Metric"), point.segment * 2 + 1))
+                            .foregroundStyle(secondary.tint).interpolationMethod(.monotone)
+                            .lineStyle(StrokeStyle(lineWidth: 1.45, lineCap: .round))
+                    }
                 }
             }
             .chartLegend(.hidden).chartXScale(domain: series.range).chartYScale(domain: 0...upper)
@@ -80,8 +80,7 @@ struct ActivityChart: View {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.75)).foregroundStyle(Palette.grid)
                     if let value = axis.as(Double.self) {
                         AxisValueLabel {
-                            Text(network ? Format.rate(value) : Format.percent(value))
-                                .font(.detailText).foregroundStyle(Palette.symbol)
+                            Text(primary.formatted(value)).font(.detailText).foregroundStyle(Palette.symbol)
                         }
                     }
                 }
@@ -90,11 +89,14 @@ struct ActivityChart: View {
                 plot.overlay(alignment: .bottom) { Palette.muted.opacity(0.3).frame(height: 1) }
                     .overlay(alignment: .leading) { Palette.muted.opacity(0.3).frame(width: 1) }
             }
-        }.padding(.horizontal, 15).padding(.top, 9).padding(.bottom, 9)
+            .overlay {
+                if series.samples.isEmpty { Text(tr("No samples in this interval")).foregroundStyle(Palette.muted) }
+            }
+        }.padding(.horizontal, 15).padding(.vertical, 9)
             .frame(maxWidth: .infinity, maxHeight: .infinity).panel()
     }
 
-    private func legend(_ title: String, color: Color) -> some View {
-        HStack(spacing: Spacing.small) { StatusDot(color: color); Text(title).font(.panelText) }
+    private func legend(_ field: MonitorField) -> some View {
+        HStack(spacing: Spacing.small) { StatusDot(color: field.tint); Text(field.title).font(.panelText) }
     }
 }

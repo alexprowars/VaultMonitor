@@ -12,11 +12,12 @@ final class ServersViewModel {
     }
 
     func remove(_ profile: SavedServer, from context: ModelContext, preferences: UserDefaults = .standard) throws {
-        let id = profile.id.uuidString
+        let id = profile.id
         context.delete(profile)
         do { try context.save() }
         catch { context.rollback(); throw error }
-        if preferences.string(forKey: Preferences.startupServerKey) == id {
+        DashboardLayouts.remove(server: id, defaults: preferences)
+        if preferences.string(forKey: Preferences.startupServerKey) == id.uuidString {
             preferences.removeObject(forKey: Preferences.startupServerKey)
         }
     }

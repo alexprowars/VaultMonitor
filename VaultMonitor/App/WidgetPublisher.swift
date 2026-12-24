@@ -5,16 +5,32 @@ import Observation
 @MainActor @Observable
 final class WidgetPublisher {
     static let key = "shareDesktopWidgets"
+    static let interval: TimeInterval = 30
     private var last: ServerSnapshot?
     private var requested: Date?
+    private var background: [Reading] = []
     private let file: () -> URL?
     private let reload: () -> Void
+    let hasWidgets: @MainActor () async -> Bool
     private(set) var unavailable = false
 
     init(file: @escaping () -> URL? = { ServerSnapshot.file },
-         reload: @escaping () -> Void = { WidgetCenter.shared.reloadAllTimelines() }) {
+         reload: @escaping () -> Void = { WidgetCenter.shared.reloadAllTimelines() },
+         hasWidgets: @escaping @MainActor () async -> Bool = {
+             guard let configurations = try? await WidgetCenter.shared.currentConfigurations() else { return false }
+             return !configurations.isEmpty
+         }) {
         self.file = file
         self.reload = reload
+        self.hasWidgets = hasWidgets
+    }
+
+    var nextUpdate: Date { last?.date.addingTimeInterval(Self.interval) ?? .distantPast }
+
+    // Keep compact samples in the widget timeline without replacing full dashboard readings.
+    func publishBackground(server: String, sample: Reading, history: [Reading]) {
+        background.append(sample)
+        publish(ServerSnapshot(server: server, sample: sample), readings: history)
     }
 
     func publish(_ snapshot: ServerSnapshot, readings: [Reading] = []) {
@@ -23,11 +39,12 @@ final class WidgetPublisher {
         // The first observation establishes counter baselines. Refresh again
         // when actual rates arrive, even if the previous snapshot is recent.
         let firstRates = (last?.cpu == nil && snapshot.cpu != nil) || (last?.speed == nil && snapshot.speed != nil)
-        guard changedServer || elapsed >= 30 || firstRates else { return }
+        guard changedServer || elapsed >= Self.interval || (elapsed >= 0 && firstRates) else { return }
+        background.removeAll { snapshot.date.timeIntervalSince($0.date) >= ServerSnapshot.History.duration }
         guard let file = file() else { unavailable = true; return }
         var snapshot = snapshot
-        if !readings.isEmpty {
-            snapshot.history = ServerSnapshot.History(readings: readings, ending: snapshot.date)
+        if !readings.isEmpty || !background.isEmpty {
+            snapshot.history = ServerSnapshot.History(readings: readings + background, ending: snapshot.date)
         }
         do {
             let folder = file.deletingLastPathComponent()
@@ -52,6 +69,7 @@ final class WidgetPublisher {
     }
 
     func clear(force: Bool = false) {
+        background.removeAll()
         guard force || last != nil else { return }
         last = nil
         requested = nil

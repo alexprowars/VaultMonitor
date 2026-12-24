@@ -57,6 +57,7 @@ struct MonitorChart<Heading: View>: View {
     let end: Date
     @Binding var highlighted: Int64?
     @Binding var iops: Bool
+    var height: CGFloat? = 198
     @ViewBuilder let heading: () -> Heading
 
     private var start: Date { end.addingTimeInterval(-period.duration) }
@@ -113,7 +114,8 @@ struct MonitorChart<Heading: View>: View {
             } else {
                 chart(traces, maximum: maximum)
             }
-        }.padding(Spacing.panel).frame(maxWidth: .infinity, alignment: .leading).frame(height: 198).panel()
+        }.padding(Spacing.panel).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .frame(height: height).panel()
     }
 
     private func chart(_ traces: [MonitorTrace], maximum: Double) -> some View {

@@ -4,6 +4,105 @@ import SwiftData
 @testable import VaultMonitor
 
 extension ConnectionTests {
+    @MainActor func testClosedWindowPollsOnlyForMenuAndConfiguredWidgets() async throws {
+        let dir = try SocketDirectory()
+        let (fixture, fields) = try await startFixture(in: dir)
+        defer { fixture.stop() }
+        let server = Server(name: "Vault", host: "127.0.0.1", user: NSUserName(),
+                            port: try XCTUnwrap(Int(fields[1])), keyID: UUID())
+        let connection = try await SSHSession.open(server, privateKey: Data(contentsOf: URL(filePath: fields[0] + "/plain")),
+                                                   trustFile: URL(filePath: dir.path + "/known_hosts")) {
+            $0.fingerprint == fields[2]
+        }
+        let suite = "BackgroundMetrics-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let counter = URL(filePath: fields[0] + "/files/.dashboard-requests")
+        let file = URL(filePath: dir.path + "/widgets/ServerSnapshot.json")
+        var checks = 0
+        let widgets = WidgetPublisher(file: { file }, reload: {}, hasWidgets: {
+            checks += 1
+            return defaults.bool(forKey: "testWidgetInstalled")
+        })
+        let owner = TestOwner()
+        owner.allow = true
+        let access = AppLock(defaults: defaults) { owner }
+        let model = Workspace(session: connection, access: access, preferences: defaults, widgets: widgets)
+        defer { model.shutdown() }
+        defaults.set(1, forKey: Preferences.refreshKey)
+        defaults.set(false, forKey: Preferences.menuKey)
+        defaults.set(false, forKey: WidgetPublisher.key)
+        let container = try ModelContainer(for: SavedServer.self, SSHKey.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let host = NSHostingView(rootView: AccessView().environment(model).modelContainer(container).defaultAppStorage(defaults))
+        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 1280, height: 790), styleMask: .borderless,
+                              backing: .buffered, defer: false)
+        window.contentView = host
+        defer { window.contentView = nil }
+        host.layoutSubtreeIfNeeded()
+        try await waitUntil("initial dashboard requests") { model.history.latest != nil && !model.sections.checkingSoftware }
+        let foreground = try XCTUnwrap(model.history.latest)
+        // Start counting after the SSH master and the foreground have finished their initial requests.
+        try Data().write(to: counter)
+        model.windowDidClose()
+        window.orderOut(nil)
+        try await Task.sleep(for: .milliseconds(1200))
+        XCTAssertEqual(checks, 0)
+        XCTAssertEqual(try Data(contentsOf: counter).count, 0, "Hidden views must stop foreground polling")
+        XCTAssertTrue(connection.connected)
+
+        model.windowDidOpen()
+        host.layoutSubtreeIfNeeded()
+        try await waitUntil("foreground monitoring to resume") { (model.history.latest?.date ?? .distantPast) > foreground.date }
+        model.windowDidClose()
+        window.contentView = nil
+        let lastFullSample = try XCTUnwrap(model.history.latest)
+        try Data().write(to: counter)
+        model.windowDidOpen()
+        defaults.set(true, forKey: WidgetPublisher.key)
+        model.windowDidClose()
+        try await waitUntil("WidgetKit check") { checks == 1 }
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(try Data(contentsOf: counter).count, 0)
+        XCTAssertNil(ServerSnapshot.load(from: file))
+
+        model.windowDidOpen()
+        defaults.set(true, forKey: "testWidgetInstalled")
+        model.windowDidClose()
+        try await waitUntil("widget only") { ServerSnapshot.load(from: file) != nil }
+        let snapshot = try XCTUnwrap(ServerSnapshot.load(from: file))
+        XCTAssertEqual(snapshot.name, server.name)
+        XCTAssertEqual(snapshot.cpu, 75)
+        XCTAssertEqual(snapshot.speed, 300)
+        XCTAssertEqual(try Data(contentsOf: counter).count, 1)
+        XCTAssertEqual(model.history.latest?.date, lastFullSample.date, "A partial reading must not replace the full dashboard")
+
+        model.windowDidOpen()
+        widgets.clear()
+        defaults.set(true, forKey: Preferences.menuKey)
+        model.windowDidClose()
+        try await waitUntil("shared sample") { model.backgroundMetrics.latest != nil && ServerSnapshot.load(from: file) != nil }
+        XCTAssertEqual(model.backgroundMetrics.latest?.cpu, 75)
+        XCTAssertEqual(model.backgroundMetrics.latest?.memoryPercent, 62.5)
+        XCTAssertEqual(try Data(contentsOf: counter).count, 2, "Menu and widgets must share one request")
+        try await waitUntil("next menu sample") { (try? Data(contentsOf: counter).count) == 3 }
+        XCTAssertEqual(checks, 3, "WidgetKit must not be queried on every menu update")
+        model.windowDidOpen()
+        XCTAssertNil(model.backgroundMetrics.latest)
+        try await Task.sleep(for: .milliseconds(1150))
+        XCTAssertEqual(try Data(contentsOf: counter).count, 3, "No background loop may survive reopening")
+
+        await access.authenticate(setting: true)
+        model.windowDidClose()
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertTrue(access.locked)
+        XCTAssertNil(ServerSnapshot.load(from: file))
+        XCTAssertNil(model.backgroundMetrics.latest)
+        XCTAssertEqual(try Data(contentsOf: counter).count, 3, "Locking must suppress both consumers")
+        XCTAssertTrue(model.session === connection && connection.connected)
+        model.shutdown()
+        try await finishFixture(fixture)
+    }
+
     @MainActor func checkServerTools(_ connection: SSHSession) async throws {
         let pg = try await Postgres.parse(connection.execute(Postgres.client(), input: Data(Postgres.databases.utf8)), roles: false)
         XCTAssertEqual(pg.first?.name, "projects")
@@ -70,6 +169,81 @@ extension ConnectionTests {
         await log.follow(.container(id: "0123456789ab", name: "mysql"), errors: false, on: connection)
         XCTAssertEqual(log.rows.first?.message, "Service started")
         XCTAssertNotNil(log.rows.first?.date)
+    }
+
+    @MainActor func checkDashboardRequests(_ connection: SSHSession, baseline: String, work: String) async throws {
+        let name = "DashboardRequests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let counter = URL(filePath: work).appending(path: "files/.dashboard-requests")
+        try Data().write(to: counter)
+        defer { try? FileManager.default.removeItem(at: counter) }
+        let workspace = Workspace(session: connection, preferences: defaults)
+        workspace.sections.software.value = try ServerSoftware("ID=debian\ntool=docker\nVM_SOFTWARE_END")
+        let vm = workspace.sections.dashboard
+        vm.history.value = [try Reading(baseline)]
+        let dashboard = DashboardView(connection: connection, vm: vm).environment(workspace)
+        let host = NSHostingView(rootView: dashboard)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 680),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        defer { window.contentView = nil }
+        host.layoutSubtreeIfNeeded()
+        await Task.yield()
+        vm.layouts.begin(.server)
+        vm.layouts.update {
+            $0.widgets = DashboardKind.allCases.map(DashboardWidget.init)
+            $0.widgets += [.services, .docker, .machines, .power].map(DashboardWidget.init)
+        }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(try Data(contentsOf: counter).count, 0)
+        try vm.layouts.save()
+        host.layoutSubtreeIfNeeded()
+        try await waitUntil("one feed for each summary") {
+            workspace.sections.serviceSummary.records.updated != nil &&
+                workspace.sections.docker.containers.updated != nil
+        }
+        XCTAssertEqual(try Data(contentsOf: counter).count, 2)
+        XCTAssertNil(vm.machines.updated)
+        XCTAssertNil(vm.agent.updated)
+        workspace.sections.software.value = try ServerSoftware(
+            "ID=debian\ntool=docker\ntool=python3\ntool=libvirt-socket\npkg=python3-libvirt\nVM_SOFTWARE_END")
+        host.layoutSubtreeIfNeeded()
+        try await waitUntil("one inventory for both VM widgets") { vm.machines.updated != nil }
+        XCTAssertEqual(vm.machines.value?.guests.count, 2)
+        XCTAssertEqual(vm.machines.value?.usage.count, 1)
+        XCTAssertEqual(try Data(contentsOf: counter).count, 3)
+        vm.layouts.begin(.server)
+        vm.layouts.update { $0.widgets.removeAll { $0.kind.isTable } }
+        try vm.layouts.save()
+        workspace.refreshID = UUID()
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(try Data(contentsOf: counter).count, 3)
+
+        // All five charts and both power widgets use a single host report.
+        vm.history.value = [try Reading(baseline + "\nagentHistory 1\nuptime 9000")]
+        host.layoutSubtreeIfNeeded()
+        try await waitUntil("shared agent history") { !vm.recent.isEmpty }
+        XCTAssertEqual(vm.agent.value?.response.history?.powerSensors.map(\.label), ["package-0"])
+        XCTAssertEqual(try Data(contentsOf: counter).count, 4)
+        vm.layouts.begin(.server)
+        vm.layouts.update { $0.widgets.removeAll { $0.kind.chart != nil || $0.kind == .power } }
+        try vm.layouts.save()
+        host.layoutSubtreeIfNeeded()
+        await Task.yield()
+        vm.layouts.begin(.server)
+        vm.layouts.update {
+            var extra = DashboardWidget(.memoryChart)
+            extra.period = .minute
+            $0.widgets += [extra, DashboardWidget(.memoryChart), DashboardWidget(.iops)]
+        }
+        try vm.layouts.save()
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertFalse(vm.recent.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: counter).count, 4)
     }
 
     @MainActor func checkDashboard(connection: SSHSession, baseline: String) async throws {

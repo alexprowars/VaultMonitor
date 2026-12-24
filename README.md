@@ -12,7 +12,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
-  <img src="docs/screenshots/overview-light.png" width="100%" alt="VaultMonitor dashboard with CPU and network charts, systemd services and Docker containers">
+  <img src="docs/screenshots/overview-light.png" width="100%" alt="Customizable VaultMonitor dashboard with CPU, memory, disk, network and GPU readings">
 </picture>
 
 ## English
@@ -20,6 +20,7 @@
 VaultMonitor is a native macOS app for monitoring and managing Debian and Ubuntu servers over SSH. It uses OpenSSH on your Mac. You can save multiple server profiles and work with one server at a time.
 
 - **Investigate a spike.** Compare CPU, memory, disk I/O and network traffic. Find the busiest process, inspect a systemd service and follow its logs.
+- **[Customize the dashboard](docs/overview/README.md#customize-the-dashboard).** Arrange 24 types of widgets in a shared layout or adjust the view for a specific server.
 - **Manage Docker and KVM.** Check container health, validate Compose changes before deployment, open a VM console over VNC or schedule disk backups.
 - **Maintain a website.** Check HTTP responses and certificate expiry, edit Nginx or PHP-FPM settings and compare saved configurations with the live files.
 - **Work with files.** Transfer folders over SFTP, preview files with Quick Look and review changes before saving to the server.
@@ -51,6 +52,7 @@ Press **⌘J** to open a terminal below the current section. On a server running
 VaultMonitor — приложение для macOS, которое помогает следить за состоянием серверов Debian и Ubuntu и управлять ими через OpenSSH на Mac. Можно сохранить несколько профилей и работать с одним сервером за раз.
 
 - **Найти причину скачка нагрузки.** Сопоставьте загрузку CPU, расход памяти, активность дисков и сетевой трафик. Найдите самый загруженный процесс, проверьте службу systemd и откройте её журнал.
+- **[Настроить обзор](docs/overview/README.ru.md#как-настроить-обзор).** Выберите виджеты из 24 доступных типов и сохраните раскладку для одного сервера или для всех профилей без индивидуальных настроек.
 - **Управлять Docker и KVM.** Следите за состоянием контейнеров, проверяйте конфигурацию Compose перед развёртыванием, открывайте консоль VM по VNC и настраивайте резервное копирование дисков по расписанию.
 - **Обслуживать сайт.** Проверьте ответы HTTP и сроки действия сертификатов, измените настройки Nginx или PHP-FPM и сравните сохранённые версии конфигураций с действующими.
 - **Работать с файлами.** Передавайте папки по SFTP, просматривайте файлы через Quick Look и проверяйте изменения перед сохранением на сервере.

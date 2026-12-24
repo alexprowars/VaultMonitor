@@ -8,7 +8,11 @@ struct AccessView: View {
 
     var body: some View {
         ZStack {
-            if model.access.locked {
+            // A menu bar close orders the window out without destroying the scene.
+            // Remove all foreground tasks, including page-specific polling and log streams.
+            if model.windowClosed {
+                Color.clear
+            } else if model.access.locked {
                 VStack(spacing: Spacing.section) {
                     Image(systemName: "touchid").font(.system(size: 46)).foregroundStyle(Palette.accent)
                     Text(tr("VaultMonitor is locked")).font(.dialogTitle)
@@ -35,6 +39,5 @@ struct AccessView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didMiniaturizeNotification)) { event in
             if (event.object as? NSWindow)?.title == "VaultMonitor" { model.lock() }
         }
-        .onDisappear { model.lock() }
     }
 }

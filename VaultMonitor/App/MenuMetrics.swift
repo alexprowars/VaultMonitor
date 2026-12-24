@@ -2,10 +2,10 @@ import SwiftUI
 
 /// Only the status item label observes new samples. The open menu stays unchanged.
 struct MenuMetricsLabel: View {
-    let history: DashboardHistory
+    let model: Workspace
 
     var body: some View {
-        let sample = history.latest
+        let sample = model.windowClosed ? model.backgroundMetrics.latest : model.history.latest?.usage
         let title = MenuMetrics.title(sample, locked: false)
         if let image = MenuMetrics.icon(sample) {
             Image(nsImage: image).accessibilityLabel(Text(verbatim: title))
@@ -38,7 +38,7 @@ enum MenuMetrics {
         }
     }
 
-    @MainActor static func icon(_ sample: Reading?) -> NSImage? {
+    @MainActor static func icon(_ sample: SystemUsage?) -> NSImage? {
         // Reserve width for the whole item so short readings don't widen the gap between groups.
         let content = ZStack {
             indicators(cpu: "100%", memory: "100%").hidden()
@@ -51,7 +51,7 @@ enum MenuMetrics {
         return image
     }
 
-    static func title(_ sample: Reading?, locked: Bool) -> String {
+    static func title(_ sample: SystemUsage?, locked: Bool) -> String {
         guard !locked else { return "VaultMonitor" }
         return "CPU \(Format.percent(sample?.cpu?.rounded()))  RAM \(Format.percent(sample?.memoryPercent.rounded()))"
     }

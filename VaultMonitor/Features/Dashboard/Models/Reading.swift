@@ -13,40 +13,84 @@ struct CoreLoad: Identifiable, Sendable {
     let percent: Double?
 }
 
+struct SnapshotFields {
+    private(set) var fields: [String: String] = [:]
+
+    init(_ text: String) {
+        for line in text.split(whereSeparator: \.isNewline) {
+            let pair = line.split(separator: " ", maxSplits: 1)
+            if pair.count == 2 { fields[String(pair[0])] = String(pair[1]) }
+        }
+    }
+
+    func value(_ key: String, _ index: Int = 0) throws -> Double {
+        let parts = fields[key]?.split(separator: " ") ?? []
+        guard parts.indices.contains(index), let n = Double(parts[index]), n.isFinite,
+              n >= 0, n <= 1e24 else { throw Failure(tr("Could not read \(key). Check access to /proc and df.")) }
+        return n
+    }
+}
+
+/// The menu bar and the full dashboard use the same counters and CPU baseline.
+struct SystemUsage: Sendable {
+    let uptime, cpuTicks, idleTicks, memoryTotal, memoryUsed: Double
+    let cpu: Double?
+    var memoryPercent: Double { memoryUsed / memoryTotal * 100 }
+
+    init(_ data: SnapshotFields, previous: SystemUsage?) throws {
+        uptime = try data.value("uptime")
+        memoryTotal = try data.value("MemTotal") * 1024
+        memoryUsed = max(0, try memoryTotal - data.value("MemAvailable") * 1024)
+        guard memoryTotal > 0 else { throw Failure(tr("Invalid disk or memory size.")) }
+        cpuTicks = try data.value("cpu")
+        idleTicks = try data.value("cpu", 1)
+        if let previous, previous.uptime < uptime {
+            let ticks = cpuTicks - previous.cpuTicks
+            let idle = idleTicks - previous.idleTicks
+            cpu = ticks > 0 && idle >= 0 ? max(0, min(100, (1 - idle / ticks) * 100)) : nil
+        } else {
+            cpu = nil
+        }
+    }
+}
+
 struct Reading: Sendable, Identifiable {
     let date: Date
     var id: Date { date }
     let os, kernel, host, load: String
     let hasAgentHistory: Bool
     let cores, tasks: Int
-    let uptime: Double
-    let memoryTotal, memoryUsed, swapTotal, swapUsed, diskTotal, diskUsed: Double
-    let cpuTicks, idleTicks, bytesIn, bytesOut: Double
-    let cpu, download, upload: Double?
+    let usage: SystemUsage
+    let swapTotal, swapUsed, diskTotal, diskUsed: Double
+    let bytesIn, bytesOut: Double
+    let download, upload: Double?
     let coreTicks, disks, operations: [String: CounterPair]
     let readOps, writeOps: Double?
     let coreUsage: [CoreLoad]
     let graphics: [GraphicsSample]
     let diskRead, diskWrite, temperature: Double?
 
-    var memoryPercent: Double { memoryUsed / memoryTotal * 100 }
+    var uptime: Double { usage.uptime }
+    var cpuTicks: Double { usage.cpuTicks }
+    var idleTicks: Double { usage.idleTicks }
+    var cpu: Double? { usage.cpu }
+    var memoryTotal: Double { usage.memoryTotal }
+    var memoryUsed: Double { usage.memoryUsed }
+    var memoryPercent: Double { usage.memoryPercent }
     var diskPercent: Double { diskUsed / diskTotal * 100 }
+    var networkRate: Double? {
+        guard let download, let upload else { return nil }
+        return download + upload
+    }
     var hasActivityRates: Bool { cpu != nil || download != nil }
 
     init(_ text: String, previous: Reading? = nil, date: Date = .now) throws {
         self.date = date
         graphics = GraphicsSample.parse(text)
-        var fields: [String: String] = [:]
-        for line in text.split(whereSeparator: \.isNewline) {
-            let pair = line.split(separator: " ", maxSplits: 1)
-            if pair.count == 2 { fields[String(pair[0])] = String(pair[1]) }
-        }
-        func value(_ key: String, _ index: Int = 0) throws -> Double {
-            let parts = fields[key]?.split(separator: " ") ?? []
-            guard parts.indices.contains(index), let n = Double(parts[index]), n.isFinite,
-                  n >= 0, n <= 1e24 else { throw Failure(tr("Could not read \(key). Check access to /proc and df.")) }
-            return n
-        }
+        let data = SnapshotFields(text)
+        let fields = data.fields
+        usage = try SystemUsage(data, previous: previous?.usage)
+        let uptime = usage.uptime
         os = fields["os"] ?? "Linux"
         kernel = fields["kernel"] ?? "—"
         host = fields["hostname"] ?? "—"
@@ -54,22 +98,17 @@ struct Reading: Sendable, Identifiable {
         load = fields["load"] ?? "—"
         cores = Int(fields["cores"] ?? "") ?? 0
         tasks = Int(fields["tasks"] ?? "") ?? 0
-        uptime = try value("uptime")
-        memoryTotal = try value("MemTotal") * 1024
-        memoryUsed = max(0, try memoryTotal - value("MemAvailable") * 1024)
-        swapTotal = try value("SwapTotal") * 1024
-        swapUsed = max(0, try swapTotal - value("SwapFree") * 1024)
-        diskTotal = try value("disk") * 1024
-        diskUsed = try value("disk", 1) * 1024
-        guard memoryTotal > 0, diskTotal > 0 else { throw Failure(tr("Invalid disk or memory size.")) }
-        cpuTicks = try value("cpu")
-        idleTicks = try value("cpu", 1)
-        bytesIn = try value("net")
-        bytesOut = try value("net", 1)
-        temperature = try? value("temperature")
+        swapTotal = try data.value("SwapTotal") * 1024
+        swapUsed = max(0, try swapTotal - data.value("SwapFree") * 1024)
+        diskTotal = try data.value("disk") * 1024
+        diskUsed = try data.value("disk", 1) * 1024
+        guard diskTotal > 0 else { throw Failure(tr("Invalid disk or memory size.")) }
+        bytesIn = try data.value("net")
+        bytesOut = try data.value("net", 1)
+        temperature = try? data.value("temperature")
         var perCPU: [String: CounterPair] = [:], io: [String: CounterPair] = [:], ops: [String: CounterPair] = [:]
         for key in fields.keys where key.hasPrefix("cpu") || key.hasPrefix("io-") || key.hasPrefix("ops-") {
-            guard let first = try? value(key), let second = try? value(key, 1) else { continue }
+            guard let first = try? data.value(key), let second = try? data.value(key, 1) else { continue }
             let pair = CounterPair(first: first, second: second)
             if key.hasPrefix("io-") { io[key] = pair }
             else if key.hasPrefix("ops-") { ops[key] = pair }
@@ -78,8 +117,7 @@ struct Reading: Sendable, Identifiable {
         coreTicks = perCPU
         disks = io
         operations = ops
-        let currentUptime = uptime
-        let prior = previous.flatMap { $0.uptime < currentUptime ? $0 : nil }
+        let prior = previous.flatMap { $0.uptime < uptime ? $0 : nil }
         coreUsage = perCPU.compactMap { key, pair -> CoreLoad? in
             guard let number = Int(key.dropFirst(3)) else { return nil }
             let delta = pair.delta(from: prior?.coreTicks[key])
@@ -94,9 +132,6 @@ struct Reading: Sendable, Identifiable {
             let counts = ops.compactMap { $0.value.delta(from: previous.operations[$0.key]) }
             readOps = counts.isEmpty ? nil : counts.reduce(0) { $0 + $1.first } / elapsed
             writeOps = counts.isEmpty ? nil : counts.reduce(0) { $0 + $1.second } / elapsed
-            let ticks = cpuTicks - previous.cpuTicks
-            let idle = idleTicks - previous.idleTicks
-            cpu = ticks > 0 && idle >= 0 ? max(0, min(100, (1 - idle / ticks) * 100)) : nil
             download = bytesIn >= previous.bytesIn ? (bytesIn - previous.bytesIn) / elapsed : nil
             upload = bytesOut >= previous.bytesOut ? (bytesOut - previous.bytesOut) / elapsed : nil
         } else {
@@ -104,7 +139,6 @@ struct Reading: Sendable, Identifiable {
             diskWrite = nil
             readOps = nil
             writeOps = nil
-            cpu = nil
             download = nil
             upload = nil
         }

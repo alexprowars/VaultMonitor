@@ -30,12 +30,18 @@ final class ProfilesTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         defaults.set(server.id.uuidString, forKey: Preferences.startupServerKey)
+        var layouts = DashboardLayouts(server: server.id, defaults: defaults)
+        layouts.begin(.server)
+        layouts.update { $0.widgets.append(DashboardWidget(.cores)) }
+        try layouts.save()
+        XCTAssertFalse(DashboardLayouts(server: server.id, defaults: defaults).usesShared)
         let model = Workspace(access: AppLock(defaults: defaults), preferences: defaults)
         model.connectAtLaunch(in: context)
         XCTAssertEqual(model.error, tr("Key unavailable"))
         XCTAssertNil(model.connector.connecting)
         try vm.remove(XCTUnwrap(updated.first), from: context, preferences: defaults)
         XCTAssertNil(defaults.string(forKey: Preferences.startupServerKey))
+        XCTAssertTrue(DashboardLayouts(server: server.id, defaults: defaults).usesShared)
         XCTAssertTrue(try context.fetch(profiles).isEmpty)
     }
 }

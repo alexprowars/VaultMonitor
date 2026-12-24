@@ -68,8 +68,8 @@ final class DesignSystemTests: XCTestCase {
             var environment = EnvironmentValues()
             environment.colorScheme = scheme
             let pairs: [(Color, Color)] = [
-                (Metric.cpu.tint, MonitorField.cpu.tint), (Metric.memory.tint, MonitorField.ram.tint),
-                (Metric.disk.tint, MonitorField.read.tint), (Metric.network.tint, Color(nsColor: .systemTeal)),
+                (DashboardKind.cpu.tint, MonitorField.cpu.tint), (DashboardKind.memory.tint, MonitorField.ram.tint),
+                (DashboardKind.disk.tint, MonitorField.read.tint), (DashboardKind.network.tint, Color(nsColor: .systemTeal)),
                 (MonitorField.cpu.tint, Color(nsColor: .systemBlue)),
                 (MonitorField.ram.tint, Color(nsColor: .systemPurple)),
                 (MonitorField.received.tint, Palette.green),

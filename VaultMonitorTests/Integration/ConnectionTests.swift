@@ -160,6 +160,20 @@ final class ConnectionTests: XCTestCase {
         XCTAssertEqual(answer, "connected")
         let newSessionRead = try await restored.read(counter, cacheFor: 60)
         XCTAssertEqual(newSessionRead, "....")
+
+        model.windowDidClose()
+        XCTAssertTrue(lock.locked)
+        XCTAssertTrue(model.session === restored)
+        XCTAssertTrue(restored.connected)
+        await model.watch(restored)
+        XCTAssertNil(model.connector.connecting)
+        model.windowDidOpen()
+        XCTAssertTrue(lock.locked)
+        await lock.authenticate()
+        XCTAssertTrue(model.session === restored)
+        let resumedRead = try await restored.execute(counter)
+        XCTAssertEqual(resumedRead, ".....")
+
         // The loopback server uses a fixed ForceCommand. It only creates a
         // marker in its temporary directory, never invokes a power utility.
         guard restored.server.host == "127.0.0.1", restored.server.port == Int(fields[1]) else {
@@ -181,6 +195,26 @@ final class ConnectionTests: XCTestCase {
         model.connectAtLaunch(in: profiles.mainContext)
         XCTAssertNil(model.connector.connecting, "Reopening an unlocked window must not override a manual disconnect")
         try await finishFixture(fixture)
+    }
+
+    @MainActor
+    func testClosedWindowCancelsLoginAndRejectsLateRequests() async throws {
+        let suite = "ClosedWindowTests-\(UUID().uuidString)"
+        let prefs = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { prefs.removePersistentDomain(forName: suite) }
+        let model = Workspace(access: AppLock(defaults: prefs), preferences: prefs)
+        defer { model.shutdown() }
+        let server = Server(name: "Test", host: "127.0.0.1", keyID: UUID())
+        model.request(server, encrypted: true)
+        try await waitUntil("passphrase prompt") { model.connector.unlock != nil }
+        model.windowDidClose()
+        try await waitUntil("login cancellation") { model.connector.connecting == nil }
+        XCTAssertNil(model.connector.unlock)
+        XCTAssertFalse(model.access.locked)
+        model.request(server, encrypted: true)
+        XCTAssertNil(model.connector.connecting)
+        model.windowDidOpen()
+        XCTAssertNil(model.connector.connecting, "An unfinished login must not restart on reopen")
     }
 
     @MainActor
@@ -282,6 +316,7 @@ final class ConnectionTests: XCTestCase {
         try await checkExternalFiles(connection, work: work)
         try await checkServerTools(connection)
         try await checkMonitoring(connection)
+        try await checkDashboardRequests(connection, baseline: output.0, work: work)
         try await checkDashboard(connection: connection, baseline: output.0)
 
         let suite = "VaultMonitorTests-\(UUID().uuidString)"

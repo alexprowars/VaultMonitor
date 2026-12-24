@@ -1,6 +1,27 @@
 import Foundation
 
 extension Debian {
+    // The menu needs only aggregate CPU ticks, uptime and memory. Do not probe
+    // hardware, enumerate devices or start GPU tools while the window is closed.
+    private static let aggregateCPU = #"""
+    export LC_ALL=C
+    awk 'NR==1 {for(i=2;i<=9;i++) total+=$i; printf "cpu %.0f %.0f\n",total,$5+$6; exit}' /proc/stat
+    """#
+
+    static let menuSnapshot = aggregateCPU + "\n" + #"""
+    awk '/^(MemTotal|MemAvailable):/{print substr($1,1,length($1)-1),$2}' /proc/meminfo
+    awk '{print "uptime",$1}' /proc/uptime
+    """#
+
+    private static let resources = #"""
+    awk '/^(MemTotal|MemAvailable|SwapTotal|SwapFree):/{print substr($1,1,length($1)-1),$2}' /proc/meminfo
+    awk '{print "uptime",$1}' /proc/uptime
+    awk '$1~/:$/ && $1!="lo:"{rx+=$2; tx+=$10} END{printf "net %.0f %.0f\n",rx,tx}' /proc/net/dev
+    df -Pk / | awk 'NR==2{print "disk",$2,$3}'
+    """#
+
+    static let widgetSnapshot = aggregateCPU + "\n" + resources
+
     static let snapshot = #"""
     export LC_ALL=C
     test -r /proc/stat && test -r /proc/meminfo || { echo 'VAULTMONITOR_PROC' >&2; exit 1; }
@@ -28,10 +49,6 @@ extension Debian {
           done ;;
       esac
     done | awk '$1 ~ /^[0-9]+$/ && $1>max && $1<160000 {max=$1} END{if(max>0)print "temperature",max/1000}'
-    awk '/^(MemTotal|MemAvailable|SwapTotal|SwapFree):/{print substr($1,1,length($1)-1),$2}' /proc/meminfo
-    awk '{print "uptime",$1}' /proc/uptime
     awk '{split($4,n,"/");print "load",$1,$2,$3; print "tasks",n[2]}' /proc/loadavg
-    awk '$1~/:$/ && $1!="lo:"{rx+=$2; tx+=$10} END{printf "net %.0f %.0f\n",rx,tx}' /proc/net/dev
-    df -Pk / | awk 'NR==2{print "disk",$2,$3}'
-    """# + "\n" + GraphicsSample.snapshot
+    """# + "\n" + resources + "\n" + GraphicsSample.snapshot
 }

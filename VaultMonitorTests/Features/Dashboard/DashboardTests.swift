@@ -33,8 +33,8 @@ final class DashboardTests: XCTestCase {
         XCTAssertEqual(recent.first?.date, end.addingTimeInterval(-944))
         XCTAssertEqual(ActivityRange.allCases.map(\.rawValue), [1, 5, 15])
         for period in ActivityRange.allCases {
-            let cpu = ActivitySeries(history: [first], recent: recent, period: period, network: false)
-            let net = ActivitySeries(history: [first], recent: recent, period: period, network: true)
+            let cpu = ActivitySeries(history: [first], recent: recent, period: period, metric: .cpu)
+            let net = ActivitySeries(history: [first], recent: recent, period: period, metric: .network)
             XCTAssertEqual(cpu.range, end.addingTimeInterval(-period.duration)...end)
             XCTAssertEqual(cpu.samples.first?.date, cpu.range.lowerBound)
             XCTAssertEqual(net.samples.map(\.date), cpu.samples.map(\.date))
@@ -54,11 +54,15 @@ final class DashboardTests: XCTestCase {
         func chart(_ points: [MonitorSample], uptime: Double = 7200) -> [ActivitySeries.Sample] {
             let recent = MonitorHistory(now: 2_000_000, step: 60_000, points: points)
                 .tail(before: end, uptime: uptime, received: end)
-            return ActivitySeries(history: [first], recent: recent, period: .minute, network: false).samples
+            return ActivitySeries(history: [first], recent: recent, period: .minute, metric: .cpu).samples
         }
         let visible = point(14)
         XCTAssertTrue(chart([]).isEmpty)
         XCTAssertEqual(chart([visible]).first?.date, visible.date)
+        XCTAssertEqual(chart([visible]).first?.isolated, true)
+        let split = chart([point(55), point(45), point(40, nil), visible])
+        XCTAssertEqual(split.map(\.isolated), [false, false, true])
+        XCTAssertNotEqual(split.first?.segment, split.last?.segment)
         XCTAssertEqual(chart([point(74), visible], uptime: 50).first?.date, visible.date)
         XCTAssertEqual(chart([point(74, segment: 8), visible]).first?.date, visible.date)
         XCTAssertEqual(chart([point(170), visible]).first?.date, visible.date)
@@ -86,7 +90,7 @@ final class DashboardTests: XCTestCase {
         XCTAssertEqual(vm.backfillStart, start)
         let recent = [MonitorSample(date: start.addingTimeInterval(-3), values: [40])]
         let series = ActivitySeries(history: try XCTUnwrap(vm.history.value), recent: recent,
-                                    period: .fifteenMinutes, network: false)
+                                    period: .fifteenMinutes, metric: .cpu)
         XCTAssertEqual(try XCTUnwrap(series.samples.first?.primary), 30, accuracy: 0.0001)
         XCTAssertEqual(series.samples.first?.date, start)
         try read(903, uptime: 10_903)
@@ -97,6 +101,37 @@ final class DashboardTests: XCTestCase {
         try read(2200, uptime: 1299)
         XCTAssertEqual(vm.backfillStart, start.addingTimeInterval(2200))
         XCTAssertEqual(vm.history.value?.count, 1)
+    }
+
+    @MainActor func testPowerUsesTheSharedReportEvenAfterLiveHistoryIsFull() throws {
+        let suite = "PowerTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let vm = DashboardViewModel(server: UUID(), preferences: defaults)
+        let revision = UUID()
+        let start = Date(timeIntervalSince1970: 14000)
+        let first = try Reading(baseline, date: start)
+        let agent = baseline + "\nagentHistory 1"
+        let second = try Reading(agent + "\nuptime 201", previous: first, date: start.addingTimeInterval(1))
+        vm.history.value = [first, second]
+        XCTAssertEqual(vm.agentPlan(revision: revision)?.start, start)
+        let last = try Reading(agent + "\nuptime 1101", previous: second, date: start.addingTimeInterval(901))
+        vm.history.value = [second, last]
+        XCTAssertNil(vm.agentPlan(revision: revision))
+        vm.layouts.begin(.server)
+        vm.layouts.update { $0.widgets = [.power, .power].map(DashboardWidget.init) }
+        XCTAssertNil(vm.agentPlan(revision: revision))
+        try vm.layouts.save()
+        let plan = try XCTUnwrap(vm.agentPlan(revision: revision))
+        XCTAssertNil(plan.start)
+        XCTAssertEqual(plan.powerRevision, revision)
+        vm.history.value = [first]
+        XCTAssertNil(vm.agentPlan(revision: revision))
+        vm.layouts.begin(.server)
+        vm.layouts.update { $0.widgets = [DashboardWidget(.traffic)] }
+        try vm.layouts.save()
+        vm.history.value = [first, second]
+        XCTAssertNil(vm.agentPlan(revision: revision))
     }
 
     @MainActor func testDashboardKeepsPrecedingLiveSampleForFifteenMinutes() throws {
@@ -113,10 +148,26 @@ final class DashboardTests: XCTestCase {
         let readings = try XCTUnwrap(history.value)
         XCTAssertEqual(readings.first?.date, end.addingTimeInterval(-900))
         XCTAssertEqual(history.live.first?.date, end.addingTimeInterval(-296))
-        let series = ActivitySeries(history: readings, recent: [], period: .fifteenMinutes, network: false)
+        let series = ActivitySeries(history: readings, recent: [], period: .fifteenMinutes, metric: .cpu)
         XCTAssertEqual(series.samples.first?.date, end.addingTimeInterval(-898))
         XCTAssertEqual(series.samples.first?.primary, 50)
         XCTAssertEqual(series.samples.last?.date, last.date)
+    }
+
+    func testBackgroundCommandsSkipHardwareAndMenuNeedsOnlyCPUAndMemory() throws {
+        for command in [Debian.menuSnapshot, Debian.widgetSnapshot] {
+            XCTAssertFalse(command.contains("nvidia-smi"))
+            XCTAssertFalse(command.contains("/proc/diskstats"))
+            XCTAssertFalse(command.contains("/sys/"))
+        }
+        XCTAssertFalse(Debian.menuSnapshot.contains("df -Pk"))
+        XCTAssertFalse(Debian.menuSnapshot.contains("/proc/net/dev"))
+        XCTAssertTrue(Debian.widgetSnapshot.contains("df -Pk"))
+        XCTAssertTrue(Debian.widgetSnapshot.contains("/proc/net/dev"))
+        let fields = SnapshotFields("cpu 1100 575\nMemTotal 4096\nMemAvailable 1024\nuptime 202")
+        let menu = try SystemUsage(fields, previous: Reading(baseline).usage)
+        XCTAssertEqual(menu.cpu, 25)
+        XCTAssertEqual(menu.memoryPercent, 75)
     }
 
     func testCountersUseServerElapsedTime() throws {
@@ -131,6 +182,7 @@ final class DashboardTests: XCTestCase {
         XCTAssertEqual(next.cpu, 25)
         XCTAssertEqual(next.download, 2000)
         XCTAssertEqual(next.upload, 1000)
+        XCTAssertEqual(next.networkRate, 3000)
         let reset = try Reading(baseline, previous: next)
         XCTAssertNil(reset.cpu)
         XCTAssertNil(reset.download)
@@ -148,6 +200,61 @@ final class DashboardTests: XCTestCase {
         XCTAssertEqual(MonitorSample(second)[.writeOps], 15)
         let reset = try Reading(baseline + "\nuptime 203\nops-nvme0n1 1 1", previous: second)
         XCTAssertNil(reset.readOps)
+    }
+
+    func testMemoryDiskAndIOPSShareReadingsAndRespectMissingValues() throws {
+        let start = Date(timeIntervalSince1970: 14000)
+        let first = try Reading(baseline + "\nio-vda 400 500\nops-vda 40 20", date: start)
+        let last = try Reading(baseline + "\nuptime 202\nio-vda 800 600\nops-vda 60 24",
+                               previous: first, date: start.addingTimeInterval(2))
+        let backfill = MonitorSample(date: start.addingTimeInterval(-30),
+                                     values: [14, 1024, 4096, 70, 50, 100, 110, 30, 20])
+        func series(_ metric: ActivityMetric) -> [ActivitySeries.Sample] {
+            ActivitySeries(history: [first, last], recent: [backfill], period: .minute, metric: metric).samples
+        }
+        XCTAssertEqual(series(.memory).map(\.primary), [1024, first.memoryUsed, last.memoryUsed])
+        XCTAssertEqual(series(.disk).map(\.primary), [70, 200])
+        XCTAssertEqual(series(.disk).compactMap(\.secondary), [50, 50])
+        XCTAssertEqual(series(.iops).map(\.primary), [30, 10])
+        XCTAssertEqual(series(.iops).compactMap(\.secondary), [20, 2])
+        let empty = ActivitySeries(history: [first], recent: [], period: .fiveMinutes, metric: .disk)
+        XCTAssertTrue(empty.samples.isEmpty)
+    }
+
+    func testTrafficCountsOnlyObservedTimeAndClipsTheFirstInterval() throws {
+        let start = Date(timeIntervalSince1970: 14000)
+        func read(_ t: Int, _ rx: Int, _ tx: Int) throws -> Reading {
+            try Reading(baseline + "\nuptime \(200 + t)\nnet \(rx) \(tx)", date: start.addingTimeInterval(Double(t)))
+        }
+        let samples = try [read(0, 0, 0), read(20, 200, 400), read(70, 300, 450)]
+        let total = DashboardTraffic(history: samples, period: .minute)
+        XCTAssertEqual(total.seconds, 60)
+        XCTAssertEqual(total.received, 200)
+        XCTAssertEqual(total.sent, 250)
+        let partial = DashboardTraffic(history: samples, period: .fiveMinutes)
+        XCTAssertEqual(partial.total, 750)
+        XCTAssertEqual(partial.seconds, 70)
+        let reset = try [read(80, 0, 0), read(81, 20, 10), read(220, 1000, 1000)]
+        let gapped = DashboardTraffic(history: samples + reset, period: .fiveMinutes)
+        XCTAssertEqual(gapped.total, 780)
+        XCTAssertEqual(gapped.seconds, 71)
+        XCTAssertEqual(DashboardTraffic(history: [samples[0]], period: .minute).seconds, 0)
+        XCTAssertEqual(DashboardTraffic(history: samples + [samples[0]], period: .minute).seconds, 0)
+    }
+
+    func testDeviceActivitySeparatesDisksAndHandlesMissingOrResetCounters() throws {
+        let first = try Reading(baseline + "\nio-vda 400 500\nops-vda 40 20\nio-sdb 90 100")
+        let next = try Reading(baseline + "\nuptime 202\nio-vda 800 600\nops-vda 60 24\nio-sdb 1 3\nops-nvme0n1 2 3")
+        let rows = DeviceActivity.rows(next, after: first)
+        XCTAssertEqual(rows.map(\.id), ["nvme0n1", "sdb", "vda"])
+        XCTAssertNil(rows[0].iops)
+        XCTAssertNil(rows[1].read)
+        XCTAssertEqual(rows[2].read, 200)
+        XCTAssertEqual(rows[2].write, 50)
+        XCTAssertEqual(rows[2].iops, 12)
+        XCTAssertTrue(DeviceActivity.rows(next, after: nil).allSatisfy { $0.read == nil && $0.iops == nil })
+        XCTAssertTrue(DeviceActivity.rows(next, after: next).allSatisfy { $0.read == nil && $0.iops == nil })
+        XCTAssertTrue(try DeviceActivity.rows(Reading(baseline), after: first).isEmpty)
     }
 
     func testCoreAndIOCounters() throws {

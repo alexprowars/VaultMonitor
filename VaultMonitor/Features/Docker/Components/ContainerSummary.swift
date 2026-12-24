@@ -30,7 +30,7 @@ struct ContainerHealthLabel: View {
 }
 
 struct ContainerSummary: View {
-    let connection: SSHSession
+    let filter: DashboardFilter
     @Environment(Workspace.self) private var model
     private var records: Feed<[ContainerRow]> { model.sections.docker.containers }
 
@@ -58,13 +58,13 @@ struct ContainerSummary: View {
             .init(tr("Uptime"), weight: 23, minimum: 64, numeric: true)
         ])
         return VStack(spacing: 0) {
-            PanelHeading(title: tr("Docker Containers")) { model.page = .docker }
+            PanelHeading(title: filter.title(tr("Docker Containers"))) { model.page = .docker }
             grid.header.font(.detailLabel).foregroundStyle(Palette.muted)
                 .padding(.horizontal, Spacing.compact)
                 .listRowSurface(header: true, height: LayoutMetrics.tableHeaderHeight)
             if let error = records.error {
                 PanelMessage(message: error, failed: true)
-            } else if let containers = records.value, !containers.isEmpty {
+            } else if let containers = records.value?.filter(filter.matches), !containers.isEmpty {
                 SummaryRows(rows: containers, selected: model.inspectorVisible ? model.inspection?.id : nil) { item in
                     grid.row(open: { model.inspect(.container(item)) }) {
                         HStack(spacing: Spacing.small) {
@@ -92,8 +92,5 @@ struct ContainerSummary: View {
                 PanelMessage(message: records.loading ? tr("Loading…") : tr("No containers"))
             }
         }.padding(Spacing.compact).panel()
-            .task(id: model.refreshID) {
-                await model.sections.docker.pollContainers(on: connection, revision: model.refreshID)
-            }
     }
 }

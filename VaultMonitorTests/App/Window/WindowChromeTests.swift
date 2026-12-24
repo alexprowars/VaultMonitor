@@ -25,10 +25,12 @@ final class WindowChromeTests: XCTestCase {
         window.performClose(nil)
         try await Task.sleep(for: .milliseconds(200))
         XCTAssertTrue(app.isWindowHidden)
+        XCTAssertTrue(app.model.windowClosed)
         XCTAssertFalse(window.isVisible)
         XCTAssertEqual(NSApp.activationPolicy(), .accessory)
         XCTAssertFalse(app.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false))
         XCTAssertFalse(app.isWindowHidden)
+        XCTAssertFalse(app.model.windowClosed)
         XCTAssertTrue(window.isVisible)
         XCTAssertEqual(NSApp.activationPolicy(), .regular)
 
@@ -43,7 +45,18 @@ final class WindowChromeTests: XCTestCase {
         XCTAssertEqual(anchor.link?.keepInMenuBar, false)
         XCTAssertTrue(window.isVisible)
         XCTAssertEqual(NSApp.activationPolicy(), .regular)
-        XCTAssertTrue(app.applicationShouldTerminateAfterLastWindowClosed(NSApp))
+        XCTAssertFalse(app.applicationShouldTerminateAfterLastWindowClosed(NSApp))
+
+        // Without the menu bar item, AppKit closes the window and the Dock reopens the scene.
+        window.performClose(nil)
+        try await Task.sleep(for: .milliseconds(250))
+        XCTAssertFalse(window.isVisible)
+        XCTAssertTrue(app.model.windowClosed)
+        XCTAssertEqual(NSApp.activationPolicy(), .regular)
+        XCTAssertFalse(app.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false))
+        try await Task.sleep(for: .milliseconds(350))
+        XCTAssertFalse(app.model.windowClosed)
+        XCTAssertTrue(NSApp.windows.contains { $0.title == "VaultMonitor" && $0.isVisible })
     }
 
     @MainActor

@@ -7,10 +7,10 @@ enum Format {
         value.formatted(.number.precision(.fractionLength(0...precision)).locale(Localization.shared.selection.locale))
     }
 
-    static func loadAverage(_ text: String) -> String {
+    static func loadAverage(_ text: String, compact: Bool = false) -> String {
         text.split(separator: " ").map { field in
             Double(field).map { number($0, precision: 2) } ?? String(field)
-        }.joined(separator: "   ")
+        }.joined(separator: compact ? " " : "   ")
     }
 
     private static func unit(_ index: Int, speed: Bool = false) -> String {

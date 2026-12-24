@@ -34,7 +34,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .sidebar: [tr("Visible sections")] + Page.allCases.map(\.title)
         case .monitoring: ["VaultMonitor Agent", tr("Monitoring agent"), "SQLite", tr("Overview refresh interval"), tr("Interval"),
                            tr("CPU, charts, metrics"), tr("Menu Bar"), "RAM", tr("Show VaultMonitor in the menu bar"),
-                           tr("Shows server CPU and RAM while connected. Closing the window hides the Dock icon and keeps SSH connected."),
+                           tr("Shows server CPU and RAM while connected and unlocked. Closing the window hides the Dock icon and keeps these readings up to date."),
                            "док", "tray", "трей", tr("Desktop widgets"), tr("Share server metrics with widgets"),
                            "SSH", tr("Connect at launch"), tr("Automatically reconnect after a lost SSH connection")]
         case .terminal: [tr("Default font size"), tr("Text, size, font, SSH")]

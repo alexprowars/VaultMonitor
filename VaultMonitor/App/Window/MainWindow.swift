@@ -6,9 +6,15 @@ final class VaultMonitorDelegate: NSObject, NSApplicationDelegate {
     private(set) var isWindowHidden = false
     private weak var window: NSWindow?
     private var closeDelegate: CloseDelegate?
+    private var openWindow: OpenWindowAction?
 
-    func attach(_ window: NSWindow, keepInMenuBar: Bool) {
-        self.window = window
+    func attach(_ window: NSWindow, keepInMenuBar: Bool, openWindow: OpenWindowAction) {
+        self.openWindow = openWindow
+        if self.window !== window {
+            self.window = window
+            NotificationCenter.default.addObserver(self, selector: #selector(windowWillClose),
+                                                   name: NSWindow.willCloseNotification, object: window)
+        }
         if keepInMenuBar {
             if let closeDelegate, window.delegate === closeDelegate { return }
             closeDelegate = CloseDelegate(original: window.delegate) { [weak self] in self?.hideWindow() }
@@ -22,35 +28,44 @@ final class VaultMonitorDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @objc private func windowWillClose(_ notification: Notification) {
+        guard let closing = notification.object as? NSWindow, closing === window else { return }
+        NotificationCenter.default.removeObserver(self, name: NSWindow.willCloseNotification, object: closing)
+        window = nil
+        model.windowDidClose()
+    }
+
     private func hideWindow() {
         guard let window, !isWindowHidden else { return }
         isWindowHidden = true
-        model.lock()
-        // Keep the SwiftUI scene and its SSH monitoring tasks alive.
+        model.windowDidClose()
         window.orderOut(nil)
         NSApp.setActivationPolicy(.accessory)
     }
 
     func showWindow() {
-        guard let window else { return }
         if isWindowHidden {
             NSApp.setActivationPolicy(.regular)
             isWindowHidden = false
         }
-        if window.isMiniaturized { window.deminiaturize(nil) }
-        window.makeKeyAndOrderFront(nil)
+        if let window {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+            model.windowDidOpen()
+        } else {
+            openWindow?(id: "main")
+        }
         NSApp.activate()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        guard isWindowHidden else { return true }
+        guard model.windowClosed else { return true }
         showWindow()
         return false
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        // AppKit also asks this when orderOut hides the last visible window.
-        !isWindowHidden
+        false
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -83,6 +98,7 @@ private final class CloseDelegate: NSObject, NSWindowDelegate {
 }
 
 struct MainWindowLink: NSViewRepresentable {
+    @Environment(\.openWindow) private var openWindow
     let app: VaultMonitorDelegate
     let keepInMenuBar: Bool
 
@@ -94,7 +110,9 @@ struct MainWindowLink: NSViewRepresentable {
             attach()
         }
         func attach() {
-            if let link, let window { link.app.attach(window, keepInMenuBar: link.keepInMenuBar) }
+            if let link, let window {
+                link.app.attach(window, keepInMenuBar: link.keepInMenuBar, openWindow: link.openWindow)
+            }
         }
     }
 

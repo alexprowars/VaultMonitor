@@ -19,19 +19,25 @@ Open **Settings** with **⌘,**. Search by a section name or by a term such as `
 
 With App Lock enabled, launching, minimizing the window, hiding the app or putting the Mac to sleep locks the interface. Use Touch ID or your Mac password to unlock it. SSH sessions stay open.
 
+## Closing the window
+
+Click the red close button or press **⌘W** to close the window. VaultMonitor stays running and keeps the SSH session open. Polling for the dashboard and the current section stops. Click the Dock icon to return and unlock VaultMonitor if App Lock is enabled. Press **⌘Q** to quit.
+
+With the window closed, VaultMonitor only requests metrics for the menu bar and widgets placed in macOS. Polling pauses when neither needs data or the app is locked. SSH keepalives continue.
+
 ## Keep VaultMonitor in the menu bar
 
 Enable **Monitoring → Menu Bar → Show VaultMonitor in the menu bar**. The menu bar shows server CPU and RAM usage while connected. When disconnected or locked, it shows only the VaultMonitor icon.
 
-Click the red close button or press **⌘W** to hide the window and Dock icon while keeping SSH connected. Choose **Open VaultMonitor** in the menu bar to bring back the window and Dock icon. With App Lock enabled, you’ll need to unlock VaultMonitor when you return. Choose **Quit VaultMonitor** to exit.
-
-Turning this setting off removes the menu bar item. Closing the window then ends the SSH session.
+In this mode, closing the window hides the Dock icon. Choose **Open VaultMonitor** in the menu bar to return. The readings follow the Overview refresh interval.
 
 ## Approving changes
 
 Turn on **Confirm critical operations with Touch ID** under **Security**. Changing this setting and each approval require a fingerprint. This covers confirmed server changes, power, packages, agent management, VM operations, remote deletions and edits. App Lock is independent. Commands typed in interactive consoles and copying new files do not prompt individually.
 
 ## Desktop widgets
+
+While the window is closed, VaultMonitor checks WidgetKit for installed widgets and updates their data every 30 seconds. When the menu bar also needs an update, both share a single request.
 
 Enable **Monitoring → Desktop widgets → Share server metrics with widgets**. In the macOS widget gallery, find VaultMonitor and add **Server load** or **Network**. Both come in three sizes. The load bar shows CPU usage. The network bar compares the combined download and upload speed with its peak over the last 15 minutes. Large widgets chart peaks in 30-second intervals and mark the latest reading. Gaps indicate missing samples. Data comes from the current connection while the app runs.
 

@@ -27,7 +27,7 @@ final class Workspace {
     var terminal: TerminalTabs { sections.terminal }
     var inspectorVisible = false
     var inspection: Inspection?
-    private(set) var sections = SessionModels()
+    private(set) var sections: SessionModels
     var dockerHistory: DockerHistory { sections.docker.history }
     var history: DashboardHistory { sections.dashboard.history }
     var files: FileBrowser { sections.files }
@@ -57,7 +57,8 @@ final class Workspace {
         if terminal.close(id) { setTerminalDocked(false) }
     }
 
-    let widgets = WidgetPublisher()
+    let widgets: WidgetPublisher
+    let backgroundMetrics = BackgroundMetrics()
     let access: AppLock
     var packageJob: PackageJob?
     var pendingChange: RemoteChange?
@@ -95,12 +96,19 @@ final class Workspace {
         return response
     }
 
+    private func cancelWindowRequests() {
+        sectionRequests.cancel()
+        connector.cancel()
+        guestSSH.cancel()
+        cancelViewerRecovery()
+    }
+
     func lock() {
         guard access.enabled else { return }
         access.lock()
+        backgroundMetrics.stop()
         widgets.clear()
-        guestSSH.cancel()
-        cancelViewerRecovery()
+        cancelWindowRequests()
         sections.vm.closeViewers()
         sections.vm.console = nil
         sections.vm.editor = nil
@@ -109,7 +117,6 @@ final class Workspace {
         sections.vm.importDraft?.transfers.shutdown()
         sections.vm.importDraft = nil
         sections.vm.shareEditor = nil
-        sectionRequests.cancel()
         session?.invalidateReads()
         paletteSelection = nil
         palette = false
@@ -119,7 +126,6 @@ final class Workspace {
         pendingChange = nil
         confirmDisconnect = false
         afterDisconnect = nil
-        connector.cancel()
     }
 
     func propose(_ make: () throws -> RemoteChange) {
@@ -209,6 +215,7 @@ final class Workspace {
     private(set) var session: SSHSession? {
         didSet {
             guard oldValue !== session else { return }
+            backgroundMetrics.stop()
             widgets.clear()
             guestSSH.cancel()
             sections.vm.closeViewers()
@@ -230,19 +237,23 @@ final class Workspace {
             inspectorVisible = false
             operationResult = nil
             files.shutdown()
-            sections = SessionModels()
+            sections = SessionModels(server: session?.profile.id, preferences: preferences)
             terminalDocked = false
             if session == nil && page == .terminal { page = pageBeforeTerminal }
         }
     }
     private let preferences: UserDefaults
     private var startupHandled = false
+    private(set) var windowClosed = false
     private var afterDisconnect: Server?
     private var nextKeyEncrypted = false
 
     init(session: SSHSession? = nil, configFile: URL? = nil, trustFile: URL = SSHSession.trustFile,
-         access: AppLock = AppLock(), preferences: UserDefaults = .standard, guestSSH: VMSSHController? = nil) {
+         access: AppLock = AppLock(), preferences: UserDefaults = .standard, guestSSH: VMSSHController? = nil,
+         widgets: WidgetPublisher = WidgetPublisher()) {
         self.preferences = preferences
+        self.widgets = widgets
+        sections = SessionModels(server: session?.profile.id, preferences: preferences)
         self.access = access
         self.guestSSH = guestSSH ?? VMSSHController(preferences: preferences,
             trustFile: trustFile.deletingLastPathComponent().appending(path: "vm_known_hosts"))
@@ -256,8 +267,26 @@ final class Workspace {
         terminalDocked = visible
     }
 
+    func windowDidClose() {
+        guard !windowClosed else { return }
+        windowClosed = true
+        if access.enabled {
+            lock()
+            return
+        }
+        cancelWindowRequests()
+        guard let session else { return }
+        backgroundMetrics.start(on: session, history: history, widgets: widgets, preferences: preferences)
+    }
+
+    func windowDidOpen() {
+        guard windowClosed else { return }
+        backgroundMetrics.stop()
+        windowClosed = false
+    }
+
     func connectAtLaunch(in context: ModelContext) {
-        guard !startupHandled, !access.locked else { return }
+        guard !windowClosed, !startupHandled, !access.locked else { return }
         startupHandled = true
         guard session == nil, connector.connecting == nil,
               let value = preferences.string(forKey: Preferences.startupServerKey),
@@ -279,7 +308,7 @@ final class Workspace {
     }
 
     func request(_ server: Server, encrypted: Bool) {
-        guard connector.connecting == nil, !access.locked else { return }
+        guard !windowClosed, connector.connecting == nil, !access.locked else { return }
         if session?.server.id == server.id { page = .dashboard; return }
         if session != nil {
             afterDisconnect = server
@@ -304,11 +333,11 @@ final class Workspace {
     }
 
     private func connect(_ server: Server, encrypted: Bool, mode: SSHConnector.Mode) {
-        guard session == nil, !access.locked else { return }
+        guard !windowClosed, session == nil, !access.locked else { return }
         connector.start(server, encrypted: encrypted, mode: mode) { [weak self] result in
             switch result {
             case .success(let connection):
-                guard let self, !self.access.locked, self.session == nil else { connection.close(); return }
+                guard let self, !self.windowClosed, !self.access.locked, self.session == nil else { connection.close(); return }
                 self.session = connection
                 switch mode {
                 case .manual:
@@ -355,7 +384,7 @@ final class Workspace {
     }
 
     func watch(_ connection: SSHSession) async {
-        while !Task.isCancelled && session === connection {
+        while !Task.isCancelled && !windowClosed && session === connection {
             if !connection.connected {
                 let plan = expectedPower.flatMap { $0.expires > .now ? $0 : nil }
                 expectedPower = nil

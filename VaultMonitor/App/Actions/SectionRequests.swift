@@ -22,7 +22,7 @@ final class SectionRequests {
 
 extension Workspace {
     func runRead(on connection: SSHSession, work: @escaping @MainActor () async throws -> Void) {
-        guard session === connection, !access.locked else { return }
+        guard !windowClosed, session === connection, !access.locked else { return }
         sectionRequests.start { [weak self] in
             do { try await work() }
             catch {

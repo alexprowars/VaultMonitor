@@ -22,7 +22,7 @@ struct MonitoringSettings: View {
         }
         SettingsGroup(title: tr("Menu Bar")) {
             SettingsToggle(title: tr("Show VaultMonitor in the menu bar"),
-                           detail: tr("Shows server CPU and RAM while connected. Closing the window hides the Dock icon and keeps SSH connected."),
+                           detail: tr("Shows server CPU and RAM while connected and unlocked. Closing the window hides the Dock icon and keeps these readings up to date."),
                            isOn: $keepInMenuBar)
         }
         SettingsGroup(title: tr("Desktop widgets")) {

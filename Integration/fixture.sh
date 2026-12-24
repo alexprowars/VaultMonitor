@@ -1,5 +1,7 @@
 #!/bin/sh
 # ForceCommand for the offline UI integration test. Never evaluate client input.
+# An opt-in request counter for dashboard tests. Never record the command itself.
+if [ -f "$1/.dashboard-requests" ]; then printf . >> "$1/.dashboard-requests"; fi
 # Consume the script as opaque bytes, then match the JSON body.
 case "$SSH_ORIGINAL_COMMAND" in
   'exec /bin/sh -c '*' vaultmonitor diagnose 017fd297-0ae9-450d-bdeb-12481d869ce1')
@@ -96,7 +98,8 @@ if header["action"] == "history":
     history = dict(now=now, step=step, points=samples)
     if series == "host":
         history.update(traffic=dict(rx=12345678, tx=9876543, observed=hours*3600000),
-                       sensors=[dict(name="CPU", values=[55 + i%3 for i in range(count)])])
+                       sensors=[dict(name="CPU", values=[55 + i%3 for i in range(count)]),
+                                dict(name="W package-0", values=[24 + i%7 for i in range(count)])])
     print(json.dumps(dict(state="active", series=series, hours=hours, retention=30, vmStatus="ready",
                           history=history)))
     sys.exit(0)
@@ -417,6 +420,12 @@ JSON
     printf '["mysql@sha256:%064d"]\nName: docker.io/library/mysql:8.4\nDigest: sha256:%064d\n' 1 2
     ;;
   'exec cat >/dev/null') exec cat >/dev/null ;;
+  *'NR==1 {for(i=2;i<=9;i++) total+=$i;'*'/proc/stat'*)
+    printf 'cpu 1100 525\nMemTotal 8388608\nMemAvailable 3145728\nuptime 153248\n'
+    case "$SSH_ORIGINAL_COMMAND" in
+      *'/proc/net/dev'*'df -Pk /'*) printf 'SwapTotal 2097152\nSwapFree 2097152\nnet 1300 2600\ndisk 102400000 30000000\n' ;;
+    esac
+    ;;
   *'/proc/stat'*)
     cat <<EOF
 os Debian GNU/Linux 13 (trixie)

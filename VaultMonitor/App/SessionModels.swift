@@ -1,3 +1,5 @@
+import Foundation
+
 /// Session-owned models outlive individual SwiftUI views. No static or disk
 /// cache is shared between users, profiles, or successive SSH connections.
 @MainActor
@@ -14,7 +16,11 @@ final class SessionModels {
         return selections[new]
     }
 
-    let dashboard = DashboardViewModel()
+    init(server: UUID? = nil, preferences: UserDefaults = .standard) {
+        dashboard = DashboardViewModel(server: server, preferences: preferences)
+    }
+
+    let dashboard: DashboardViewModel
     let agent = AgentViewModel()
     let terminal = TerminalTabs()
     let files = FileBrowser()
